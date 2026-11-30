@@ -1,0 +1,42 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/game/game_manager.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/game/board.gd" id="2_board"]
+[ext_resource type="Script" path="res://scripts/camera/orbit_camera.gd" id="3_camera"]
+[ext_resource type="Script" path="res://scripts/input/tap_orbit_input.gd" id="4_input"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="5_hud"]
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 1
+background_color = Color(0.078, 0.086, 0.125, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.72, 0.78, 0.95, 1)
+ambient_light_energy = 0.55
+tonemap_mode = 2
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="KeyLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-52, -38, 0)
+light_energy = 1.0
+shadow_enabled = true
+
+[node name="Board" type="Node3D" parent="."]
+script = ExtResource("2_board")
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("3_camera")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 7.4)
+fov = 42.0
+current = true
+
+[node name="InputController" type="Node" parent="."]
+script = ExtResource("4_input")
+
+[node name="HUD" parent="." instance=ExtResource("5_hud")]
