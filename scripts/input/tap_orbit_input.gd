@@ -94,8 +94,7 @@ func _handle_touch(event: InputEventScreenTouch) -> void:
 		_touches[event.index] = event.position
 		if _touches.size() >= 2:
 			# A second finger always cancels the pending tap.
-			_pressed = false
-			_dragged = true
+			_cancel_tap()
 			_pinch_distance = _current_pinch_distance()
 	else:
 		_touches.erase(event.index)
@@ -109,8 +108,7 @@ func _handle_touch_drag(event: InputEventScreenDrag) -> void:
 	_touches[event.index] = event.position
 
 	if _touches.size() >= 2:
-		_pressed = false
-		_dragged = true
+		_cancel_tap()
 		var distance := _current_pinch_distance()
 		if distance > 0.0 and _pinch_distance > 0.0:
 			# Fingers apart -> ratio < 1 -> camera moves closer.
@@ -119,6 +117,13 @@ func _handle_touch_drag(event: InputEventScreenDrag) -> void:
 	elif event.index > 0:
 		# Finger 0 is mirrored as mouse motion; only extra fingers orbit here.
 		_camera.orbit_pixels(event.relative)
+
+
+## Kills the pending tap for this gesture: a pinch (or a second finger) must
+## never also select a cube.
+func _cancel_tap() -> void:
+	_pressed = false
+	_dragged = true
 
 
 func _current_pinch_distance() -> float:

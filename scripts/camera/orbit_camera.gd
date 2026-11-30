@@ -5,6 +5,10 @@ extends Node3D
 ## Camera3D sits at +Z of this pivot and looks at the origin, so rotating the rig
 ## orbits the board. Yaw is free, pitch and distance are clamped.
 
+const DEFAULT_YAW_DEG := -32.0
+const DEFAULT_PITCH_DEG := -46.0
+const DEFAULT_DISTANCE := 7.4
+
 @export var min_distance := 4.6
 @export var max_distance := 14.0
 @export var min_pitch_deg := -76.0
@@ -13,9 +17,9 @@ extends Node3D
 @export var zoom_step := 1.12
 @export var damping := 11.0
 
-var _yaw := deg_to_rad(-32.0)
-var _pitch := deg_to_rad(-46.0)
-var _distance := 7.4
+var _yaw := deg_to_rad(DEFAULT_YAW_DEG)
+var _pitch := deg_to_rad(DEFAULT_PITCH_DEG)
+var _distance := DEFAULT_DISTANCE
 var _yaw_target := _yaw
 var _pitch_target := _pitch
 var _distance_target := _distance
@@ -52,9 +56,9 @@ func zoom_steps(steps: float) -> void:
 
 
 func reset_view() -> void:
-	_yaw_target = deg_to_rad(-32.0)
-	_pitch_target = deg_to_rad(-46.0)
-	_distance_target = 7.4
+	_yaw_target = deg_to_rad(DEFAULT_YAW_DEG)
+	_pitch_target = deg_to_rad(DEFAULT_PITCH_DEG)
+	_distance_target = DEFAULT_DISTANCE
 
 
 func _process(delta: float) -> void:

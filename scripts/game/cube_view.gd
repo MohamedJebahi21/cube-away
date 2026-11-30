@@ -134,11 +134,9 @@ func _build_vertical_arrow(badge: Node3D, material: StandardMaterial3D) -> void:
 	cone.name = "VerticalArrow"
 	cone.mesh = cone_mesh
 	cone.material_override = material
+	cone.position = Vector3(0.0, 0.045, 0.0)
 	if _cube.exit_dir == Directions.Dir.NY:
 		cone.basis = Basis(Vector3.RIGHT, PI)
-		cone.position = Vector3(0.0, 0.045, 0.0)
-	else:
-		cone.position = Vector3(0.0, 0.045, 0.0)
 	badge.add_child(cone)
 
 

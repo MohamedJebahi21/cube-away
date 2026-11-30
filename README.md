@@ -33,7 +33,7 @@ Or open the project folder in the Godot editor and press F5.
 | Zoom | Mouse wheel | Two-finger pinch |
 
 A press only counts as a tap if it moves less than 10 px and lasts under 350 ms,
-so orbiting never selects a cube.
+so orbiting never selects a cube. A second finger always cancels a pending tap.
 
 ## Tests
 
@@ -54,6 +54,15 @@ cell, blocked tap, removal, win overlay):
 
 ```
 F:\Tools\Godot\Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/smoke_gameplay.gd
+echo $?
+```
+
+Gestures are covered by synthetic input events driven through the real
+classifier and camera rig - tap, jitter, long press, drag, hover, wheel zoom,
+two-finger tap cancellation, pinch zoom and restart reset:
+
+```
+F:\Tools\Godot\Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_gestures.gd
 echo $?
 ```
 

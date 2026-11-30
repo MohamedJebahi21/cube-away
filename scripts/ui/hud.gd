@@ -17,7 +17,6 @@ const ACCENT := Color(0.18, 0.77, 0.71, 1.0)
 var _level_label: Label = null
 var _counter_label: Label = null
 var _complete_root: Control = null
-var _complete_body: Label = null
 
 
 func _ready() -> void:
@@ -40,11 +39,8 @@ func is_complete_visible() -> bool:
 
 
 func show_complete(value: bool) -> void:
-	if _complete_root == null:
-		return
-	_complete_root.visible = value
-	if value and _complete_body != null:
-		_complete_body.text = "Every cube found its way out."
+	if _complete_root != null:
+		_complete_root.visible = value
 
 
 func _build_top_bar() -> void:
@@ -140,12 +136,12 @@ func _build_complete_panel() -> void:
 	title.add_theme_font_size_override("font_size", 34)
 	box.add_child(title)
 
-	_complete_body = Label.new()
-	_complete_body.text = ""
-	_complete_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_complete_body.add_theme_color_override("font_color", MUTED_TEXT)
-	_complete_body.add_theme_font_size_override("font_size", 18)
-	box.add_child(_complete_body)
+	var body := Label.new()
+	body.text = "Every cube found its way out."
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_theme_color_override("font_color", MUTED_TEXT)
+	body.add_theme_font_size_override("font_size", 18)
+	box.add_child(body)
 
 	var again := Button.new()
 	again.name = "PlayAgainButton"
