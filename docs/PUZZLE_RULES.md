@@ -1,7 +1,7 @@
 # Puzzle Rules Specification
 
-Authoritative description of Phase 1 gameplay. Code must match this document;
-`tests/` is the executable version of it.
+Authoritative description of Cube Away gameplay and mathematical model. Code must
+match this document; `tests/` is the executable verification of it.
 
 ## State
 
@@ -48,14 +48,13 @@ board empties.
 | A blocker exists | `BLOCKED` | unchanged |
 | Otherwise | `OK` | cube deleted |
 
-Removal is the only mutation in Phase 1, and it happens atomically inside the
-grid **before** any animation starts. Animation is presentation only; a mesh may
-still be flying while its cell is already empty and its neighbours' paths are
+Removal is the only mutation in the puzzle state, and it happens atomically inside
+`PuzzleGrid` **before** any animation starts. Animation is presentation only; a mesh
+may still be flying while its cell is already empty and its neighbours' paths are
 already clear.
 
 Because the grid drops the cube at commit time, a second tap on the same cube
-returns `NO_CUBE`. That is the double-tap guard: it is structural, not a timer,
-and it cannot drift out of sync with the visuals.
+returns `NO_CUBE`. That is the structural double-tap guard; it cannot drift out of sync.
 
 ## Two properties that make the puzzle sound
 
@@ -64,35 +63,22 @@ and it cannot drift out of sync with the visuals.
 2. **Greedy solvability.** From (1), a level is fully clearable if and only if
    repeatedly removing every currently-clear cube empties the board; the order of
    equivalent moves does not matter. A dead board therefore requires a mutual
-   dependency cycle, and `tests/test_level_01.gd` uses this greedy rule as its
+   dependency cycle, and `tests/test_campaign.gd` uses this greedy rule as its
    solvability check.
 
 Levels must be validated before play: unique ids, unique cells, every cube inside
 the bounds, non-empty, and `bounds_min <= bounds_max`.
 
-## Level 1 - "First Light"
+## Campaign Levels
 
-Bounds `min = (0,0,0)`, `max = (2,2,1)`; 10 cubes.
+The campaign includes 5 handcrafted, deterministic, mathematically validated levels:
 
-| ID | Cell | Exit | Blocked by |
-|---|---|---|---|
-| 0 | (2,2,0) | +X | - |
-| 1 | (1,2,0) | +X | 0 |
-| 2 | (0,2,0) | +X | 1 |
-| 3 | (2,1,0) | +Y | 0 |
-| 4 | (2,0,0) | +Y | 3 |
-| 5 | (0,1,0) | +Y | 2 |
-| 6 | (1,1,0) | -X | 5 |
-| 7 | (1,0,0) | -Y | - |
-| 8 | (0,0,0) | -Y | - |
-| 9 | (1,1,1) | -Z | 6 |
+| Level | Name | Bounds | Cubes | Initial Free | Dependency Depth |
+|---|---|---|---|---|---|
+| 1 | First Light | (0,0,0) to (2,2,1) | 10 | 3 | 6 rounds |
+| 2 | Crossroads | (0,0,0) to (2,2,1) | 14 | 3 | 5 rounds |
+| 3 | The Vault | (0,0,0) to (2,2,1) | 18 | 4 | 5 rounds |
+| 4 | Prism | (0,0,0) to (2,2,2) | 22 | 4 | 7 rounds |
+| 5 | Monolith | (0,0,0) to (2,2,2) | 26 | 4 | 9 rounds |
 
-Longest chain: `0 -> 1 -> 2 -> 5 -> 6 -> 9` (six removal rounds, all three axes).
-Starting free set: `{0, 7, 8}`.
-
-## Phase 2 extensions this contract already allows
-
-- Any number of levels: `LevelDefinition` is pure data, bounds included.
-- Procedural generation: generate entries and bounds, then reject any level that
-  fails `validate()` or the greedy solvability check.
-- New directions stay correct by extending `Directions` only.
+All 5 levels are coordinated through `LevelCatalog` and persisted via `SaveManager`.

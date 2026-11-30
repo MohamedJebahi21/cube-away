@@ -2,7 +2,8 @@ extends Node3D
 ## Session coordinator: loads the level, turns taps into cube requests, updates HUD.
 ##
 ## Deliberately thin. Rules are in PuzzleGrid, visuals in Board/CubeView,
-## gestures in TapOrbitInput, camera in OrbitCamera. This script only connects them.
+## gestures in TapOrbitInput, camera in OrbitCamera. This script connects them
+## and coordinates campaign progression, audio, and persistence.
 
 const CUBE_COLLISION_LAYER := 1
 const RAY_LENGTH := 500.0
@@ -12,22 +13,58 @@ const RAY_LENGTH := 500.0
 @onready var _pointer: TapOrbitInput = $InputController
 @onready var _hud: HUD = $HUD
 
+var _audio: AudioManager = null
+var _ad_manager: AdManager = null
+
+var _current_level_index := 0
+var _highest_unlocked := 0
 var _hovered_cell := Vector3i.ZERO
 var _has_hover := false
 
 
 func _ready() -> void:
+	_setup_subsystems()
+
 	_pointer.setup(_camera_rig)
 	_pointer.tap_requested.connect(_on_tap_requested)
 	_pointer.hover_requested.connect(_on_hover_requested)
 	_board.cube_removed.connect(_on_cube_removed)
 	_board.cleared.connect(_on_board_cleared)
+
 	_hud.restart_pressed.connect(_restart_level)
+	_hud.next_level_pressed.connect(_on_next_level)
+	_hud.reset_camera_pressed.connect(_on_reset_camera)
+	_hud.sound_toggle_pressed.connect(_on_sound_toggled)
+
+	_load_saved_progression()
 	_start_level()
 
 
+func _setup_subsystems() -> void:
+	_audio = AudioManager.new()
+	_audio.name = "AudioManager"
+	add_child(_audio)
+
+	_ad_manager = AdManager.new()
+	_ad_manager.name = "AdManager"
+	add_child(_ad_manager)
+
+
+func _load_saved_progression() -> void:
+	var progress := SaveManager.load_progress()
+	_current_level_index = progress.get("current_level", 0)
+	_highest_unlocked = progress.get("highest_unlocked", 0)
+	var sound_on: bool = progress.get("sound_enabled", true)
+	if _audio != null:
+		_audio.sound_enabled = sound_on
+	_hud.update_sound_label(sound_on)
+
+
 func _start_level() -> void:
-	var level := Level01.build()
+	var level := LevelCatalog.get_level(_current_level_index)
+	if level == null:
+		level = Level01.build()
+
 	var problems := level.validate()
 	if not problems.is_empty():
 		for problem in problems:
@@ -46,12 +83,40 @@ func _restart_level() -> void:
 	_camera_rig.reset_view()
 
 
+func _on_next_level() -> void:
+	if LevelCatalog.has_next_level(_current_level_index):
+		_current_level_index += 1
+		_highest_unlocked = maxi(_highest_unlocked, _current_level_index)
+		SaveManager.save_progress(_current_level_index, _highest_unlocked)
+		_start_level()
+		_camera_rig.reset_view()
+	else:
+		_current_level_index = 0
+		SaveManager.save_progress(_current_level_index, _highest_unlocked)
+		_start_level()
+		_camera_rig.reset_view()
+
+
+func _on_reset_camera() -> void:
+	_camera_rig.reset_view()
+
+
+func _on_sound_toggled() -> void:
+	if _audio != null:
+		_audio.sound_enabled = not _audio.sound_enabled
+		SaveManager.save_setting(SaveManager.KEY_SOUND, _audio.sound_enabled)
+		_hud.update_sound_label(_audio.sound_enabled)
+
+
 func _on_tap_requested(screen_position: Vector2) -> void:
 	var cell: Variant = _cell_at_screen(screen_position)
 	if cell == null:
 		return
 	_clear_hover()
-	_board.request_remove(cell)
+	var result := _board.request_remove(cell)
+	if result == PuzzleGrid.RemovalResult.BLOCKED:
+		if _audio != null:
+			_audio.play_blocked()
 
 
 func _on_hover_requested(screen_position: Vector2) -> void:
@@ -72,13 +137,26 @@ func _on_hover_requested(screen_position: Vector2) -> void:
 
 
 func _on_cube_removed(cell: Vector3i, remaining: int) -> void:
+	if _audio != null:
+		_audio.play_remove()
 	_hud.set_counts(remaining, _board.total_count())
 	if _has_hover and _hovered_cell == cell:
 		_clear_hover()
 
 
 func _on_board_cleared() -> void:
-	_hud.show_complete(true)
+	var has_next := LevelCatalog.has_next_level(_current_level_index)
+	if has_next:
+		_highest_unlocked = maxi(_highest_unlocked, _current_level_index + 1)
+	SaveManager.save_progress(_current_level_index, _highest_unlocked)
+
+	if _audio != null:
+		_audio.play_complete()
+
+	_hud.show_complete(true, has_next)
+
+	if _ad_manager != null:
+		_ad_manager.on_level_completed()
 
 
 func _clear_hover() -> void:
