@@ -52,10 +52,17 @@ var _hovered := false
 var _removing := false
 var _built := false
 var _intro_tween: Tween = null
+var _rest_position: Vector3 = Vector3.ZERO
+var _blocked_tween: Tween = null
 
 
 func setup(cube: GridCube) -> void:
 	_cube = cube
+
+
+func set_rest_position(pos: Vector3) -> void:
+	_rest_position = pos
+	position = pos
 
 
 func cell() -> Vector3i:
@@ -142,12 +149,14 @@ func _build_exit_badge(color: Color) -> void:
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	badge.add_child(disc)
 
-	# Vertical exits reuse the flat arrow: an extruded cone stood proud of the
-	# top face and read as a dark speck from most camera angles. The arrow is
-	# aimed up-screen for +Y and down-screen for -Y instead.
-	if _cube.exit_dir == Directions.Dir.PY:
-		badge.basis = badge.basis * Basis(Vector3.UP, PI)
-	_build_flat_arrow(badge)
+	if Directions.is_vertical(_cube.exit_dir):
+		# Vertical exits are distinguished from horizontal Z-exits (+Z, -Z)
+		# by a base bar beneath the arrow head (pointing up for +Y, down for -Y).
+		if _cube.exit_dir == Directions.Dir.PY:
+			badge.basis = badge.basis * Basis(Vector3.UP, PI)
+		_build_vertical_arrow(badge)
+	else:
+		_build_flat_arrow(badge)
 
 
 ## Flat arrow lying on the badge, pointing along +Z of the badge (rotated to the
@@ -157,6 +166,26 @@ func _build_exit_badge(color: Color) -> void:
 ## a radius, so it stood 4 cm proud of the top face and poked through the bottom
 ## of the cube stacked on it, which showed up as dark specks on that cube's front
 ## face. Everything here stays within 1 cm of the face.
+static var _bar_mesh: BoxMesh = null
+
+func _build_vertical_arrow(badge: Node3D) -> void:
+	const THICKNESS := 0.012
+	const LIFT := 0.010
+
+	_build_flat_arrow(badge)
+
+	# Distinctive cross-bar at the arrow base to unambiguously signal vertical (Y-axis) escape
+	if _bar_mesh == null:
+		_bar_mesh = BoxMesh.new()
+		_bar_mesh.size = Vector3(0.24, THICKNESS, 0.045)
+	var bar := MeshInstance3D.new()
+	bar.name = "VerticalBaseBar"
+	bar.mesh = _bar_mesh
+	bar.material_override = _badge_arrow_material
+	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bar.position = Vector3(0.0, LIFT, -0.055)
+	badge.add_child(bar)
+
 func _build_flat_arrow(badge: Node3D) -> void:
 	const THICKNESS := 0.012
 	const LIFT := 0.010
@@ -223,17 +252,21 @@ func play_blocked() -> void:
 	if _removing:
 		return
 
-	var rest := position
+	# Stop any in-flight shake and reset exactly to rest position to prevent drift
+	if _blocked_tween != null and _blocked_tween.is_valid():
+		_blocked_tween.kill()
+	position = _rest_position
+
 	if _body_material != null:
 		_body_material.emission = Color(1.0, 0.35, 0.25)
 		_body_material.emission_energy_multiplier = 1.4
 
-	var tween := create_tween()
-	tween.tween_property(self, "position", rest + Vector3(0.07, 0.0, 0.0), 0.05)
-	tween.tween_property(self, "position", rest + Vector3(-0.11, 0.0, 0.0), 0.06)
-	tween.tween_property(self, "position", rest + Vector3(0.06, 0.0, 0.0), 0.05)
-	tween.tween_property(self, "position", rest, 0.05)
-	tween.tween_callback(_restore_idle_look)
+	_blocked_tween = create_tween()
+	_blocked_tween.tween_property(self, "position", _rest_position + Vector3(0.07, 0.0, 0.0), 0.05)
+	_blocked_tween.tween_property(self, "position", _rest_position + Vector3(-0.11, 0.0, 0.0), 0.06)
+	_blocked_tween.tween_property(self, "position", _rest_position + Vector3(0.06, 0.0, 0.0), 0.05)
+	_blocked_tween.tween_property(self, "position", _rest_position, 0.05)
+	_blocked_tween.tween_callback(_restore_idle_look)
 
 
 ## Called only after PuzzleGrid already removed the cube: pure presentation.
