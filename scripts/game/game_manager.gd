@@ -21,7 +21,6 @@ func _ready() -> void:
 	_pointer.tap_requested.connect(_on_tap_requested)
 	_pointer.hover_requested.connect(_on_hover_requested)
 	_board.cube_removed.connect(_on_cube_removed)
-	_board.remove_blocked.connect(_on_remove_blocked)
 	_board.cleared.connect(_on_board_cleared)
 	_hud.restart_pressed.connect(_restart_level)
 	_start_level()
@@ -76,11 +75,6 @@ func _on_cube_removed(cell: Vector3i, remaining: int) -> void:
 	_hud.set_counts(remaining, _board.total_count())
 	if _has_hover and _hovered_cell == cell:
 		_clear_hover()
-
-
-func _on_remove_blocked(_cell: Vector3i, _blocker: Vector3i) -> void:
-	# The cube itself shakes; nothing else to do yet.
-	pass
 
 
 func _on_board_cleared() -> void:

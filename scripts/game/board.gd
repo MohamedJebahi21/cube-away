@@ -7,7 +7,6 @@ extends Node3D
 ## It never decides the rules itself - PuzzleGrid does.
 
 signal cube_removed(cell: Vector3i, remaining: int)
-signal remove_blocked(cell: Vector3i, blocker: Vector3i)
 signal cleared()
 
 const CUBE_SCENE: PackedScene = preload("res://scenes/cube.tscn")
@@ -23,15 +22,12 @@ func build(level: LevelDefinition) -> void:
 	_grid = PuzzleGrid.new(level)
 	_center = _compute_center(_grid)
 
-	for cell in _grid.remaining_cells_sorted():
-		var cube := _grid.get_cube(cell)
-		if cube == null:
-			continue
+	for cube in _grid.cubes_in_play():
 		var view: CubeView = CUBE_SCENE.instantiate()
 		view.setup(cube)
-		view.position = cell_to_world(cell)
+		view.position = cell_to_world(cube.cell)
 		add_child(view)
-		_views[cell] = view
+		_views[cube.cell] = view
 
 
 func has_grid() -> bool:
@@ -46,15 +42,11 @@ func total_count() -> int:
 	return _grid.total_count() if _grid != null else 0
 
 
-## Cells still in play, in a stable order. Read-only view for HUD/tests.
+## Cells still in play, in a stable order. Read-only view for tests.
 func cells_in_play() -> Array[Vector3i]:
 	if _grid == null:
 		return []
 	return _grid.remaining_cells_sorted()
-
-
-func cube_at(cell: Vector3i) -> GridCube:
-	return _grid.get_cube(cell) if _grid != null else null
 
 
 func view_at(cell: Vector3i) -> CubeView:
@@ -71,23 +63,18 @@ func request_remove(cell: Vector3i) -> PuzzleGrid.RemovalResult:
 	if cube == null:
 		return PuzzleGrid.RemovalResult.NO_CUBE
 
-	# Capture the blocker before mutating, purely to describe the feedback.
-	var blocker := _grid.find_blocker(cell)
 	var result := _grid.try_remove(cell)
+	var view := view_at(cell)
 
 	if result == PuzzleGrid.RemovalResult.OK:
-		var view := view_at(cell)
 		_views.erase(cell)
 		if view != null:
 			view.fly_out(cube.exit_vector())
 		cube_removed.emit(cell, _grid.remaining_count())
 		if _grid.remaining_count() == 0:
 			cleared.emit()
-	else:
-		var blocked_view := view_at(cell)
-		if blocked_view != null:
-			blocked_view.play_blocked()
-		remove_blocked.emit(cell, blocker)
+	elif view != null:
+		view.play_blocked()
 
 	return result
 

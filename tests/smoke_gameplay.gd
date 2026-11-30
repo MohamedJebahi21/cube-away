@@ -40,6 +40,11 @@ func _run() -> void:
 	var blocked_result := board.request_remove(BLOCKED_CELL)
 	_check(blocked_result == PuzzleGrid.RemovalResult.BLOCKED, "blocked cube refuses removal")
 	_check(board.remaining_count() == 10, "blocked tap does not change the counter")
+	var blocked_view := board.view_at(BLOCKED_CELL)
+	_check(
+		blocked_view != null and not blocked_view.is_removing(),
+		"blocked cube stays on the board and only reacts with feedback"
+	)
 
 	var removed_result := board.request_remove(FREE_CELL)
 	_check(removed_result == PuzzleGrid.RemovalResult.OK, "free cube is removed")

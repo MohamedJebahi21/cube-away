@@ -25,7 +25,3 @@ func _init(
 
 func exit_vector() -> Vector3i:
 	return Directions.vector(exit_dir)
-
-
-func describe() -> String:
-	return "#%d %s -> %s" % [id, str(cell), Directions.name_of(exit_dir)]

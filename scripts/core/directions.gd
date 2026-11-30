@@ -29,10 +29,6 @@ static func name_of(dir: Dir) -> String:
 	return NAMES[dir]
 
 
-static func is_known_vector(value: Vector3i) -> bool:
-	return VECTORS.has(value)
-
-
 static func is_vertical(dir: Dir) -> bool:
 	return dir == Dir.PY or dir == Dir.NY
 

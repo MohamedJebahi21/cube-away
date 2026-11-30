@@ -16,37 +16,27 @@ const NO_BLOCKER := Vector3i(-1000000, -1000000, -1000000)
 
 var _definition: LevelDefinition
 var _cells: Dictionary = {}
-var _bounds_min: Vector3i
-var _bounds_max: Vector3i
 
 
 func _init(level: LevelDefinition) -> void:
 	assert(level != null, "PuzzleGrid requires a level definition")
 	_definition = level
-	_bounds_min = level.bounds_min
-	_bounds_max = level.bounds_max
 	for cube in level.cubes:
 		_cells[cube.cell] = cube
 
 
-func definition() -> LevelDefinition:
-	return _definition
-
-
+## Bounds belong to the level definition and never change during play, so they
+## are read through it instead of being cached a second time here.
 func bounds_min() -> Vector3i:
-	return _bounds_min
+	return _definition.bounds_min
 
 
 func bounds_max() -> Vector3i:
-	return _bounds_max
+	return _definition.bounds_max
 
 
 func is_in_bounds(cell: Vector3i) -> bool:
-	return (
-		cell.x >= _bounds_min.x and cell.x <= _bounds_max.x
-		and cell.y >= _bounds_min.y and cell.y <= _bounds_max.y
-		and cell.z >= _bounds_min.z and cell.z <= _bounds_max.z
-	)
+	return _definition.is_in_bounds(cell)
 
 
 func is_occupied(cell: Vector3i) -> bool:
@@ -97,6 +87,14 @@ func try_remove(cell: Vector3i) -> RemovalResult:
 		return RemovalResult.BLOCKED
 	_cells.erase(cell)
 	return RemovalResult.OK
+
+
+## Cubes still in play, in the same stable order as remaining_cells_sorted().
+func cubes_in_play() -> Array[GridCube]:
+	var cubes: Array[GridCube] = []
+	for cell in remaining_cells_sorted():
+		cubes.append(_cells[cell])
+	return cubes
 
 
 ## Remaining cells in a stable order (z, then y, then x) so tests and restarts
