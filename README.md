@@ -79,8 +79,40 @@ echo $?
 | `tests/` | Headless rule and content tests |
 | `docs/PUZZLE_RULES.md` | The authoritative rule specification |
 
+## Android debug build
+
+Toolchain on this machine (user-local, nothing on `PATH`):
+
+| Tool | Path |
+|---|---|
+| JDK 17 (Temurin 17.0.21.1) | `F:\Tools\jdk17\jdk-17.0.21.1+2` |
+| Android SDK | `F:\Tools\android-sdk` (platform-tools, build-tools 35.0.1, platform 35) |
+| Export templates | `%APPDATA%\Godot\export_templates\4.7.2.stable` |
+| Debug keystore | `%APPDATA%\Godot\keystores\debug.keystore` (alias `androiddebugkey`, pass `android`) |
+
+Both SDK paths are set in Godot's Editor Settings under Export > Android.
+
+Build the debug APK:
+
+```
+F:\Tools\Godot\Godot_v4.7.2-stable_win64_console.exe --headless --path . --export-debug "Android" build/cube-away-debug.apk
+```
+
+Install it on a USB-connected phone with debugging enabled:
+
+```
+F:\Tools\android-sdk\platform-tools\adb.exe install -r build\cube-away-debug.apk
+```
+
+The APK is `arm64-v8a` only, so it needs a 64-bit ARM phone (every recent Android
+handset). Or copy `build\cube-away-debug.apk` to the phone and open it, allowing
+"install unknown apps" for the file manager.
+
+Export settings live in `export_presets.cfg` (package `com.cubeaway.prototype`,
+debug keystore taken from Editor Settings). `build/` and `*.keystore` are
+git-ignored.
+
 ## Not included in Phase 1
 
-Android export (needs Android SDK + JDK 17 + export templates), sound, level
-progression, save data, monetisation. See `docs/PUZZLE_RULES.md` for the rule
-contract that later phases must preserve.
+Sound, level progression, save data, monetisation, release signing. See
+`docs/PUZZLE_RULES.md` for the rule contract that later phases must preserve.
