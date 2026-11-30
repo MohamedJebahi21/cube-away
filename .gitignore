@@ -1,0 +1,15 @@
+# Godot 4 editor/import cache
+.godot/
+
+# Build outputs
+export/
+*.apk
+*.aab
+
+# Signing material - never commit
+*.keystore
+*.jks
+
+# OS noise
+.DS_Store
+Thumbs.db
