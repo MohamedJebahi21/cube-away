@@ -1,14 +1,14 @@
 ; Engine configuration file.
-; Cube Away prototype - Phase 1
-; Renderer is the Mobile backend on purpose: the desktop build should look like
-; the Android build, not like a Forward+ build that cannot ship to phones.
+; Cube Away - 3D Cube-Removal Puzzle Game for Android
+; Renderer is the Mobile backend on purpose: the desktop build matches
+; the Android build.
 
 config_version=5
 
 [application]
 
-config/name="Cube Away Prototype"
-config/description="Phase 1 prototype: directional 3D cube-removal puzzle."
+config/name="Cube Away"
+config/description="Directional 3D cube-removal puzzle game."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
