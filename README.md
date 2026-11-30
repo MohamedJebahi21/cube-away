@@ -112,6 +112,28 @@ Export settings live in `export_presets.cfg` (package `com.cubeaway.prototype`,
 debug keystore taken from Editor Settings). `build/` and `*.keystore` are
 git-ignored.
 
+### Emulator
+
+The preset also enables `x86_64`, so the APK runs on an x86_64 emulator:
+
+```
+avdmanager create avd -n cube_test -k "system-images;android-35;google_apis;x86_64" -d pixel_5
+emulator -avd cube_test -gpu host     # must be windowed, see caveat
+adb install -r build/cube-away-debug.apk
+```
+
+Emulator caveats measured on this project (Godot 4.7.2, emulator 36.x, API 35):
+
+- The Mobile (Vulkan) renderer cannot present in the emulator: `vkQueuePresentKHR`
+  returns `VK_INCOMPLETE`, giving a black screen on every GPU backend (host,
+  swiftshader, lavapipe) and even with the native-swapchain feature.
+- The Compatibility renderer only works in a **windowed** emulator with
+  `-gpu host`. Headless or software GL caps `GL_MAX_FRAGMENT_UNIFORM_VECTORS` at
+  256, and Godot's 2D canvas shader needs 261, so nothing draws.
+
+Neither limitation is in this project's code; both are emulator limitations.
+A real ARM64 phone is still the only place the shipped Mobile-renderer APK runs.
+
 ## Not included in Phase 1
 
 Sound, level progression, save data, monetisation, release signing. See
