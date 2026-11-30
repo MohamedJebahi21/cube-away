@@ -66,6 +66,23 @@ F:\Tools\Godot\Godot_v4.7.2-stable_win64_console.exe --headless --path . --scrip
 echo $?
 ```
 
+Tap handling is covered by a stress test that fires 300 synthetic taps through
+the real path (`Input.parse_input_event` -> viewport -> `_unhandled_input` ->
+raycast -> `Board` -> `PuzzleGrid`) and checks the accounting invariant: at most
+one removal per tap, only when that cube's exit is clear, with the counter
+falling by exactly one each time. Outcomes are predicted by an independent rule
+oracle, and the run clears the board five times. Takes about ten seconds:
+
+```
+F:\Tools\Godot\Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_tap_stress.gd
+echo $?
+```
+
+`Input.parse_input_event` takes window pixels, while the camera projects into
+viewport space. Headless reports a 64x64 window with a stretched 1280x1280
+viewport, so the test converts through `Viewport.get_final_transform()` - the
+same transform a real device tap goes through.
+
 ## Structure
 
 | Path | Responsibility |
