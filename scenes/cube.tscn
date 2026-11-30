@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/game/cube_view.gd" id="1_cube"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_body"]
-size = Vector3(0.86, 0.86, 0.86)
+size = Vector3(0.96, 0.96, 0.96)
 
 [node name="Cube" type="Node3D"]
 script = ExtResource("1_cube")

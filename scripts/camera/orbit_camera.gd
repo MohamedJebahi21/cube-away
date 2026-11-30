@@ -7,7 +7,7 @@ extends Node3D
 
 const DEFAULT_YAW_DEG := -32.0
 const DEFAULT_PITCH_DEG := -46.0
-const DEFAULT_DISTANCE := 7.4
+const DEFAULT_DISTANCE := 5.9
 
 @export var min_distance := 4.6
 @export var max_distance := 14.0
