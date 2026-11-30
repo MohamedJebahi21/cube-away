@@ -10,15 +10,22 @@ extends Node3D
 ## which is the state a player most needs to see. From the camera, the top face
 ## of almost every cube is visible.
 ##
+## Everything that changes size or glows does so on the "Visual" child, never on
+## this node: the collider and the cell position stay exact while the cube is
+## hovering, animating in or flying out.
+##
 ## This node is presentation only. It never decides whether a cube may leave; it
 ## is told to fly out after the grid already removed it.
 
-const SIZE := 0.86
+const SIZE := 0.96
+const BEVEL := 0.055
 const TRAVEL_CELLS := 3.0
-const REMOVE_DURATION := 0.24
-const HOVER_SCALE := 1.05
+const REMOVE_DURATION := 0.26
+const HOVER_SCALE := 1.055
+const HOVER_LIFT := 0.022
 const HOVER_EMISSION := 0.55
 const IDLE_EMISSION := 0.12
+const INTRO_DURATION := 0.30
 
 const PALETTE: Array[Color] = [
 	Color(0.18, 0.77, 0.71),  # teal
@@ -29,12 +36,22 @@ const PALETTE: Array[Color] = [
 	Color(0.55, 0.83, 0.31),  # lime
 ]
 
+## Badge materials are identical on every cube, so they are built once for the
+## whole session instead of three times per cube.
+static var _badge_disc_material: StandardMaterial3D = null
+static var _badge_arrow_material: StandardMaterial3D = null
+static var _disc_mesh: CylinderMesh = null
+static var _shaft_mesh: BoxMesh = null
+static var _head_mesh: PrismMesh = null
+
 var _cube: GridCube = null
 var _body_material: StandardMaterial3D = null
+var _visual: Node3D = null
 var _collision: StaticBody3D = null
 var _hovered := false
 var _removing := false
 var _built := false
+var _intro_tween: Tween = null
 
 
 func setup(cube: GridCube) -> void:
@@ -59,6 +76,10 @@ func _build_meshes() -> void:
 		return
 	_built = true
 
+	_visual = Node3D.new()
+	_visual.name = "Visual"
+	add_child(_visual)
+
 	var color := PALETTE[_cube.palette_index % PALETTE.size()]
 	_build_body(color)
 	_build_exit_badge(color)
@@ -67,19 +88,22 @@ func _build_meshes() -> void:
 func _build_body(color: Color) -> void:
 	_body_material = StandardMaterial3D.new()
 	_body_material.albedo_color = color
-	_body_material.roughness = 0.38
-	_body_material.metallic = 0.05
+	_body_material.roughness = 0.34
+	_body_material.metallic = 0.06
 	_body_material.emission_enabled = true
 	_body_material.emission = color.darkened(0.45)
 	_body_material.emission_energy_multiplier = IDLE_EMISSION
+	# A soft fresnel rim keeps adjacent cubes of the same colour distinguishable
+	# when the light falls off across the board.
+	_body_material.rim_enabled = true
+	_body_material.rim = 0.18
+	_body_material.rim_tint = 0.35
 
-	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(SIZE, SIZE, SIZE)
 	var body := MeshInstance3D.new()
 	body.name = "BodyMesh"
-	body.mesh = body_mesh
+	body.mesh = CubeMesh.beveled(SIZE, BEVEL)
 	body.material_override = _body_material
-	add_child(body)
+	_visual.add_child(body)
 
 
 func _build_exit_badge(color: Color) -> void:
@@ -87,100 +111,111 @@ func _build_exit_badge(color: Color) -> void:
 
 	# White badge with a dark arrow: readable on all six palette colours and from
 	# a steep camera angle.
-	var disc_material := StandardMaterial3D.new()
-	disc_material.albedo_color = Color(0.97, 0.98, 1.0)
-	disc_material.roughness = 0.25
-	disc_material.emission_enabled = true
-	disc_material.emission = Color(0.85, 0.9, 1.0)
-	disc_material.emission_energy_multiplier = 0.3
-
-	var arrow_material := StandardMaterial3D.new()
-	arrow_material.albedo_color = Color(0.07, 0.08, 0.13)
-	arrow_material.roughness = 0.55
+	if _badge_disc_material == null:
+		_badge_disc_material = StandardMaterial3D.new()
+		_badge_disc_material.albedo_color = Color(0.97, 0.98, 1.0)
+		_badge_disc_material.roughness = 0.28
+		_badge_disc_material.emission_enabled = true
+		_badge_disc_material.emission = Color(0.85, 0.9, 1.0)
+		_badge_disc_material.emission_energy_multiplier = 0.32
+		_badge_arrow_material = StandardMaterial3D.new()
+		_badge_arrow_material.albedo_color = Color(0.07, 0.08, 0.13)
+		_badge_arrow_material.roughness = 0.5
+		_badge_arrow_material.metallic = 0.1
 
 	var badge := Node3D.new()
 	badge.name = "ExitBadge"
-	badge.position = Vector3(0.0, face_half + 0.006, 0.0)
+	badge.position = Vector3(0.0, face_half + 0.005, 0.0)
 	badge.basis = Basis(Vector3.UP, Directions.badge_yaw(_cube.exit_dir))
-	add_child(badge)
+	_visual.add_child(badge)
 
-	var disc_mesh := CylinderMesh.new()
-	disc_mesh.top_radius = 0.30
-	disc_mesh.bottom_radius = 0.30
-	disc_mesh.height = 0.012
-	disc_mesh.radial_segments = 28
+	if _disc_mesh == null:
+		_disc_mesh = CylinderMesh.new()
+		_disc_mesh.top_radius = 0.30
+		_disc_mesh.bottom_radius = 0.30
+		_disc_mesh.height = 0.008
+		_disc_mesh.radial_segments = 28
 	var disc := MeshInstance3D.new()
 	disc.name = "BadgeDisc"
-	disc.mesh = disc_mesh
-	disc.material_override = disc_material
+	disc.mesh = _disc_mesh
+	disc.material_override = _badge_disc_material
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	badge.add_child(disc)
 
-	if Directions.is_vertical(_cube.exit_dir):
-		_build_vertical_arrow(badge, arrow_material)
-	else:
-		_build_flat_arrow(badge, arrow_material)
-
-
-## +Y is a cone standing up; -Y is the same cone inverted, which reads as the
-## downward triangle seen in the flat badge.
-func _build_vertical_arrow(badge: Node3D, material: StandardMaterial3D) -> void:
-	var cone_mesh := CylinderMesh.new()
-	cone_mesh.top_radius = 0.0
-	cone_mesh.bottom_radius = 0.115
-	cone_mesh.height = 0.075
-	cone_mesh.radial_segments = 20
-
-	var cone := MeshInstance3D.new()
-	cone.name = "VerticalArrow"
-	cone.mesh = cone_mesh
-	cone.material_override = material
-	cone.position = Vector3(0.0, 0.045, 0.0)
-	if _cube.exit_dir == Directions.Dir.NY:
-		cone.basis = Basis(Vector3.RIGHT, PI)
-	badge.add_child(cone)
+	# Vertical exits reuse the flat arrow: an extruded cone stood proud of the
+	# top face and read as a dark speck from most camera angles. The arrow is
+	# aimed up-screen for +Y and down-screen for -Y instead.
+	if _cube.exit_dir == Directions.Dir.PY:
+		badge.basis = badge.basis * Basis(Vector3.UP, PI)
+	_build_flat_arrow(badge)
 
 
 ## Flat arrow lying on the badge, pointing along +Z of the badge (rotated to the
 ## exit direction by badge_yaw).
-func _build_flat_arrow(badge: Node3D, material: StandardMaterial3D) -> void:
-	var along_face := Basis(Vector3.RIGHT, PI * 0.5)
+##
+## Built from thin boxes and a prism rather than cylinders: a cylinder shaft has
+## a radius, so it stood 4 cm proud of the top face and poked through the bottom
+## of the cube stacked on it, which showed up as dark specks on that cube's front
+## face. Everything here stays within 1 cm of the face.
+func _build_flat_arrow(badge: Node3D) -> void:
+	const THICKNESS := 0.012
+	const LIFT := 0.010
 
-	var shaft_mesh := CylinderMesh.new()
-	shaft_mesh.top_radius = 0.042
-	shaft_mesh.bottom_radius = 0.042
-	shaft_mesh.height = 0.20
-	shaft_mesh.radial_segments = 12
+	if _shaft_mesh == null:
+		_shaft_mesh = BoxMesh.new()
+		_shaft_mesh.size = Vector3(0.075, THICKNESS, 0.20)
 	var shaft := MeshInstance3D.new()
 	shaft.name = "ArrowShaft"
-	shaft.mesh = shaft_mesh
-	shaft.material_override = material
-	shaft.basis = along_face
-	shaft.position = Vector3(0.0, 0.012, 0.06)
+	shaft.mesh = _shaft_mesh
+	shaft.material_override = _badge_arrow_material
+	shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shaft.position = Vector3(0.0, LIFT, 0.06)
 	badge.add_child(shaft)
 
-	var head_mesh := CylinderMesh.new()
-	head_mesh.top_radius = 0.0
-	head_mesh.bottom_radius = 0.115
-	head_mesh.height = 0.11
-	head_mesh.radial_segments = 18
+	# PrismMesh builds its triangle in XY and extrudes along Z; rotating +90 deg
+	# about X lays the triangle flat on the badge pointing along +Z and turns the
+	# extrusion into the arrow's thickness.
+	if _head_mesh == null:
+		_head_mesh = PrismMesh.new()
+		_head_mesh.size = Vector3(0.19, 0.13, THICKNESS)
 	var head := MeshInstance3D.new()
 	head.name = "ArrowHead"
-	head.mesh = head_mesh
-	head.material_override = material
-	head.basis = along_face
-	head.position = Vector3(0.0, 0.012, 0.195)
+	head.mesh = _head_mesh
+	head.material_override = _badge_arrow_material
+	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	head.basis = Basis(Vector3.RIGHT, PI * 0.5)
+	head.position = Vector3(0.0, LIFT, 0.185)
 	badge.add_child(head)
+
+
+## Drops the cube into place. Purely cosmetic: colliders are never scaled, so a
+## tap during the drop is handled exactly like a tap after it.
+func play_intro(delay: float) -> void:
+	if _visual == null or _removing:
+		return
+	_visual.scale = Vector3(0.02, 0.02, 0.02)
+	_intro_tween = create_tween()
+	_intro_tween.tween_interval(delay)
+	_intro_tween.tween_property(_visual, "scale", Vector3.ONE, INTRO_DURATION) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func set_hovered(value: bool) -> void:
 	if _removing or _hovered == value:
 		return
 	_hovered = value
+	_stop_intro()
 	if _body_material != null:
 		_body_material.emission_energy_multiplier = HOVER_EMISSION if value else IDLE_EMISSION
-	var tween := create_tween()
+	var tween := create_tween().set_parallel(true)
 	var target := Vector3.ONE * (HOVER_SCALE if value else 1.0)
-	tween.tween_property(self, "scale", target, 0.09).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(_visual, "scale", target, 0.09).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(
+		_visual,
+		"position",
+		Vector3(0.0, HOVER_LIFT if value else 0.0, 0.0),
+		0.09
+	).set_trans(Tween.TRANS_QUAD)
 
 
 ## Shake + red flash: "you cannot leave yet".
@@ -206,6 +241,7 @@ func fly_out(direction: Vector3i) -> void:
 	if _removing:
 		return
 	_removing = true
+	_stop_intro()
 
 	# A flying cube must never be selectable again.
 	if _collision != null:
@@ -219,7 +255,21 @@ func fly_out(direction: Vector3i) -> void:
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	tween.tween_property(self, "rotation_degrees", Vector3(0.0, 40.0, 12.0), REMOVE_DURATION) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	# Brief pop before the cube shrinks away: the removal reads as an action
+	# rather than the cube simply vanishing.
+	if _visual != null:
+		var pop := create_tween()
+		pop.tween_property(_visual, "scale", Vector3.ONE * 1.12, 0.07) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.chain().tween_callback(queue_free)
+
+
+func _stop_intro() -> void:
+	if _intro_tween != null and _intro_tween.is_valid():
+		_intro_tween.kill()
+	_intro_tween = null
+	if _visual != null:
+		_visual.scale = Vector3.ONE
 
 
 func _restore_idle_look() -> void:

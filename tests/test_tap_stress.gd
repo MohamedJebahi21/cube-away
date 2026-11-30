@@ -287,9 +287,15 @@ func _counter_label_text() -> String:
 	return label.text if label != null else ""
 
 
+## A free cube that is also actually clickable at its projected centre: with
+## larger cubes a neighbouring cube can cover the centre of a free one, and a tap
+## there would legitimately hit the neighbour instead.
 func _free_cell() -> Variant:
 	for cell in _board.cells_in_play():
-		if _is_free(cell):
+		if not _is_free(cell):
+			continue
+		var hit: Variant = _main.call("_cell_at_screen", _viewport_point(cell))
+		if typeof(hit) == TYPE_VECTOR3I and (hit as Vector3i) == cell:
 			return cell
 	return null
 

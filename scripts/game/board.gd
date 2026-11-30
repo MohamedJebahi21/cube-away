@@ -22,12 +22,16 @@ func build(level: LevelDefinition) -> void:
 	_grid = PuzzleGrid.new(level)
 	_center = _compute_center(_grid)
 
+	var index := 0
 	for cube in _grid.cubes_in_play():
 		var view: CubeView = CUBE_SCENE.instantiate()
 		view.setup(cube)
 		view.position = cell_to_world(cube.cell)
 		add_child(view)
+		# Staggered drop-in: presentation only, colliders are live immediately.
+		view.play_intro(float(index) * 0.035)
 		_views[cube.cell] = view
+		index += 1
 
 
 func has_grid() -> bool:

@@ -6,9 +6,10 @@ Tap a cube whose exit arrow points at open space. If another cube stands anywher
 along that arrow's path before the board edge, the cube is blocked and shakes.
 Clear every cube to finish the level.
 
-The exit arrow is a white badge on each cube's top face (a flat arrow for
-`+X/-X/+Z/-Z`, an upright or inverted cone for `+Y/-Y`), so the direction stays
-readable from the camera even when the exit face is pressed against a neighbour.
+The exit arrow is a white badge on each cube's top face, drawn as a flat arrow
+pointing the way the cube will leave (up or down the screen for `+Y/-Y`), so the
+direction stays readable from the camera even when the exit face is pressed
+against a neighbour.
 
 ## Requirements
 
@@ -34,6 +35,26 @@ Or open the project folder in the Godot editor and press F5.
 
 A press only counts as a tap if it moves less than 10 px and lasts under 350 ms,
 so orbiting never selects a cube. A second finger always cancels a pending tap.
+
+## Visual design and performance
+
+Everything is generated in code; the project still ships no external assets.
+
+- **Stage**: procedural sky gradient, a warm key light with soft shadows, a cool
+  fill light and a shadow-catching floor below the floating board.
+- **Cubes**: chamfered boxes (26 flat-shaded polygons) so every edge catches a
+  highlight, glossy bodies with a fresnel rim and a low emission tint, and a
+  white exit badge with a flat arrow.
+- **Motion**: cubes drop in with a staggered intro, lift and glow on hover, shake
+  on a blocked tap, then pop and fly out along their exit direction.
+- **HUD**: rounded panels with drop shadows, a live progress bar, an accent pulse
+  on the counter, a styled level-complete panel and a soft screen vignette.
+
+Shared resources keep the cost flat as the level grows: every cube shares one
+chamfered body mesh plus the badge meshes, and the badge materials are built
+once. A full level builds **41 mesh instances from 5 unique meshes and 13
+materials**; before this pass it was 41 meshes and 31 materials. Frame timing was
+not benchmarked on a phone, so no speed-up is claimed here.
 
 ## Tests
 
@@ -92,6 +113,7 @@ same transform a real device tap goes through.
 | `scripts/camera/` | `OrbitCamera` damped rig |
 | `scripts/input/` | `TapOrbitInput` gesture classification |
 | `scripts/ui/` | `HUD` |
+| `shaders/` | Screen-space vignette drawn behind the HUD |
 | `scenes/` | `main.tscn`, `cube.tscn`, `hud.tscn` |
 | `tests/` | Headless rule and content tests |
 | `docs/PUZZLE_RULES.md` | The authoritative rule specification |
