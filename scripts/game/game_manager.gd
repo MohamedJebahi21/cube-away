@@ -38,6 +38,23 @@ func _ready() -> void:
 
 	_load_saved_progression()
 	_start_level()
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			_handle_back_request()
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			SaveManager.save_progress(_current_level_index, _highest_unlocked)
+
+
+func _handle_back_request() -> void:
+	if _hud != null and _hud.is_complete_visible():
+		if LevelCatalog.has_next_level(_current_level_index):
+			_on_next_level()
+		else:
+			_restart_level()
+	elif _camera_rig != null:
+		_camera_rig.reset_view()
+
 
 
 func _setup_subsystems() -> void:
@@ -79,6 +96,10 @@ func _start_level() -> void:
 
 
 func _restart_level() -> void:
+	# If restarting after beating the final campaign level, loop back to Level 1
+	if _hud.is_complete_visible() and not LevelCatalog.has_next_level(_current_level_index):
+		_current_level_index = 0
+		SaveManager.save_progress(_current_level_index, _highest_unlocked)
 	_start_level()
 	_camera_rig.reset_view()
 

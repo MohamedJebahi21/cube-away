@@ -8,7 +8,8 @@ Clear every cube to solve the puzzle and advance through the campaign.
 
 The exit arrow is a white badge on each cube's top face, pointing the way the cube
 will leave, keeping the direction readable from the camera even when the exit face
-is pressed against a neighbour.
+is pressed against a neighbour. Vertical exits (+Y UP and -Y DOWN) feature a distinct
+base cross-bar beneath the arrow, eliminating visual ambiguity with horizontal Z-axis exits.
 
 ## Features
 

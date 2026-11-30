@@ -15,7 +15,7 @@ extends Node
 signal tap_requested(screen_position: Vector2)
 signal hover_requested(screen_position: Vector2)
 
-const TAP_MAX_MOVE_PX := 10.0
+const TAP_MAX_MOVE_PX := 16.0
 const TAP_MAX_DURATION_MS := 350
 
 var _camera: OrbitCamera = null

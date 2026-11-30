@@ -9,7 +9,11 @@ extends Node
 signal sound_toggled(enabled: bool)
 signal haptics_toggled(enabled: bool)
 
-var sound_enabled := true
+var sound_enabled := true:
+	set(value):
+		sound_enabled = value
+		if not sound_enabled:
+			stop_all()
 var haptics_enabled := true
 
 var _player_remove: AudioStreamPlayer = null
@@ -20,11 +24,13 @@ var _player_complete: AudioStreamPlayer = null
 func _ready() -> void:
 	_player_remove = AudioStreamPlayer.new()
 	_player_remove.name = "PlayerRemove"
+	_player_remove.max_polyphony = 4
 	_player_remove.stream = _create_sine_pcm(880.0, 0.12, 0.25)
 	add_child(_player_remove)
 
 	_player_blocked = AudioStreamPlayer.new()
 	_player_blocked.name = "PlayerBlocked"
+	_player_blocked.max_polyphony = 4
 	_player_blocked.stream = _create_sine_pcm(150.0, 0.10, 0.3)
 	add_child(_player_blocked)
 
@@ -32,6 +38,15 @@ func _ready() -> void:
 	_player_complete.name = "PlayerComplete"
 	_player_complete.stream = _create_fanfare_pcm()
 	add_child(_player_complete)
+
+
+func stop_all() -> void:
+	if _player_remove != null:
+		_player_remove.stop()
+	if _player_blocked != null:
+		_player_blocked.stop()
+	if _player_complete != null:
+		_player_complete.stop()
 
 
 func play_remove() -> void:
@@ -62,10 +77,13 @@ static func _create_sine_pcm(frequency: float, duration_sec: float, peak_volume:
 	var data := PackedByteArray()
 	data.resize(sample_count * 2)
 
+	var fade_samples := int(float(sample_rate) * 0.008) # 8ms smooth zero-crossing tail
 	for i in sample_count:
 		var t := float(i) / float(sample_rate)
-		# Exponential envelope
 		var env := exp(-t * (4.0 / duration_sec)) * peak_volume
+		var remaining := sample_count - i
+		if remaining < fade_samples:
+			env *= float(remaining) / float(fade_samples)
 		var sample_f := sin(TAU * frequency * t) * env
 		var sample_i := int(clampf(sample_f * 32767.0, -32768.0, 32767.0))
 		# 16-bit signed little-endian
