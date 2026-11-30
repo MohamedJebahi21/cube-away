@@ -126,7 +126,8 @@ Emulator caveats measured on this project (Godot 4.7.2, emulator 36.x, API 35):
 
 - The Mobile (Vulkan) renderer cannot present in the emulator: `vkQueuePresentKHR`
   returns `VK_INCOMPLETE`, giving a black screen on every GPU backend (host,
-  swiftshader, lavapipe) and even with the native-swapchain feature.
+  swiftshader, lavapipe) and even with the native-swapchain feature. Reproduced
+  on both API 35 and API 33 images, so it is not an API-level regression.
 - The Compatibility renderer only works in a **windowed** emulator with
   `-gpu host`. Headless or software GL caps `GL_MAX_FRAGMENT_UNIFORM_VECTORS` at
   256, and Godot's 2D canvas shader needs 261, so nothing draws.
