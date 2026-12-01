@@ -1,0 +1,71 @@
+# Game State and Data Flow
+
+## State ownership
+
+| State | Owner | Lifetime / persistence |
+|---|---|---|
+| Current level index, highest unlocked index | `GameManager` | In memory during session; saved in `user://progress.cfg` |
+| Level metadata, fixed bounds, initial cube definitions | `LevelDefinition` from `LevelCatalog` | Rebuilt whenever a level starts; definitions are deterministic |
+| Occupied cells and remaining count | `PuzzleGrid._cells` | Authoritative during a level; reset from level data on restart/reopen |
+| Cube node position, hover, intro/removal/block animation | Individual `CubeView` | Presentation-only transient state; not saved |
+| Selected cube | No persistent selected-cube field | Tap resolves a cell and immediately requests a move; selection feedback is hover/warning only |
+| Camera yaw/pitch/distance | `OrbitCamera` | In memory; not saved. Reset to defaults/level framing by HUD action |
+| Touch state and pending gesture | `TapOrbitInput` | Transient per gesture; cleared on level start by `reset_gesture()` |
+| Sound/haptics preferences | `AudioManager` plus `SaveManager` | Loaded at startup and persisted on toggle |
+| Completion overlay and HUD counters | `HUD` | Derived from the live board; reset when a level starts |
+| Current difficulty sky colors | `WorldEnvironment` `ShaderMaterial` | Applied from level metadata at start; not saved |
+
+## Tap-to-resolution trace
+
+```mermaid
+sequenceDiagram
+  actor Player
+  participant Input as TapOrbitInput
+  participant GM as GameManager
+  participant Camera as OrbitCamera/Camera3D
+  participant Board
+  participant Grid as PuzzleGrid
+  participant View as CubeView
+  participant HUD
+
+  Player->>Input: touch down/up (or mouse press/release)
+  Input->>Input: classify tap vs drag/pinch
+  Input-->>GM: tap_requested(screen_position)
+  GM->>Camera: project_ray_origin + project_ray_normal
+  GM->>Board: raycast layer 1 through physics world
+  Board-->>GM: CubeView.cell() or no hit
+  alt no cube hit
+    GM->>HUD: show_missed_tap_feedback()
+  else cube hit
+    GM->>Board: request_remove(cell)
+    Board->>Grid: try_remove(cell)
+    alt path is clear
+      Grid->>Grid: erase occupied cell
+      Board->>View: fly_out(exit_vector)
+      Board-->>GM: cube_removed(cell, remaining)
+      GM->>HUD: set_counts(remaining, total)
+      opt no cubes remain
+        Board-->>GM: cleared()
+        GM->>GM: save unlock/progress; play completion feedback
+        GM->>HUD: show_complete(...)
+      end
+    else blocked by first occupied cell
+      Grid-->>Board: BLOCKED; occupancy unchanged
+      Board->>Grid: find_blocker(cell)
+      Board->>View: play_blocked(blocker world position, direction)
+      GM->>HUD: show_blocked_feedback()
+    end
+  end
+```
+
+## Level start and restart
+
+At startup `GameManager._ready()` constructs `AudioManager` and `AdManager`, connects signals among `TapOrbitInput`, `Board`, and `HUD`, then calls `SaveManager.load_progress()`. `_start_level()` fetches the definition, calls `validate()`, falls back to Level 1 if needed, rebuilds the board, frames the camera, updates the shader and HUD, hides completion, resets any input gesture, and clears hover state.
+
+`_restart_level()` rebuilds the same definition and resets the camera. It does not restore an intermediate board snapshot because none is persisted. `Board.build()` reconstructs `PuzzleGrid` from the level's original `GridCube` array.
+
+## Completion, advance, and persistence
+
+When the last successful request leaves `remaining_count() == 0`, `Board.cleared` fires after `cube_removed`. `GameManager._on_board_cleared()` raises the highest unlocked index by one if another level exists, saves current/highest values, plays completion sound/haptics, detects whether the just-finished index ends a 20-level chapter, displays the appropriate HUD overlay, and calls the ad adapter. The adapter returns immediately while ads are disabled.
+
+The current index remains the completed level until Next is pressed. Next increments and saves current/highest. On app reopen, the saved current level is reconstructed from scratch; there is no per-cube completion persistence.

@@ -18,6 +18,8 @@ static func run() -> Array[String]:
 	_test_bounds_are_fixed(failures)
 	_test_negative_coordinates(failures)
 	_test_level_validation(failures)
+	_test_badge_direction_matches_projected_exit(failures)
+	_test_fixed_horizontal_badge_axes(failures)
 	return failures
 
 
@@ -205,6 +207,65 @@ static func _test_level_validation(failures: Array[String]) -> void:
 	empty.bounds_min = Vector3i.ZERO
 	empty.bounds_max = Vector3i.ZERO
 	_check(failures, not empty.validate().is_empty(), "empty level is reported")
+
+	var invalid_direction := LevelDefinition.new()
+	invalid_direction.bounds_min = Vector3i.ZERO
+	invalid_direction.bounds_max = Vector3i.ZERO
+	var invalid_cube := GridCube.new(1, Vector3i.ZERO, D.PX)
+	invalid_cube.set("exit_dir", 6)
+	invalid_direction.cubes.append(invalid_cube)
+	_check(
+		failures,
+		not invalid_direction.validate().is_empty(),
+		"an invalid exit direction is reported before gameplay"
+	)
+
+
+static func _test_badge_direction_matches_projected_exit(failures: Array[String]) -> void:
+	for camera_yaw_deg in [-120.0, -32.0, 0.0, 90.0, 175.0]:
+		var camera_basis := Basis(Vector3.UP, deg_to_rad(camera_yaw_deg)) * Basis(Vector3.RIGHT, deg_to_rad(-46.0))
+		for dir in Directions.ALL:
+			var badge_yaw := Directions.badge_yaw_for_camera(dir, camera_basis)
+			var badge_forward := Vector3(sin(badge_yaw), 0.0, cos(badge_yaw))
+			var exit_vector := Vector3(Directions.vector(dir))
+			var badge_screen := Vector2(badge_forward.dot(camera_basis.x), badge_forward.dot(camera_basis.y))
+			var exit_screen := Vector2(exit_vector.dot(camera_basis.x), exit_vector.dot(camera_basis.y))
+			var aligned := badge_screen.dot(exit_screen) > 0.0 and absf(
+				badge_screen.x * exit_screen.y - badge_screen.y * exit_screen.x
+			) < 0.0001
+			_check(
+				failures,
+				aligned,
+				"top badge points with %s exit at camera yaw %s" % [Directions.name_of(dir), str(camera_yaw_deg)]
+			)
+
+	# Perspective projection changes the apparent X/Z axes from cube to cube.
+	# The yaw solver must preserve the target screen direction for any non-singular
+	# projected basis, including off-center cubes near the edge of the board.
+	var projected_x := Vector2(0.73, 0.21)
+	var projected_z := Vector2(-0.28, 0.64)
+	for expected_yaw in [-2.4, -1.1, -0.2, 0.8, 2.2]:
+		var projected_exit := projected_x * sin(expected_yaw) + projected_z * cos(expected_yaw)
+		var solved_yaw := Directions.badge_yaw_from_projected_vectors(
+			projected_exit, projected_x, projected_z
+		)
+		var projected_badge := projected_x * sin(solved_yaw) + projected_z * cos(solved_yaw)
+		var aligned := projected_badge.dot(projected_exit) > 0.0 and absf(
+			projected_badge.x * projected_exit.y - projected_badge.y * projected_exit.x
+		) < 0.0001
+		_check(failures, aligned, "perspective badge yaw follows projected exit at yaw %s" % str(expected_yaw))
+
+
+static func _test_fixed_horizontal_badge_axes(failures: Array[String]) -> void:
+	for dir in [D.PX, D.NX, D.PZ, D.NZ]:
+		var yaw := Directions.badge_yaw(dir)
+		var arrow_world := Vector3(sin(yaw), 0.0, cos(yaw))
+		var expected := Vector3(Directions.vector(dir))
+		_check(
+			failures,
+			arrow_world.distance_to(expected) < 0.0001,
+			"fixed badge arrow matches %s world exit" % Directions.name_of(dir)
+		)
 
 
 # --- helpers -----------------------------------------------------------------

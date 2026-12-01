@@ -25,6 +25,10 @@ static func vector(dir: Dir) -> Vector3i:
 	return VECTORS[dir]
 
 
+static func is_valid(dir: int) -> bool:
+	return dir >= 0 and dir < VECTORS.size()
+
+
 static func name_of(dir: Dir) -> String:
 	return NAMES[dir]
 
@@ -33,9 +37,8 @@ static func is_vertical(dir: Dir) -> bool:
 	return dir == Dir.PY or dir == Dir.NY
 
 
-## Yaw for the top-face badge so its flat arrow points along `dir`.
-## Rotating +Z about Y by PI/2 gives +X, so these are the angles that map the
-## badge's forward axis onto the exit vector.
+## Default-view fallback yaw used when the camera projection is degenerate.
+## The normal path uses badge_yaw_for_camera() to follow the actual projection.
 static func badge_yaw(dir: Dir) -> float:
 	match dir:
 		Dir.PX:
@@ -45,6 +48,59 @@ static func badge_yaw(dir: Dir) -> float:
 		Dir.NZ:
 			return PI
 	return 0.0
+
+
+## Yaw for an arrow on the cube's top face whose on-screen direction matches the
+## projected world-space exit vector. Solving against the camera's projected X
+## and Z axes also keeps vertical exits readable after the player orbits.
+static func badge_yaw_for_camera(dir: Dir, camera_basis: Basis) -> float:
+	var screen_right := camera_basis.x.normalized()
+	var screen_up := camera_basis.y.normalized()
+	var exit_vector := Vector3(vector(dir))
+	var exit_screen := Vector2(exit_vector.dot(screen_right), exit_vector.dot(screen_up))
+	if exit_screen.length_squared() < 0.0001:
+		return badge_yaw(dir)
+
+	var x_screen := Vector2(Vector3.RIGHT.dot(screen_right), Vector3.RIGHT.dot(screen_up))
+	var z_axis := Vector3(0.0, 0.0, 1.0)
+	var z_screen := Vector2(z_axis.dot(screen_right), z_axis.dot(screen_up))
+	return badge_yaw_from_projected_vectors(exit_screen, x_screen, z_screen)
+
+
+## Solve the top-face arrow yaw from the actual projected exit, local X, and
+## local Z vectors. Supplying vectors from Camera3D.unproject_position accounts
+## for perspective distortion at each cube's position on screen.
+static func badge_yaw_from_projected_vectors(
+	exit_screen: Vector2,
+	x_screen: Vector2,
+	z_screen: Vector2
+) -> float:
+	if exit_screen.length_squared() < 0.0001:
+		return 0.0
+	var determinant := x_screen.x * z_screen.y - z_screen.x * x_screen.y
+	if absf(determinant) < 0.0001:
+		return 0.0
+
+	var x_component := (exit_screen.x * z_screen.y - z_screen.x * exit_screen.y) / determinant
+	var z_component := (x_screen.x * exit_screen.y - exit_screen.x * x_screen.y) / determinant
+	return atan2(x_component, z_component)
+
+
+## Perspective-correct version used by the 3D cube badge.
+static func badge_yaw_at_camera_point(
+	dir: Dir,
+	camera: Camera3D,
+	world_origin: Vector3,
+	local_plane_basis: Basis
+) -> float:
+	var origin_screen := camera.unproject_position(world_origin)
+	var exit_world := local_plane_basis * Vector3(vector(dir))
+	var x_world := local_plane_basis.x.normalized()
+	var z_world := local_plane_basis.z.normalized()
+	var exit_screen := camera.unproject_position(world_origin + exit_world) - origin_screen
+	var x_screen := camera.unproject_position(world_origin + x_world) - origin_screen
+	var z_screen := camera.unproject_position(world_origin + z_world) - origin_screen
+	return badge_yaw_from_projected_vectors(exit_screen, x_screen, z_screen)
 
 
 ## Rotation that maps +Y (the axis the arrow meshes are built along) onto `dir`.

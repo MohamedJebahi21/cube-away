@@ -7,7 +7,7 @@ match this document; `tests/` is the executable verification of it.
 
 - The puzzle lives on an integer lattice. A cell is a `Vector3i`.
 - A cube is `{ id, cell, exit_dir, palette_index }`.
-- `+X/-X` run left/right, `+Y/-Y` up/down, `+Z/-Z` toward/away from the camera.
+- Campaign arrows use horizontal exits only: `+X/-X` (right/left) and `+Z/-Z` (forward/backward).
 - The level declares inclusive integer bounds `[bounds_min, bounds_max]`.
 - Occupancy is a set of cells: `occupied(c) <=> a cube exists at c`.
 
@@ -71,14 +71,19 @@ the bounds, non-empty, and `bounds_min <= bounds_max`.
 
 ## Campaign Levels
 
-The campaign includes 5 handcrafted, deterministic, mathematically validated levels:
+The campaign contains 100 levels in five 20-level chapters:
 
-| Level | Name | Bounds | Cubes | Initial Free | Dependency Depth |
-|---|---|---|---|---|---|
-| 1 | First Light | (0,0,0) to (2,2,1) | 10 | 3 | 6 rounds |
-| 2 | Crossroads | (0,0,0) to (2,2,1) | 14 | 3 | 5 rounds |
-| 3 | The Vault | (0,0,0) to (2,2,1) | 18 | 4 | 5 rounds |
-| 4 | Prism | (0,0,0) to (2,2,2) | 22 | 4 | 7 rounds |
-| 5 | Monolith | (0,0,0) to (2,2,2) | 26 | 4 | 9 rounds |
+| Chapter | Levels | Intended difficulty |
+|---|---:|---|
+| Getting Started | 1–20 | Very Easy to Easy+ |
+| Building Skills | 21–40 | Easy to Medium+ |
+| Advanced Thinking | 41–60 | Medium to Hard+ |
+| Expert Challenges | 61–80 | Hard to Expert |
+| Master Challenges | 81–100 | Very Hard to Expert |
 
-All 5 levels are coordinated through `LevelCatalog` and persisted via `SaveManager`.
+Levels 1–5 preserve the original handcrafted configurations. Levels 6–100 are fixed,
+deterministic connected-shape recipes. Each generated cube's arrow points toward a lower
+dependency potential, which guarantees that the dependency graph has no cycles. The campaign
+test also simulates legal removals and rejects a level if the board cannot be emptied. Every
+recipe carries a motif description and difficulty label for the level-selection screen. See
+`docs/LEVEL_CATALOG.md` for the full level list and solver results.

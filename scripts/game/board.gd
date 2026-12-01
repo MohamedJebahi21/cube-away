@@ -11,27 +11,92 @@ signal cleared()
 
 const CUBE_SCENE: PackedScene = preload("res://scenes/cube.tscn")
 const CELL_SIZE := 1.0
+const CUBE_HALF_SIZE := 0.49
+const EXIT_CLEARANCE := 0.35
 
 var _grid: PuzzleGrid = null
 var _views: Dictionary = {}
 var _center := Vector3.ZERO
+var _hybrid_indicators_enabled := false
+var _indicator_camera: Camera3D = null
+var _indicator_refresh_elapsed := 0.0
 
 
 func build(level: LevelDefinition) -> void:
 	_clear_views()
 	_grid = PuzzleGrid.new(level)
 	_center = _compute_center(_grid)
+	_hybrid_indicators_enabled = false
+	_indicator_refresh_elapsed = 0.0
 
+	var cubes := _grid.cubes_in_play()
+	var intro_step := minf(0.035, CubeView.MAX_INTRO_STAGGER / float(maxi(1, cubes.size() - 1)))
 	var index := 0
-	for cube in _grid.cubes_in_play():
+	for cube in cubes:
 		var view: CubeView = CUBE_SCENE.instantiate()
 		view.setup(cube)
 		view.position = cell_to_world(cube.cell)
 		add_child(view)
 		# Staggered drop-in: presentation only, colliders are live immediately.
-		view.play_intro(float(index) * 0.035)
+		view.play_intro(float(index) * intro_step)
 		_views[cube.cell] = view
 		index += 1
+	_refresh_face_exposure()
+
+
+func _process(delta: float) -> void:
+	if not _hybrid_indicators_enabled or _indicator_camera == null:
+		return
+	_indicator_refresh_elapsed += delta
+	if _indicator_refresh_elapsed < 0.12:
+		return
+	_indicator_refresh_elapsed = 0.0
+	refresh_hybrid_indicators_now()
+
+
+func set_hybrid_indicator_mode(enabled: bool, camera: Camera3D) -> void:
+	_hybrid_indicators_enabled = enabled
+	_indicator_camera = camera
+	for view in _views.values():
+		(view as CubeView).configure_hybrid_indicators(
+			enabled,
+			_exposed_side_faces_for((view as CubeView).cell()),
+			_has_higher_cube((view as CubeView).cell())
+		)
+	if enabled:
+		refresh_hybrid_indicators_now()
+
+
+func refresh_hybrid_indicators_now() -> void:
+	if not _hybrid_indicators_enabled or _indicator_camera == null or _grid == null:
+		return
+	var space_state := get_world_3d().direct_space_state
+	for view in _views.values():
+		(view as CubeView).refresh_hybrid_indicators(_indicator_camera, space_state)
+
+
+func hybrid_indicator_metrics() -> Dictionary:
+	var visible := 0
+	var center_selectable := 0
+	var visually_identifiable := 0
+	var fallback := 0
+	for view in _views.values():
+		var cube_view := view as CubeView
+		if cube_view._visible_screen_samples > 0:
+			visible += 1
+		if cube_view._center_ray_selectable:
+			center_selectable += 1
+		if cube_view._visually_identifiable:
+			visually_identifiable += 1
+		if cube_view._fallback_visible:
+			fallback += 1
+	return {
+		"visible": visible,
+		"selectable": center_selectable,
+		"identifiable": visually_identifiable,
+		"fallback": fallback,
+		"total": _views.size(),
+	}
 
 
 func has_grid() -> bool:
@@ -73,14 +138,46 @@ func request_remove(cell: Vector3i) -> PuzzleGrid.RemovalResult:
 	if result == PuzzleGrid.RemovalResult.OK:
 		_views.erase(cell)
 		if view != null:
-			view.fly_out(cube.exit_vector())
+			view.fly_out(cube.exit_vector(), exit_travel_distance(cell, cube.exit_vector()))
+		_refresh_face_exposure()
+		if _hybrid_indicators_enabled:
+			refresh_hybrid_indicators_now()
 		cube_removed.emit(cell, _grid.remaining_count())
 		if _grid.remaining_count() == 0:
 			cleared.emit()
 	elif view != null:
-		view.play_blocked()
+		var blocker_cell := _grid.find_blocker(cell)
+		if blocker_cell != PuzzleGrid.NO_BLOCKER:
+			var direction := Vector3(Directions.vector(cube.exit_dir))
+			view.play_blocked(cell_to_world(blocker_cell), direction)
 
 	return result
+
+
+func exit_travel_distance(cell: Vector3i, direction: Vector3i) -> float:
+	if _grid == null:
+		return 0.0
+	return exit_travel_distance_for_bounds(cell, direction, _grid.bounds_min(), _grid.bounds_max())
+
+
+static func exit_travel_distance_for_bounds(
+	cell: Vector3i,
+	direction: Vector3i,
+	bounds_min: Vector3i,
+	bounds_max: Vector3i
+) -> float:
+	var distance_to_boundary := 0.0
+	if direction.x > 0:
+		distance_to_boundary = float(bounds_max.x - cell.x) + 0.5
+	elif direction.x < 0:
+		distance_to_boundary = float(cell.x - bounds_min.x) + 0.5
+	elif direction.z > 0:
+		distance_to_boundary = float(bounds_max.z - cell.z) + 0.5
+	elif direction.z < 0:
+		distance_to_boundary = float(cell.z - bounds_min.z) + 0.5
+	else:
+		return 0.0
+	return distance_to_boundary + CUBE_HALF_SIZE + EXIT_CLEARANCE
 
 
 func cell_to_world(cell: Vector3i) -> Vector3:
@@ -99,3 +196,32 @@ func _clear_views() -> void:
 		if is_instance_valid(view):
 			view.queue_free()
 	_views.clear()
+
+
+func _refresh_face_exposure() -> void:
+	if _grid == null:
+		return
+	for view in _views.values():
+		var cube_view := view as CubeView
+		if cube_view != null:
+			cube_view.configure_hybrid_indicators(
+				_hybrid_indicators_enabled,
+				_exposed_side_faces_for(cube_view.cell()),
+				_has_higher_cube(cube_view.cell())
+			)
+
+
+func _exposed_side_faces_for(cell: Vector3i) -> Array[Vector3i]:
+	var exposed: Array[Vector3i] = []
+	for direction in [Vector3i.RIGHT, Vector3i.LEFT, Vector3i.FORWARD, Vector3i.BACK]:
+		if _grid.get_cube(cell + direction) == null:
+			exposed.append(direction)
+	return exposed
+
+
+func _has_higher_cube(cell: Vector3i) -> bool:
+	var bounds_max := _grid.bounds_max()
+	for y in range(cell.y + 1, bounds_max.y + 1):
+		if _grid.get_cube(Vector3i(cell.x, y, cell.z)) != null:
+			return true
+	return false

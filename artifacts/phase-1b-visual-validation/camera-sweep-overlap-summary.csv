@@ -1,0 +1,4 @@
+level,viewport_size,max_estimated_overlap_pairs,max_smaller_label_coverage_percent,worst_yaw_degrees,worst_pitch_degrees,worst_pair
+1,1920x1080,1,60.0,341.0,79.6,"(0, 0, 0) -X / (0, 1, 0) +X"
+83,1920x1080,19,76.3,335.3,8.9,"(0, 0, 0) +Z / (0, 0, 1) +Z"
+100,1920x1080,27,71.1,245.5,-8.9,"(3, 4, 0) +X / (4, 4, 0) +Z"

@@ -11,8 +11,10 @@ const DEFAULT_DISTANCE := 5.9
 
 @export var min_distance := 4.6
 @export var max_distance := 14.0
-@export var min_pitch_deg := -76.0
-@export var max_pitch_deg := -6.0
+# Match the Samsung-tested orbit range: yaw is unbounded and pitch can travel
+# above and below the board, stopping just short of the vertical poles.
+@export var min_pitch_deg := -89.0
+@export var max_pitch_deg := 89.0
 @export var orbit_speed_deg := 0.34
 @export var zoom_step := 1.12
 @export var damping := 11.0
@@ -23,6 +25,7 @@ var _distance := DEFAULT_DISTANCE
 var _yaw_target := _yaw
 var _pitch_target := _pitch
 var _distance_target := _distance
+var _framing_distance := DEFAULT_DISTANCE
 
 @onready var _camera: Camera3D = $Camera3D
 
@@ -58,7 +61,18 @@ func zoom_steps(steps: float) -> void:
 func reset_view() -> void:
 	_yaw_target = deg_to_rad(DEFAULT_YAW_DEG)
 	_pitch_target = deg_to_rad(DEFAULT_PITCH_DEG)
-	_distance_target = DEFAULT_DISTANCE
+	_distance_target = _framing_distance
+
+
+## Compute a conservative fit for the level's full 3D bounds. This keeps later,
+## larger campaign structures visible on screen without changing cell spacing.
+func frame_bounds(bounds_min: Vector3i, bounds_max: Vector3i) -> void:
+	var dimensions := Vector3(bounds_max - bounds_min + Vector3i.ONE)
+	var half_diagonal := (dimensions * 0.5).length()
+	var half_fov := deg_to_rad(_camera.fov * 0.5) if _camera != null else deg_to_rad(21.0)
+	var fit_distance := half_diagonal / maxf(sin(half_fov), 0.1)
+	_framing_distance = clampf(maxf(DEFAULT_DISTANCE, fit_distance), min_distance, max_distance)
+	_distance_target = _framing_distance
 
 
 func _process(delta: float) -> void:

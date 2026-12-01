@@ -1,0 +1,3 @@
+mode,samples,mean_full_board_refresh_ms,median_full_board_refresh_ms,p95_full_board_refresh_ms,max_full_board_refresh_ms,mean_3d_draw_calls,p95_3d_draw_calls,mean_extra_visible_labels
+baseline,60,0.0015,0.0010,0.0020,0.0030,432.00,432.00,0.00
+hybrid,60,5.6754,5.6250,6.0150,7.3570,474.00,474.00,42.00
