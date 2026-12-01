@@ -19,25 +19,40 @@ var haptics_enabled := true
 var _player_remove: AudioStreamPlayer = null
 var _player_blocked: AudioStreamPlayer = null
 var _player_complete: AudioStreamPlayer = null
+var _player_hint: AudioStreamPlayer = null
+
+# Pentatonic pitch-scale multipliers for combo removals (root E5 = ~659 Hz)
+# [1.0 (E5), 1.122 (F#5), 1.260 (G#5), 1.498 (B5), 1.682 (C#6), 2.0 (E6), 2.245 (F#6), 2.520 (G#6)]
+const COMBO_PITCH_SCALES := [1.0, 1.1225, 1.2599, 1.4983, 1.6818, 2.0, 2.2449, 2.5198]
+const COMBO_WINDOW_MSEC := 1250
+
+var _combo_index := 0
+var _last_remove_msec := -10000
+var _blocked_haptic_active := false
 
 
 func _ready() -> void:
 	_player_remove = AudioStreamPlayer.new()
 	_player_remove.name = "PlayerRemove"
 	_player_remove.max_polyphony = 4
-	_player_remove.stream = _create_sine_pcm(880.0, 0.12, 0.25)
+	_player_remove.stream = _create_marimba_pcm(659.25, 0.14, 0.28)
 	add_child(_player_remove)
 
 	_player_blocked = AudioStreamPlayer.new()
 	_player_blocked.name = "PlayerBlocked"
 	_player_blocked.max_polyphony = 4
-	_player_blocked.stream = _create_sine_pcm(150.0, 0.10, 0.3)
+	_player_blocked.stream = _create_thud_pcm(0.09, 0.32)
 	add_child(_player_blocked)
 
 	_player_complete = AudioStreamPlayer.new()
 	_player_complete.name = "PlayerComplete"
 	_player_complete.stream = _create_fanfare_pcm()
 	add_child(_player_complete)
+
+	_player_hint = AudioStreamPlayer.new()
+	_player_hint.name = "PlayerHint"
+	_player_hint.stream = _create_hint_pcm()
+	add_child(_player_hint)
 
 
 func stop_all() -> void:
@@ -47,31 +62,77 @@ func stop_all() -> void:
 		_player_blocked.stop()
 	if _player_complete != null:
 		_player_complete.stop()
+	if _player_hint != null:
+		_player_hint.stop()
 
 
 func play_remove() -> void:
 	if sound_enabled and _player_remove != null:
+		var now := Time.get_ticks_msec()
+		if now - _last_remove_msec <= COMBO_WINDOW_MSEC:
+			_combo_index = mini(_combo_index + 1, COMBO_PITCH_SCALES.size() - 1)
+		else:
+			_combo_index = 0
+		_last_remove_msec = now
+
+		_player_remove.pitch_scale = COMBO_PITCH_SCALES[_combo_index]
 		_player_remove.play()
+
 	if haptics_enabled and OS.has_feature("mobile"):
-		Input.vibrate_handheld(25)
+		# Crisp, snappy micro-pulse for clean tactile click
+		Input.vibrate_handheld(18)
 
 
 func play_blocked() -> void:
 	if sound_enabled and _player_blocked != null:
 		_player_blocked.play()
 	if haptics_enabled and OS.has_feature("mobile"):
-		Input.vibrate_handheld(45)
+		_vibrate_blocked_pattern()
 
 
 func play_complete() -> void:
 	if sound_enabled and _player_complete != null:
 		_player_complete.play()
 	if haptics_enabled and OS.has_feature("mobile"):
-		Input.vibrate_handheld(80)
+		_vibrate_complete_pattern()
 
 
-## Procedurally synthesizes a 16-bit mono PCM sine wave with exponential decay.
-static func _create_sine_pcm(frequency: float, duration_sec: float, peak_volume: float) -> AudioStreamWAV:
+func play_hint() -> void:
+	if sound_enabled and _player_hint != null:
+		_player_hint.play()
+	if haptics_enabled and OS.has_feature("mobile"):
+		Input.vibrate_handheld(24)
+
+
+func _vibrate_blocked_pattern() -> void:
+	if _blocked_haptic_active:
+		return
+	_blocked_haptic_active = true
+	# Informative double-tap: quick first click, brief gap, second alert pulse
+	Input.vibrate_handheld(14)
+	var tree := get_tree()
+	if tree != null:
+		await tree.create_timer(0.045).timeout
+		if haptics_enabled and OS.has_feature("mobile"):
+			Input.vibrate_handheld(22)
+	_blocked_haptic_active = false
+
+
+func _vibrate_complete_pattern() -> void:
+	# Celebratory multi-pulse cadence
+	Input.vibrate_handheld(22)
+	var tree := get_tree()
+	if tree != null:
+		await tree.create_timer(0.06).timeout
+		if haptics_enabled and OS.has_feature("mobile"):
+			Input.vibrate_handheld(25)
+			await tree.create_timer(0.06).timeout
+			if haptics_enabled and OS.has_feature("mobile"):
+				Input.vibrate_handheld(55)
+
+
+## Procedurally synthesizes a warm marimba/chime tone with fundamental + subtle harmonics.
+static func _create_marimba_pcm(frequency: float, duration_sec: float, peak_volume: float) -> AudioStreamWAV:
 	var sample_rate := 22050
 	var sample_count := int(duration_sec * float(sample_rate))
 	var data := PackedByteArray()
@@ -80,13 +141,19 @@ static func _create_sine_pcm(frequency: float, duration_sec: float, peak_volume:
 	var fade_samples := int(float(sample_rate) * 0.008) # 8ms smooth zero-crossing tail
 	for i in sample_count:
 		var t := float(i) / float(sample_rate)
-		var env := exp(-t * (4.0 / duration_sec)) * peak_volume
+		# Fast initial attack with warm exponential decay
+		var env := exp(-t * (4.5 / duration_sec)) * peak_volume
 		var remaining := sample_count - i
 		if remaining < fade_samples:
 			env *= float(remaining) / float(fade_samples)
-		var sample_f := sin(TAU * frequency * t) * env
+
+		# Fundamental (76%) + 2nd harmonic (18%) + 3rd harmonic (6%) for organic timbre
+		var wave := sin(TAU * frequency * t) * 0.76
+		wave += sin(TAU * (frequency * 2.0) * t) * 0.18
+		wave += sin(TAU * (frequency * 3.0) * t) * 0.06
+
+		var sample_f := wave * env
 		var sample_i := int(clampf(sample_f * 32767.0, -32768.0, 32767.0))
-		# 16-bit signed little-endian
 		var u_sample := sample_i if sample_i >= 0 else sample_i + 65536
 		data[i * 2] = u_sample & 0xFF
 		data[i * 2 + 1] = (u_sample >> 8) & 0xFF
@@ -99,25 +166,99 @@ static func _create_sine_pcm(frequency: float, duration_sec: float, peak_volume:
 	return stream
 
 
-static func _create_fanfare_pcm() -> AudioStreamWAV:
+## Procedurally synthesizes a punchy low-frequency downward sweep for physical collision feedback.
+static func _create_thud_pcm(duration_sec: float, peak_volume: float) -> AudioStreamWAV:
 	var sample_rate := 22050
-	var duration_sec := 0.45
 	var sample_count := int(duration_sec * float(sample_rate))
 	var data := PackedByteArray()
 	data.resize(sample_count * 2)
 
-	# 3 quick ascending tones: 523 Hz (C5), 659 Hz (E5), 784 Hz (G5)
+	var fade_samples := int(float(sample_rate) * 0.008)
 	for i in sample_count:
 		var t := float(i) / float(sample_rate)
-		var note_idx := int(t / 0.15)
-		var freq := 523.25
-		if note_idx == 1:
-			freq = 659.25
-		elif note_idx >= 2:
-			freq = 783.99
-		var note_t := fmod(t, 0.15)
-		var env := exp(-note_t * 8.0) * 0.28
-		var sample_f := sin(TAU * freq * note_t) * env
+		# Downward frequency slide from 220 Hz to 110 Hz for punchy tactile impact
+		var current_freq := lerpf(220.0, 110.0, t / duration_sec)
+		var env := exp(-t * 26.0) * peak_volume
+		var remaining := sample_count - i
+		if remaining < fade_samples:
+			env *= float(remaining) / float(fade_samples)
+
+		var wave := sin(TAU * current_freq * t) * 0.72 + sin(TAU * (current_freq * 2.0) * t) * 0.28
+		var sample_f := wave * env
+		var sample_i := int(clampf(sample_f * 32767.0, -32768.0, 32767.0))
+		var u_sample := sample_i if sample_i >= 0 else sample_i + 65536
+		data[i * 2] = u_sample & 0xFF
+		data[i * 2 + 1] = (u_sample >> 8) & 0xFF
+
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = sample_rate
+	stream.stereo = false
+	stream.data = data
+	return stream
+
+
+## Procedurally synthesizes a 4-note ascending fanfare with harmonic warmth.
+static func _create_fanfare_pcm() -> AudioStreamWAV:
+	var sample_rate := 22050
+	var duration_sec := 0.48
+	var sample_count := int(duration_sec * float(sample_rate))
+	var data := PackedByteArray()
+	data.resize(sample_count * 2)
+
+	# 4 ascending notes: 523.25 Hz (C5), 659.25 Hz (E5), 783.99 Hz (G5), 1046.50 Hz (C6)
+	var notes := [523.25, 659.25, 783.99, 1046.50]
+	var note_duration := 0.12
+
+	for i in sample_count:
+		var t := float(i) / float(sample_rate)
+		var note_idx := clampi(int(t / note_duration), 0, notes.size() - 1)
+		var freq: float = notes[note_idx]
+		var note_t := fmod(t, note_duration)
+
+		var env := exp(-note_t * 7.5) * 0.30
+		# Warm harmonics
+		var wave := sin(TAU * freq * note_t) * 0.78 + sin(TAU * (freq * 2.0) * note_t) * 0.22
+
+		var sample_f := wave * env
+		var sample_i := int(clampf(sample_f * 32767.0, -32768.0, 32767.0))
+		var u_sample := sample_i if sample_i >= 0 else sample_i + 65536
+		data[i * 2] = u_sample & 0xFF
+		data[i * 2 + 1] = (u_sample >> 8) & 0xFF
+
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = sample_rate
+	stream.stereo = false
+	stream.data = data
+	return stream
+
+
+## Procedurally synthesizes a pleasant 2-note ascending chime for hints.
+static func _create_hint_pcm() -> AudioStreamWAV:
+	var sample_rate := 22050
+	var duration_sec := 0.28
+	var sample_count := int(duration_sec * float(sample_rate))
+	var data := PackedByteArray()
+	data.resize(sample_count * 2)
+
+	var notes := [783.99, 1046.50]
+	var note_duration := 0.14
+	var fade_samples := int(float(sample_rate) * 0.008)
+
+	for i in sample_count:
+		var t := float(i) / float(sample_rate)
+		var note_idx := clampi(int(t / note_duration), 0, notes.size() - 1)
+		var freq: float = notes[note_idx]
+		var note_t := fmod(t, note_duration)
+
+		var env := exp(-note_t * 9.0) * 0.26
+		var remaining := sample_count - i
+		if remaining < fade_samples:
+			env *= float(remaining) / float(fade_samples)
+
+		var wave := sin(TAU * freq * note_t) * 0.82 + sin(TAU * (freq * 2.0) * note_t) * 0.18
+		var sample_f := wave * env
 		var sample_i := int(clampf(sample_f * 32767.0, -32768.0, 32767.0))
 		var u_sample := sample_i if sample_i >= 0 else sample_i + 65536
 		data[i * 2] = u_sample & 0xFF

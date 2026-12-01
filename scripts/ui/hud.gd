@@ -14,6 +14,7 @@ signal journal_pressed
 signal daily_play_pressed
 signal campaign_return_pressed
 signal indicator_mode_toggled(enabled: bool)
+signal hint_pressed
 
 const PANEL_COLOR := Color("#152328")
 const OVERLAY_PANEL_COLOR := Color("#18272B")
@@ -25,6 +26,7 @@ const WARNING := Color("#E87965")
 var _level_label: Label = null
 var _level_index_label: Label = null
 var _level_select_button: Button = null
+var _hint_button: Button = null
 var _active_level_index := 0
 var _counter_label: Label = null
 var _progress: ProgressBar = null
@@ -229,6 +231,42 @@ func show_missed_tap_feedback() -> void:
 	)
 
 
+func show_hint_feedback() -> void:
+	if _instruction_label == null:
+		return
+	if _instruction_tween != null and _instruction_tween.is_valid():
+		_instruction_tween.kill()
+	_instruction_label.text = "Hint: The golden cube is free to leave!"
+	_instruction_label.add_theme_color_override("font_color", ACCENT)
+	_instruction_label.modulate.a = 1.0
+	_instruction_tween = _instruction_label.create_tween()
+	_instruction_tween.tween_interval(2.5)
+	_instruction_tween.tween_property(_instruction_label, "modulate:a", 0.0, 0.3)
+	_instruction_tween.tween_callback(func() -> void:
+		_instruction_label.text = "Follow an arrow to an open edge to clear a cube."
+		_instruction_label.add_theme_color_override("font_color", MUTED_TEXT)
+		_instruction_label.modulate.a = 1.0
+	)
+
+
+func show_no_hint_feedback() -> void:
+	if _instruction_label == null:
+		return
+	if _instruction_tween != null and _instruction_tween.is_valid():
+		_instruction_tween.kill()
+	_instruction_label.text = "No cubes can leave yet. Rotate to find an open path!"
+	_instruction_label.add_theme_color_override("font_color", WARNING)
+	_instruction_label.modulate.a = 1.0
+	_instruction_tween = _instruction_label.create_tween()
+	_instruction_tween.tween_interval(2.0)
+	_instruction_tween.tween_property(_instruction_label, "modulate:a", 0.0, 0.3)
+	_instruction_tween.tween_callback(func() -> void:
+		_instruction_label.text = "Follow an arrow to an open edge to clear a cube."
+		_instruction_label.add_theme_color_override("font_color", MUTED_TEXT)
+		_instruction_label.modulate.a = 1.0
+	)
+
+
 func is_complete_visible() -> bool:
 	return _complete_root != null and _complete_root.visible
 
@@ -402,6 +440,16 @@ func _build_top_bar() -> void:
 	journal_button.add_theme_font_size_override("font_size", 12)
 	journal_button.pressed.connect(func() -> void: journal_pressed.emit())
 	status_header.add_child(journal_button)
+
+	_hint_button = Button.new()
+	_hint_button.name = "HintButton"
+	_hint_button.text = "HINT"
+	_hint_button.focus_mode = Control.FOCUS_NONE
+	_hint_button.custom_minimum_size = Vector2(76, 44)
+	_style_button(_hint_button, Color(0.83, 0.90, 0.84, 0.075), ACCENT)
+	_hint_button.add_theme_font_size_override("font_size", 12)
+	_hint_button.pressed.connect(func() -> void: hint_pressed.emit())
+	status_header.add_child(_hint_button)
 
 	var title_row := HBoxContainer.new()
 	title_row.add_theme_constant_override("separation", 8)

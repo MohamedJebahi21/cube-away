@@ -147,7 +147,7 @@ func _test_level_selector(hud: HUD) -> void:
 func _test_hud_input_ownership(main: Node3D, hud: HUD, board: Board) -> void:
 	await process_frame
 	var control_names: Array[String] = [
-		"LevelSelectButton", "JournalButton", "RecenterButton", "RestartButton", "SoundButton", "HapticsButton",
+		"LevelSelectButton", "JournalButton", "RecenterButton", "RestartButton", "HintButton", "SoundButton", "HapticsButton",
 	]
 	for control_name in control_names:
 		var control := hud.find_child(control_name, true, false) as Control
@@ -184,6 +184,16 @@ func _test_hud_input_ownership(main: Node3D, hud: HUD, board: Board) -> void:
 	await create_timer(0.35).timeout
 	hud.show_complete(false)
 	pointer.tap_requested.disconnect(tap_handler)
+
+	# Test in-game hint workflow
+	var hint_btn := hud.find_child("HintButton", true, false) as Button
+	_check(hint_btn != null, "HintButton is present in HUD")
+	hint_btn.emit_signal("pressed")
+	await process_frame
+	var free_cubes := board.get_free_cubes()
+	_check(free_cubes.size() > 0, "Level 1 has free cubes to hint")
+	var hinted_view := board.view_at(free_cubes[0].cell)
+	_check(hinted_view != null and hinted_view.is_hint_active(), "HintButton activates gold hint state on free cube")
 
 
 func _touch(index: int, position: Vector2, pressed: bool) -> InputEventScreenTouch:

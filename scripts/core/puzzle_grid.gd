@@ -79,6 +79,23 @@ func is_exit_clear(cell: Vector3i) -> bool:
 	return find_blocker(cell) == NO_BLOCKER
 
 
+## Returns all cubes whose exit rays are currently completely clear.
+func get_clear_cubes() -> Array[GridCube]:
+	var clear_cubes: Array[GridCube] = []
+	for cube in cubes_in_play():
+		if is_exit_clear(cube.cell):
+			clear_cubes.append(cube)
+	return clear_cubes
+
+
+## Returns the first clear cube available to leave, or null if none are free.
+func find_first_clear_cube() -> GridCube:
+	for cube in cubes_in_play():
+		if is_exit_clear(cube.cell):
+			return cube
+	return null
+
+
 ## Removes the cube at `cell` if the rules allow it. The only mutation in Phase 1.
 func try_remove(cell: Vector3i) -> RemovalResult:
 	if not _cells.has(cell):
