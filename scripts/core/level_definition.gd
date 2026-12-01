@@ -7,6 +7,13 @@ extends RefCounted
 ## level boundary, even after the outermost cubes are gone.
 
 var level_name: String = "Untitled"
+var level_number := 1
+var chapter_index := 0
+var chapter_name := "Getting Started"
+var difficulty_name := "Very Easy"
+var difficulty_score := 0.0
+var structural_metrics: Dictionary = {}
+var design_note := ""
 var bounds_min: Vector3i = Vector3i.ZERO
 var bounds_max: Vector3i = Vector3i.ZERO
 var cubes: Array[GridCube] = []
@@ -33,8 +40,15 @@ func validate() -> Array[String]:
 	var seen_ids := {}
 	var seen_cells := {}
 	for cube in cubes:
+		if cube == null:
+			problems.append("level contains a null cube entry")
+			continue
 		if not is_in_bounds(cube.cell):
 			problems.append("cube #%d at %s is outside bounds" % [cube.id, str(cube.cell)])
+		if not Directions.is_valid(cube.exit_dir):
+			problems.append("cube #%d has invalid exit direction %s" % [cube.id, str(cube.exit_dir)])
+		elif Directions.is_vertical(cube.exit_dir):
+			problems.append("cube #%d uses unsupported vertical exit %s" % [cube.id, Directions.name_of(cube.exit_dir)])
 		if seen_ids.has(cube.id):
 			problems.append("duplicate cube id %d" % cube.id)
 		seen_ids[cube.id] = true

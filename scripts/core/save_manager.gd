@@ -1,55 +1,165 @@
 class_name SaveManager
 extends RefCounted
-## Manages game progression and settings persistence.
-##
-## Uses ConfigFile saved to user://progress.cfg. Gracefully handles missing
-## or corrupted files by resetting to safe defaults without crashing.
+## Manages campaign progression, settings, and offline player records.
 
 const SAVE_PATH := "user://progress.cfg"
+const TEST_SAVE_PREFIX := "user://progress.test-"
+static var _active_save_path := SAVE_PATH
 const SECTION_GAME := "game"
 const KEY_CURRENT_LEVEL := "current_level_index"
 const KEY_HIGHEST_UNLOCKED := "highest_unlocked_level"
-
 const SECTION_SETTINGS := "settings"
 const KEY_SOUND := "sound_enabled"
 const KEY_HAPTICS := "haptics_enabled"
+const SECTION_RECORDS := "records"
+const KEY_UNIQUE_LEVELS := "unique_campaign_levels"
+const KEY_TOTAL_CLEARS := "total_clears"
+const KEY_CUBES_REMOVED := "cubes_removed"
+const KEY_DAILY_CLEARS := "daily_clears"
+const KEY_LAST_DAILY_DATE := "last_daily_date"
+const KEY_DAILY_CHALLENGE_DATE := "daily_challenge_date"
+const KEY_DAILY_CHALLENGE_LEVEL := "daily_challenge_level"
 
 
 static func save_progress(current_level: int, highest_unlocked: int) -> void:
-	var config := ConfigFile.new()
-	var _err := config.load(SAVE_PATH)
-	config.set_value(SECTION_GAME, KEY_CURRENT_LEVEL, current_level)
-	config.set_value(SECTION_GAME, KEY_HIGHEST_UNLOCKED, highest_unlocked)
-	config.save(SAVE_PATH)
+	var config := _load_config()
+	var last_level := maxi(0, LevelCatalog.get_level_count() - 1)
+	var safe_highest := clampi(highest_unlocked, 0, last_level)
+	var safe_current := clampi(current_level, 0, safe_highest)
+	config.set_value(SECTION_GAME, KEY_CURRENT_LEVEL, safe_current)
+	config.set_value(SECTION_GAME, KEY_HIGHEST_UNLOCKED, safe_highest)
+	_save_config(config, "game progress")
 
 
 static func load_progress() -> Dictionary:
-	var config := ConfigFile.new()
-	var err := config.load(SAVE_PATH)
+	var config := _load_config()
 	var max_levels := LevelCatalog.get_level_count()
-	if err != OK:
-		return {
-			"current_level": 0,
-			"highest_unlocked": 0,
-			"sound_enabled": true,
-			"haptics_enabled": true,
-		}
-
-	var current: int = config.get_value(SECTION_GAME, KEY_CURRENT_LEVEL, 0)
-	var highest: int = config.get_value(SECTION_GAME, KEY_HIGHEST_UNLOCKED, 0)
-	var sound: bool = config.get_value(SECTION_SETTINGS, KEY_SOUND, true)
-	var haptics: bool = config.get_value(SECTION_SETTINGS, KEY_HAPTICS, true)
-
+	var last_level := maxi(0, max_levels - 1)
+	var current_value: Variant = config.get_value(SECTION_GAME, KEY_CURRENT_LEVEL, 0)
+	var highest_value: Variant = config.get_value(SECTION_GAME, KEY_HIGHEST_UNLOCKED, 0)
+	var sound_value: Variant = config.get_value(SECTION_SETTINGS, KEY_SOUND, true)
+	var haptics_value: Variant = config.get_value(SECTION_SETTINGS, KEY_HAPTICS, true)
+	var highest := clampi(int(highest_value), 0, last_level) if typeof(highest_value) == TYPE_INT else 0
+	var current := clampi(int(current_value), 0, highest) if typeof(current_value) == TYPE_INT else 0
 	return {
-		"current_level": clampi(current, 0, maxi(0, max_levels - 1)),
-		"highest_unlocked": clampi(highest, 0, maxi(0, max_levels - 1)),
-		"sound_enabled": sound,
-		"haptics_enabled": haptics,
+		"current_level": clampi(current, 0, last_level),
+		"highest_unlocked": highest,
+		"sound_enabled": sound_value if typeof(sound_value) == TYPE_BOOL else true,
+		"haptics_enabled": haptics_value if typeof(haptics_value) == TYPE_BOOL else true,
 	}
 
 
+static func player_stats() -> Dictionary:
+	var config := _load_config()
+	var raw_levels: Variant = config.get_value(SECTION_RECORDS, KEY_UNIQUE_LEVELS, [])
+	var unique_levels: Array[int] = []
+	if typeof(raw_levels) == TYPE_ARRAY or typeof(raw_levels) == TYPE_PACKED_INT32_ARRAY:
+		for value in raw_levels:
+			if typeof(value) == TYPE_INT and value >= 0 and value < LevelCatalog.get_level_count() and not unique_levels.has(value):
+				unique_levels.append(value)
+	unique_levels.sort()
+	var stats := {
+		"unique_campaign_clears": unique_levels.size(),
+		"total_clears": _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_TOTAL_CLEARS, 0)),
+		"cubes_removed": _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_CUBES_REMOVED, 0)),
+		"daily_clears": _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_DAILY_CLEARS, 0)),
+		"unique_levels": unique_levels,
+	}
+	stats["achievements"] = PlayerRecords.unlocked_achievements(stats)
+	return stats
+
+
+static func is_daily_complete_today() -> bool:
+	var config := _load_config()
+	return str(config.get_value(SECTION_RECORDS, KEY_LAST_DAILY_DATE, "")) == PlayerRecords.current_date_key()
+
+
+static func daily_challenge_level(highest_unlocked: int) -> int:
+	var today := PlayerRecords.current_date_key()
+	var config := _load_config()
+	var saved_date: Variant = config.get_value(SECTION_RECORDS, KEY_DAILY_CHALLENGE_DATE, "")
+	var saved_level: Variant = config.get_value(SECTION_RECORDS, KEY_DAILY_CHALLENGE_LEVEL, -1)
+	if saved_date == today and typeof(saved_level) == TYPE_INT and saved_level >= 0 and saved_level <= highest_unlocked:
+		return saved_level
+	var safe_highest := clampi(highest_unlocked, 0, LevelCatalog.get_level_count() - 1)
+	var selected := PlayerRecords.daily_level_index(today, safe_highest)
+	config.set_value(SECTION_RECORDS, KEY_DAILY_CHALLENGE_DATE, today)
+	config.set_value(SECTION_RECORDS, KEY_DAILY_CHALLENGE_LEVEL, selected)
+	_save_config(config, "daily challenge")
+	return selected
+
+
+## Records a completed campaign or daily puzzle. Daily credit is idempotent per date.
+## Returns achievement IDs newly unlocked by this completion.
+static func record_completion(level_index: int, cube_count: int, is_daily: bool = false, date_key: String = "") -> Array[String]:
+	var config := _load_config()
+	var before := player_stats()
+	var raw_levels: Variant = config.get_value(SECTION_RECORDS, KEY_UNIQUE_LEVELS, [])
+	var unique_levels: Array[int] = []
+	if typeof(raw_levels) == TYPE_ARRAY or typeof(raw_levels) == TYPE_PACKED_INT32_ARRAY:
+		for value in raw_levels:
+			if typeof(value) == TYPE_INT and value >= 0 and value < LevelCatalog.get_level_count() and not unique_levels.has(value):
+				unique_levels.append(value)
+	if not is_daily and level_index >= 0 and level_index < LevelCatalog.get_level_count() and not unique_levels.has(level_index):
+		unique_levels.append(level_index)
+		unique_levels.sort()
+	config.set_value(SECTION_RECORDS, KEY_UNIQUE_LEVELS, unique_levels)
+	config.set_value(SECTION_RECORDS, KEY_TOTAL_CLEARS, _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_TOTAL_CLEARS, 0)) + 1)
+	config.set_value(SECTION_RECORDS, KEY_CUBES_REMOVED, _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_CUBES_REMOVED, 0)) + maxi(0, cube_count))
+	if is_daily:
+		var completion_date := date_key if not date_key.is_empty() else PlayerRecords.current_date_key()
+		var last_date := str(config.get_value(SECTION_RECORDS, KEY_LAST_DAILY_DATE, ""))
+		if last_date != completion_date:
+			config.set_value(SECTION_RECORDS, KEY_DAILY_CLEARS, _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_DAILY_CLEARS, 0)) + 1)
+			config.set_value(SECTION_RECORDS, KEY_LAST_DAILY_DATE, completion_date)
+	_save_config(config, "player records")
+	var after := player_stats()
+	var unlocked_before := PlayerRecords.unlocked_achievements(before)
+	var unlocked_after := PlayerRecords.unlocked_achievements(after)
+	var newly_unlocked: Array[String] = []
+	for achievement_id in unlocked_after:
+		if not unlocked_before.has(achievement_id):
+			newly_unlocked.append(achievement_id)
+	return newly_unlocked
+
+
 static func save_setting(key: String, value: Variant) -> void:
-	var config := ConfigFile.new()
-	var _err := config.load(SAVE_PATH)
+	if key != KEY_SOUND and key != KEY_HAPTICS:
+		push_warning("Ignoring unknown setting key: %s" % key)
+		return
+	if typeof(value) != TYPE_BOOL:
+		push_warning("Ignoring non-boolean value for setting: %s" % key)
+		return
+	var config := _load_config()
 	config.set_value(SECTION_SETTINGS, key, value)
-	config.save(SAVE_PATH)
+	_save_config(config, "setting '%s'" % key)
+
+
+## Selects a dedicated test profile. The production path is deliberately rejected
+## so test setup cannot accidentally redirect writes back to player data.
+static func set_test_storage_path(path: String) -> bool:
+	if not path.begins_with(TEST_SAVE_PREFIX) or not path.ends_with(".cfg") or path == SAVE_PATH:
+		push_error("Rejected unsafe test save path: %s" % path)
+		return false
+	_active_save_path = path
+	return true
+
+
+static func clear_test_storage_path() -> void:
+	_active_save_path = SAVE_PATH
+
+
+static func _load_config() -> ConfigFile:
+	var config := ConfigFile.new()
+	config.load(_active_save_path)
+	return config
+
+
+static func _save_config(config: ConfigFile, label: String) -> void:
+	var err := config.save(_active_save_path)
+	if err != OK:
+		push_error("Could not save %s: %s" % [label, error_string(err)])
+
+
+static func _safe_nonnegative_int(value: Variant) -> int:
+	return maxi(0, value) if typeof(value) == TYPE_INT else 0

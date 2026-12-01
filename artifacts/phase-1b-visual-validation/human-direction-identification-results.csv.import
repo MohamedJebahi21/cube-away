@@ -1,0 +1,16 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://47h7v24lj8rw"
+
+[deps]
+
+source_file="res://artifacts/phase-1b-visual-validation/human-direction-identification-results.csv"
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

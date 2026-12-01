@@ -1,0 +1,11 @@
+pose,mode,yaw_deg,pitch_deg,viewport_w,viewport_h,visible_cubes,center_selectable_cubes,visually_identifiable_cubes,direction_cue_readable_cubes,fallback_cues,estimated_overlap_pairs,max_smaller_label_overlap_percent,worst_overlap_pair,misassociated_cue_centers,image
+default,baseline,-32.0,-46.0,1920,1080,49,9,41,21,0,0,0.0,"none",0,level100-default-baseline.png
+default,hybrid,-32.0,-46.0,1920,1080,49,9,41,43,0,3,7.4,"(4, 1, 4) -X (ray (4, 1, 4)) / (3, 2, 4) +X (ray (3, 2, 4))",0,level100-default-hybrid.png
+low-angle,baseline,18.0,-5.0,1920,1080,25,25,25,0,0,0,0.0,"none",0,level100-low-angle-baseline.png
+low-angle,hybrid,18.0,-5.0,1920,1080,25,25,25,25,0,0,0.0,"none",0,level100-low-angle-hybrid.png
+top-down,baseline,0.0,-82.0,1920,1080,25,25,25,25,0,0,0.0,"none",0,level100-top-down-baseline.png
+top-down,hybrid,0.0,-82.0,1920,1080,25,25,25,25,0,0,0.0,"none",0,level100-top-down-hybrid.png
+intermediate,baseline,137.5,-37.0,1920,1080,57,2,45,23,0,0,0.0,"none",0,level100-intermediate-baseline.png
+intermediate,hybrid,137.5,-37.0,1920,1080,57,2,45,57,0,25,24.6,"(4, 1, 2) -X (ray (4, 1, 2)) / (4, 0, 3) +X (ray (4, 0, 3))",0,level100-intermediate-hybrid.png
+worst-overlap,baseline,245.5,-8.9,1920,1080,33,24,28,0,0,0,0.0,"none",0,level100-worst-overlap-baseline.png
+worst-overlap,hybrid,245.5,-8.9,1920,1080,33,24,28,42,0,23,71.0,"(3, 4, 0) +X (ray (3, 4, 0)) / (4, 4, 0) +Z (ray (4, 4, 0))",0,level100-worst-overlap-hybrid.png

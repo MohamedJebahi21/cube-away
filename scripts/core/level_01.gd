@@ -24,12 +24,12 @@ static func build() -> LevelDefinition:
 		[Vector3i(2, 2, 0), Directions.Dir.PX],
 		[Vector3i(1, 2, 0), Directions.Dir.PX],
 		[Vector3i(0, 2, 0), Directions.Dir.PX],
-		[Vector3i(2, 1, 0), Directions.Dir.PY],
-		[Vector3i(2, 0, 0), Directions.Dir.PY],
-		[Vector3i(0, 1, 0), Directions.Dir.PY],
+		[Vector3i(2, 1, 0), Directions.Dir.PX],
+		[Vector3i(2, 0, 0), Directions.Dir.PX],
+		[Vector3i(0, 1, 0), Directions.Dir.PX],
 		[Vector3i(1, 1, 0), Directions.Dir.NX],
-		[Vector3i(1, 0, 0), Directions.Dir.NY],
-		[Vector3i(0, 0, 0), Directions.Dir.NY],
+		[Vector3i(1, 0, 0), Directions.Dir.NX],
+		[Vector3i(0, 0, 0), Directions.Dir.NX],
 		[Vector3i(1, 1, 1), Directions.Dir.NZ],
 	]
 
@@ -39,6 +39,7 @@ static func build() -> LevelDefinition:
 			GridCube.new(next_id, entry[0], entry[1], next_id % 6)
 		)
 		next_id += 1
+	CampaignLevelBuilder.apply_horizontal_exits(level, 0)
 
 	return level
 

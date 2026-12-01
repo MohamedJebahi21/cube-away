@@ -12,20 +12,22 @@ is pressed against a neighbour.
 
 ## Features
 
-- **Campaign Progression**: 5 handcrafted levels ranging from introductory puzzles
-  to complex multi-tier structures (`LevelCatalog`).
+- **100-Level Campaign**: Five chapters with progressive difficulty, a level selector,
+  completion states, unlocks, and deterministic structural motifs.
 - **Save & Persistence**: Progress and settings automatically persist to
   `user://progress.cfg` via `SaveManager`, with graceful fallback for missing or corrupted data.
-- **Audio & Haptic Feedback**: Procedural real-time synthesized audio cues (`AudioManager`)
-  for removals, blocked taps, and completions, with mobile vibration support and instant mute toggle.
+- **Audio & Haptic Feedback**: Procedural synthesized audio cues (`AudioManager`)
+  for removals, blocked taps, and completions, with separate sound and haptics toggles.
 - **Intuitive Controls**: Responsive one-finger orbit rotation, two-finger pinch zoom,
   quick-tap selection with gesture disambiguation, and a one-tap HUD Recenter button.
-- **Google Play Release Ready**: Formatted for Android App Bundle (AAB), target SDK 36,
-  min SDK 24, production application ID `com.cubeaway.game`, and compliance with Google Play requirements.
-- **Monetization Architecture**: Clean `AdManager` adapter designed around Better Ads Experience
-  and Google Play policy (interstitials strictly capped at level completions, opt-in rewarded hints, test ad units).
+- **Clear Feedback**: The HUD shows level progress, explains the exit rule, and identifies
+  why a blocked cube cannot move.
+- **Android Export Presets**: Android AAB and debug APK presets target SDK 36, min SDK 24,
+  and use application ID `com.cubeaway.game`. Signing and launcher artwork still need configuration.
+- **Monetization**: No ads or rewarded hint flow are active. The existing `AdManager` is a stub
+  and is not a shippable ad integration.
 
-## Campaign Levels
+## Opening Levels
 
 | Level | Name | Cubes | Structure |
 |---|---|---|---|
@@ -35,6 +37,12 @@ is pressed against a neighbour.
 | 4 | Prism | 22 | Stepped pyramid structure with multi-directional exits |
 | 5 | Monolith | 26 | Dense three-tier cube with deep dependency chains |
 
+The complete campaign contains 100 levels across five 20-level chapters. Levels 1–5 retain
+their original hand-authored layouts. Levels 6–100 use fixed, deterministic connected-shape
+recipes across crossings, staircases, towers, bridges, and layered cores. Their arrow paths are
+constructed acyclically and the campaign test solver checks every level. See
+`docs/LEVEL_CATALOG.md` for all levels, design notes, difficulty labels, and solver metrics.
+
 ## Controls
 
 | Action | Mouse | Touch |
@@ -43,6 +51,7 @@ is pressed against a neighbour.
 | Orbit camera | Left drag | One-finger drag |
 | Zoom | Mouse wheel | Two-finger pinch |
 | Recenter view | Recenter button | Recenter button |
+| Select a level | Levels button | Levels button |
 
 A press only counts as a tap if it moves less than 10 px and lasts under 350 ms,
 so orbiting never selects a cube. A second finger always cancels a pending tap.
@@ -60,23 +69,25 @@ Covered suites:
   off-axis cubes, empty-cell traversal, boundary exit, blocked removal rejection,
   double removal rejection, fixed bounds, and negative coordinates.
 - **`TestLevel01`**: Level 1 determinism, solvability, and dependency depth.
-- **`TestCampaign`**: Levels 1–5 validation, solvability, initial free counts,
+- **`TestCampaign`**: All 100 levels checked for structural validity, unique layouts,
+  monotonic size progression, solvability, initial free counts,
   and `SaveManager` persistence.
-- **`smoke_gameplay.gd`**: Real scene instantiation, raycasting, removal animations,
-  and completion overlay verification.
+- **`smoke_gameplay.gd`**: Real scene instantiation, level-selector unlock/current states,
+  raycasting, removal animations, and completion overlay verification.
 - **`test_gestures.gd`**: Drag-vs-tap disambiguation, pinch zoom, jitter tolerance,
   and touch cancellation.
-- **`test_tap_stress.gd`**: High-frequency synthetic tap storm auditing accounting invariants.
+- **`test_tap_stress.gd`**: 300 deterministic taps through the game input classifier,
+  raycast, board, and puzzle rules, with removal-count and HUD consistency checks.
 
 ## Android Export & Google Play
 
 Export presets are defined in `export_presets.cfg`:
 
-- **Preset 0: `Android AAB (Release)`**: Generates Google Play-compliant Android App Bundle (`.aab`),
+- **Preset 0: `Android AAB (Release)`**: Configured to generate an Android App Bundle (`.aab`),
   configured for `package/unique_name="com.cubeaway.game"`, `target_sdk="36"`, and `min_sdk="24"`.
 - **Preset 1: `Android APK (Debug)`**: Generates debug APK for direct sideloading and ADB testing.
 
-To build the release bundle:
+To build the release bundle after configuring Godot's Android export environment, a Gradle build, and a release keystore:
 ```bash
 godot --headless --path . --export-release "Android AAB (Release)" build/cube-away-release.aab
 ```
@@ -85,6 +96,11 @@ To build the debug APK:
 ```bash
 godot --headless --path . --export-debug "Android APK (Debug)" build/cube-away-debug.apk
 ```
+
+The presets are configuration only; this repository is not yet release-ready. Configure a non-debug
+keystore outside version control, provide production launcher icons, verify the generated AAB, and
+complete Play Console declarations and testing before publication. See `docs/CODEBASE_AUDIT.md` for
+the full audit and prioritized release gaps.
 
 ## Structure
 

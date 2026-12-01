@@ -1,0 +1,38 @@
+# Google Play release preparation
+
+Status: local preparation only. Nothing has been uploaded or published.
+
+## Project readiness
+
+| Area | Current state |
+| --- | --- |
+| Android application ID | `com.cubeaway.game` (choose carefully; Play IDs cannot be changed after publication) |
+| Version | `0.2.0` / version code `2` in both export presets; confirm the first public release version before upload |
+| Android support | Minimum API 24, target API 36; arm64-v8a and x86_64 |
+| Play category | Game |
+| Debug package | Previously exported to `build/cube-away-debug.apk`; manifest inspection confirms target API 36, Game category, and no declared Android permissions |
+| Release AAB | Preset exists at `build/cube-away-release.aab`; unsigned until an upload key is configured |
+| Launcher art | Main 192 px, adaptive foreground/background added and wired into both Android presets |
+| Store art | 512 px listing icon and 1024 x 500 feature graphic added |
+| Data handling observed in project | Progress, settings, and play records are stored in the app-private `user://progress.cfg`; no account/cloud sync is implemented |
+| Ads / analytics | Ads are disabled in the current code; no analytics integration was found in the current project review |
+
+The exported debug APK manifest currently declares no Android permissions. Recheck the release AAB manifest after export, especially if plugins or SDKs are added later. The observations above describe the current code and build, not a completed Play Console Data safety declaration.
+
+## Before a Play release
+
+- [ ] Confirm the app name, package ID, version name/code, content rating, target audience, and ads declaration.
+- [ ] Review the current build and every included third-party SDK/plugin; make Data safety declarations match what the shipped binary actually does.
+- [ ] Publish a public, non-PDF privacy policy and link it in the store listing and in the app. Add the responsible publisher’s name and contact details to the policy.
+- [ ] Complete the Play Console Data safety form, content rating questionnaire, app access details, and any required declarations.
+- [ ] Complete the store listing text, contact details, 512 px store icon, feature graphic, and genuine phone/tablet screenshots. Capture screenshots from the final build; the feature graphic is not a substitute for screenshots.
+- [ ] Create and securely back up an upload keystore outside the repository; configure the release preset with it and protect its passwords. Do not commit keystores or secrets. Enroll in Play App Signing in the Play Console.
+- [ ] Export a signed release AAB, inspect its manifest and signing state, then run an internal test with the final package on supported Android devices before production rollout.
+- [ ] Confirm Play’s then-current API target, testing, and policy requirements on the release date.
+
+## Official references
+
+- [Google Play target API requirements](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en-UM)
+- [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en)
+- [User Data, Data safety, and privacy policy requirements](https://support.google.com/googleplay/android-developer/answer/10144311?hl=en)
+- [Store listing preview assets](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en)

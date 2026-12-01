@@ -13,10 +13,10 @@ static func build() -> LevelDefinition:
 	level.bounds_max = BOUNDS_MAX
 
 	var entries: Array = [
-		[Vector3i(0, 0, 0), Directions.Dir.PY],
+		[Vector3i(0, 0, 0), Directions.Dir.PX],
 		[Vector3i(0, 0, 1), Directions.Dir.PX],
-		[Vector3i(0, 0, 2), Directions.Dir.PY],
-		[Vector3i(0, 1, 0), Directions.Dir.PY],
+		[Vector3i(0, 0, 2), Directions.Dir.PX],
+		[Vector3i(0, 1, 0), Directions.Dir.PX],
 		[Vector3i(0, 1, 1), Directions.Dir.PZ],
 		[Vector3i(0, 1, 2), Directions.Dir.PZ],
 		[Vector3i(0, 2, 0), Directions.Dir.NX],
@@ -34,9 +34,9 @@ static func build() -> LevelDefinition:
 		[Vector3i(2, 0, 1), Directions.Dir.NZ],
 		[Vector3i(2, 0, 2), Directions.Dir.NX],
 		[Vector3i(2, 1, 0), Directions.Dir.PX],
-		[Vector3i(2, 1, 1), Directions.Dir.NY],
+		[Vector3i(2, 1, 1), Directions.Dir.NX],
 		[Vector3i(2, 1, 2), Directions.Dir.NX],
-		[Vector3i(2, 2, 0), Directions.Dir.NY],
+		[Vector3i(2, 2, 0), Directions.Dir.NX],
 		[Vector3i(2, 2, 1), Directions.Dir.NX],
 		[Vector3i(2, 2, 2), Directions.Dir.PX],
 	]

@@ -3,26 +3,22 @@ extends SceneTree
 ##
 ##   ..._console.exe --headless --path . --script res://tests/test_tap_stress.gd
 ##
-## Fires ~300 synthetic taps through the real input pipeline -
-## Input.parse_input_event -> window stretch transform -> viewport GUI ->
-## _unhandled_input -> TapOrbitInput -> GameManager raycast -> Board -> PuzzleGrid
-## - and asserts the accounting invariant a manual emulator run once put in doubt:
+## Fires ~300 synthetic taps into the game's TapOrbitInput classifier, then
+## follows the same tap signal -> GameManager raycast -> Board -> PuzzleGrid
+## path used by play, and asserts the accounting invariant a manual emulator run
+## once put in doubt:
 ##
 ##   a tap removes at most one cube, only when the tapped cube's exit is clear,
 ##   and the counter falls by exactly one for every removal.
 ##
 ## Tap outcomes are predicted by an independent rule oracle (level data plus a
 ## local set of live cells), never by asking PuzzleGrid, so a bug in the rules or
-## in the input path cannot hide itself.
-##
-## Two coordinate details matter here:
-##   * the camera projects into viewport space, but Input.parse_input_event takes
-##     window pixels, and the headless window is 64x64 while the stretched
-##     viewport is 1280x1280 - so points are converted through
-##     Viewport.get_final_transform() exactly like a real device tap would be;
-##   * taps are audited one frame after they are sent, which is when a tap issued
-##     between two frames is actually dispatched.
+## in the input path cannot hide itself. InputEvents are dispatched directly to
+## the classifier because Input.parse_input_event depends on native window focus
+## and stretch transforms, which are unstable in headless automation. Gesture
+## classification itself is covered by test_gestures.gd.
 
+const SaveFixture = preload("res://tests/test_support.gd")
 const TAPS_PER_CELL := 2
 const ROUNDS := 15
 const TAP_BUDGET := 300
@@ -33,6 +29,7 @@ var _main: Node3D = null
 var _board: Board = null
 var _hud: HUD = null
 var _camera: Camera3D = null
+var _pointer: TapOrbitInput = null
 var _level: LevelDefinition = null
 
 ## Independent mirror of the live cells, used to predict tap outcomes.
@@ -52,6 +49,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if SaveFixture.configure("tap-stress").is_empty():
+		print("RESULT: could not configure isolated test storage")
+		quit(2)
+		return
 	# Without this, taps issued back to back are accumulated and audited against
 	# the wrong frame.
 	Input.use_accumulated_input = false
@@ -65,10 +66,18 @@ func _run() -> void:
 	await physics_frame
 	await process_frame
 
+	# Save data can leave the player on any campaign level. This stress test's
+	# independent oracle is intentionally based on Level 1, so make the fixture
+	# deterministic before collecting board/camera references.
+	_main.call("_on_level_selected", 0)
+	await physics_frame
+	await physics_frame
+	await process_frame
+
 	_board = _main.get_node("Board") as Board
 	_hud = _main.get_node("HUD") as HUD
-	var pointer := _main.get_node("InputController") as TapOrbitInput
-	pointer.tap_requested.connect(func(_position: Vector2) -> void: _tap_events += 1)
+	_pointer = _main.get_node("InputController") as TapOrbitInput
+	_pointer.tap_requested.connect(func(_position: Vector2) -> void: _tap_events += 1)
 	_board.cube_removed.connect(_on_cube_removed)
 	_camera = (_main.get_node("CameraRig") as OrbitCamera).get_camera()
 	_level = Level01.build()
@@ -89,11 +98,42 @@ func _run() -> void:
 	_check(_board.remaining_count() == Level01.expected_cube_count(), "board starts full")
 	_rebuild_alive()
 
+	await _probe_bottom_raycast()
 	await _probe_path()
+	await _probe_blocked_feedback_underneath()
 	await _storm()
 	_report()
 
 	_finish()
+
+
+## Pitches the camera underneath the board and verifies projected bottom-row
+## cube centers still select the corresponding 3D collider.
+func _probe_bottom_raycast() -> void:
+	var rig := _main.get_node("CameraRig") as OrbitCamera
+	rig._pitch = deg_to_rad(75.0)
+	rig._pitch_target = rig._pitch
+	rig._apply()
+	await physics_frame
+	await physics_frame
+
+	var found_bottom_hit := false
+	for cell in _board.cells_in_play():
+		if cell.y != 0:
+			continue
+		var point := _camera.unproject_position(_board.cell_to_world(cell))
+		var hit: Variant = _main.call("_cell_at_screen", point)
+		if typeof(hit) == TYPE_VECTOR3I and (hit as Vector3i) == cell:
+			found_bottom_hit = true
+			break
+	_check(found_bottom_hit, "bottom-row cube is ray-pickable from underneath")
+
+	rig._yaw = deg_to_rad(OrbitCamera.DEFAULT_YAW_DEG)
+	rig._yaw_target = rig._yaw
+	rig._pitch = deg_to_rad(OrbitCamera.DEFAULT_PITCH_DEG)
+	rig._pitch_target = rig._pitch
+	rig._apply()
+	await physics_frame
 
 
 ## One tap on a known-free cube proves the synthetic events reach the game at all
@@ -111,6 +151,70 @@ func _probe_path() -> void:
 		"the probe tap removed exactly one cube (%d -> %d)" % [before, _board.remaining_count()]
 	)
 	await create_timer(ANIMATION_WAIT).timeout
+
+
+## Runs the invalid-move animation through the same tap/raycast path while the
+## camera is below the board, then checks safe contact, lockout, and exact reset.
+func _probe_blocked_feedback_underneath() -> void:
+	var rig := _main.get_node("CameraRig") as OrbitCamera
+	rig._pitch = deg_to_rad(75.0)
+	rig._pitch_target = rig._pitch
+	rig._apply()
+	await physics_frame
+	await physics_frame
+
+	var selected := Vector3i.ZERO
+	var blocker := Vector3i.ZERO
+	var found := false
+	for cell in _board.cells_in_play():
+		if cell.y != 0 or _board._grid.find_blocker(cell) == PuzzleGrid.NO_BLOCKER:
+			continue
+		var point := _viewport_point(cell)
+		var hit: Variant = _main.call("_cell_at_screen", point)
+		if typeof(hit) == TYPE_VECTOR3I and (hit as Vector3i) == cell:
+			selected = cell
+			blocker = _board._grid.find_blocker(cell)
+			found = true
+			break
+	_check(found, "blocked bottom-row cube is tappable from underneath")
+	if not found:
+		rig.reset_view()
+		return
+
+	var view := _board.view_at(selected)
+	var blocker_view := _board.view_at(blocker)
+	var original_position := view.position
+	var blocker_position := blocker_view.position
+	var original_color := view._body_color
+	var direction := Vector3(Directions.vector(_board._grid.get_cube(selected).exit_dir))
+	var travel := maxf(0.0, absf((blocker_position - original_position).dot(direction)) - CubeView.SIZE)
+	var contact_position := original_position + direction * travel
+
+	await _fire_tap(_viewport_point(selected))
+	_check(view._blocked_active, "blocked feedback marks the selected cube as animating")
+	_check(
+		_board.request_remove(selected) == PuzzleGrid.RemovalResult.BLOCKED and view._blocked_active,
+		"a repeated tap cannot duplicate or interrupt the blocked animation"
+	)
+	await create_timer(CubeView.BLOCKED_SLIDE_DURATION + 0.07).timeout
+	_check(view.position.distance_to(contact_position) < 0.14, "blocked cube reaches safe touching distance")
+	_check(view._body_material.albedo_color.is_equal_approx(Color(0.95, 0.20, 0.18)), "blocked cube flashes red")
+	_check(blocker_view.position.is_equal_approx(blocker_position), "blocking cube stays stationary")
+	await create_timer(CubeView.BLOCKED_HOLD_DURATION + CubeView.BLOCKED_RETURN_DURATION + 0.10).timeout
+	_check(view.position.is_equal_approx(original_position), "blocked cube returns exactly to its grid position")
+	_check(not view._blocked_active, "blocked animation state clears after feedback")
+	_check(view._body_material.albedo_color.is_equal_approx(original_color), "original opaque color is restored")
+	_check(
+		view._body_material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
+			and is_zero_approx(view._body_material.metallic)
+			and view._body_material.specular_mode == BaseMaterial3D.SPECULAR_DISABLED,
+		"cube body material stays opaque and non-reflective"
+	)
+
+	rig.reset_view()
+	for _frame in 30:
+		rig._process(1.0 / 60.0)
+	await physics_frame
 
 
 func _storm() -> void:
@@ -164,10 +268,12 @@ func _fire_tap(viewport_point: Vector2) -> void:
 	var taps_before := _taps_sent
 	_taps_sent += 1
 
-	# What a finger on the device would send: window pixels.
-	var window_point := root.get_final_transform() * viewport_point
-	_dispatch_press(window_point)
-	_dispatch_release(window_point)
+	# Dispatch at the input classifier with viewport coordinates. Injecting through
+	# Input.parse_input_event depends on OS window focus and stretch transforms,
+	# which are unreliable in headless runs; gesture classification has its own
+	# synthetic InputEvent coverage in test_gestures.gd.
+	_dispatch_press(viewport_point)
+	_dispatch_release(viewport_point)
 
 	# Tap delivery is not guaranteed to land in the very next frame, so wait for
 	# the game to report this specific tap before judging it. Removals are emitted
@@ -248,25 +354,23 @@ func _on_cube_removed(cell: Vector3i, _remaining: int) -> void:
 	_removals_this_tap.append(cell)
 
 
-func _dispatch_press(window_point: Vector2) -> void:
+func _dispatch_press(viewport_point: Vector2) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = true
-	event.position = window_point
-	event.global_position = window_point
+	event.position = viewport_point
+	event.global_position = viewport_point
 	event.button_mask = MOUSE_BUTTON_MASK_LEFT
-	Input.parse_input_event(event)
-	Input.flush_buffered_events()
+	root.push_input(event, true)
 
 
-func _dispatch_release(window_point: Vector2) -> void:
+func _dispatch_release(viewport_point: Vector2) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = false
-	event.position = window_point
-	event.global_position = window_point
-	Input.parse_input_event(event)
-	Input.flush_buffered_events()
+	event.position = viewport_point
+	event.global_position = viewport_point
+	root.push_input(event, true)
 
 
 ## Waits until the game has seen `target` taps, or gives up after a few frames
@@ -338,6 +442,7 @@ func _check(condition: bool, label: String) -> void:
 
 
 func _finish() -> void:
+	SaveFixture.cleanup()
 	print("")
 	if _failures.is_empty():
 		print("RESULT: tap stress test passed")

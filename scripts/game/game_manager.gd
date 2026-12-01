@@ -12,6 +12,7 @@ const RAY_LENGTH := 500.0
 @onready var _camera_rig: OrbitCamera = $CameraRig
 @onready var _pointer: TapOrbitInput = $InputController
 @onready var _hud: HUD = $HUD
+@onready var _world_environment: WorldEnvironment = $WorldEnvironment
 
 var _audio: AudioManager = null
 var _ad_manager: AdManager = null
@@ -20,12 +21,19 @@ var _current_level_index := 0
 var _highest_unlocked := 0
 var _hovered_cell := Vector3i.ZERO
 var _has_hover := false
+var _background_tween: Tween = null
+var _is_daily_challenge := false
+var _daily_level_index := 0
+var _daily_date := ""
+var _hybrid_indicators_enabled := false
+var _indicator_metrics_elapsed := 0.0
 
 
 func _ready() -> void:
 	_setup_subsystems()
 
 	_pointer.setup(_camera_rig)
+	_pointer.set_ui_hit_test(Callable(_hud, "blocks_gameplay_input_at"))
 	_pointer.tap_requested.connect(_on_tap_requested)
 	_pointer.hover_requested.connect(_on_hover_requested)
 	_board.cube_removed.connect(_on_cube_removed)
@@ -35,9 +43,26 @@ func _ready() -> void:
 	_hud.next_level_pressed.connect(_on_next_level)
 	_hud.reset_camera_pressed.connect(_on_reset_camera)
 	_hud.sound_toggle_pressed.connect(_on_sound_toggled)
+	_hud.haptics_toggle_pressed.connect(_on_haptics_toggled)
+	_hud.level_select_pressed.connect(_on_level_select_pressed)
+	_hud.level_selected.connect(_on_level_selected)
+	_hud.journal_pressed.connect(_on_journal_pressed)
+	_hud.daily_play_pressed.connect(_on_daily_play_pressed)
+	_hud.campaign_return_pressed.connect(_exit_daily_challenge)
+	_hud.indicator_mode_toggled.connect(_on_indicator_mode_toggled)
 
 	_load_saved_progression()
 	_start_level()
+
+
+func _process(delta: float) -> void:
+	if not OS.is_debug_build() or not _hybrid_indicators_enabled:
+		return
+	_indicator_metrics_elapsed += delta
+	if _indicator_metrics_elapsed < 0.5:
+		return
+	_indicator_metrics_elapsed = 0.0
+	_hud.set_indicator_debug_metrics(_board.hybrid_indicator_metrics())
 
 
 func _setup_subsystems() -> void:
@@ -55,27 +80,91 @@ func _load_saved_progression() -> void:
 	_current_level_index = progress.get("current_level", 0)
 	_highest_unlocked = progress.get("highest_unlocked", 0)
 	var sound_on: bool = progress.get("sound_enabled", true)
+	var haptics_on: bool = progress.get("haptics_enabled", true)
 	if _audio != null:
 		_audio.sound_enabled = sound_on
+		_audio.haptics_enabled = haptics_on
 	_hud.update_sound_label(sound_on)
+	_hud.update_haptics_label(haptics_on)
 
 
 func _start_level() -> void:
-	var level := LevelCatalog.get_level(_current_level_index)
+	var active_level_index := _daily_level_index if _is_daily_challenge else _current_level_index
+	var level := LevelCatalog.get_level(active_level_index)
 	if level == null:
 		level = Level01.build()
+		_current_level_index = 0
 
 	var problems := level.validate()
 	if not problems.is_empty():
 		for problem in problems:
 			push_error("%s: %s" % [level.level_name, problem])
+		level = Level01.build()
+		_current_level_index = 0
 
 	_board.build(level)
-	_hud.set_level_name(level.level_name)
+	_board.set_hybrid_indicator_mode(_hybrid_indicators_enabled, _camera_rig.get_camera())
+	_camera_rig.frame_bounds(level.bounds_min, level.bounds_max)
+	_apply_difficulty_background(level.difficulty_name)
+	if _is_daily_challenge:
+		_hud.set_daily_challenge_name(_daily_date, level.level_name.trim_prefix("Level %d - " % level.level_number), active_level_index)
+	else:
+		_hud.set_level_name(level.level_name)
 	_hud.set_counts(_board.remaining_count(), _board.total_count())
 	_hud.show_complete(false)
 	_pointer.reset_gesture()
 	_clear_hover()
+
+
+func _apply_difficulty_background(difficulty: String) -> void:
+	var top_color: Color
+	var horizon_color: Color
+	var ground_color: Color
+	var arc_color: Color
+	match difficulty:
+		"Very Easy", "Easy":
+			top_color = Color("#142C37")
+			horizon_color = Color("#496B68")
+			ground_color = Color("#101F27")
+			arc_color = Color("#8BC6A9")
+		"Medium":
+			top_color = Color("#202D37")
+			horizon_color = Color("#68705F")
+			ground_color = Color("#151F27")
+			arc_color = Color("#D0B16E")
+		"Hard":
+			top_color = Color("#302A37")
+			horizon_color = Color("#795D5B")
+			ground_color = Color("#211B25")
+			arc_color = Color("#DF906A")
+		"Expert":
+			top_color = Color("#382731")
+			horizon_color = Color("#89584F")
+			ground_color = Color("#26191F")
+			arc_color = Color("#F0A266")
+		_:
+			top_color = Color("#142C37")
+			horizon_color = Color("#496B68")
+			ground_color = Color("#101F27")
+			arc_color = Color("#8BC6A9")
+
+	if _world_environment == null or _world_environment.environment == null:
+		return
+	var sky := _world_environment.environment.sky
+	var sky_material := sky.sky_material as ShaderMaterial if sky != null else null
+	if sky_material == null:
+		return
+	if _background_tween != null and _background_tween.is_valid():
+		_background_tween.kill()
+	_background_tween = create_tween().set_parallel(true)
+	_background_tween.tween_property(sky_material, "shader_parameter/zenith_color", top_color, 0.48) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_background_tween.tween_property(sky_material, "shader_parameter/horizon_color", horizon_color, 0.48) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_background_tween.tween_property(sky_material, "shader_parameter/nadir_color", ground_color, 0.48) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_background_tween.tween_property(sky_material, "shader_parameter/arc_color", arc_color, 0.48) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _restart_level() -> void:
@@ -84,6 +173,9 @@ func _restart_level() -> void:
 
 
 func _on_next_level() -> void:
+	if _is_daily_challenge:
+		_exit_daily_challenge()
+		return
 	if LevelCatalog.has_next_level(_current_level_index):
 		_current_level_index += 1
 		_highest_unlocked = maxi(_highest_unlocked, _current_level_index)
@@ -101,6 +193,28 @@ func _on_reset_camera() -> void:
 	_camera_rig.reset_view()
 
 
+func _on_indicator_mode_toggled(enabled: bool) -> void:
+	if not OS.is_debug_build():
+		return
+	_hybrid_indicators_enabled = enabled
+	_board.set_hybrid_indicator_mode(enabled, _camera_rig.get_camera())
+	_hud.set_indicator_debug_metrics(_board.hybrid_indicator_metrics())
+
+
+func _on_level_select_pressed() -> void:
+	_hud.show_level_select(_highest_unlocked, _current_level_index)
+
+
+func _on_level_selected(level_index: int) -> void:
+	_is_daily_challenge = false
+	if level_index < 0 or level_index > _highest_unlocked:
+		return
+	_current_level_index = level_index
+	SaveManager.save_progress(_current_level_index, _highest_unlocked)
+	_start_level()
+	_camera_rig.reset_view()
+
+
 func _on_sound_toggled() -> void:
 	if _audio != null:
 		_audio.sound_enabled = not _audio.sound_enabled
@@ -108,13 +222,22 @@ func _on_sound_toggled() -> void:
 		_hud.update_sound_label(_audio.sound_enabled)
 
 
+func _on_haptics_toggled() -> void:
+	if _audio != null:
+		_audio.haptics_enabled = not _audio.haptics_enabled
+		SaveManager.save_setting(SaveManager.KEY_HAPTICS, _audio.haptics_enabled)
+		_hud.update_haptics_label(_audio.haptics_enabled)
+
+
 func _on_tap_requested(screen_position: Vector2) -> void:
 	var cell: Variant = _cell_at_screen(screen_position)
 	if cell == null:
+		_hud.show_missed_tap_feedback()
 		return
 	_clear_hover()
 	var result := _board.request_remove(cell)
 	if result == PuzzleGrid.RemovalResult.BLOCKED:
+		_hud.show_blocked_feedback()
 		if _audio != null:
 			_audio.play_blocked()
 
@@ -144,18 +267,46 @@ func _on_cube_removed(cell: Vector3i, remaining: int) -> void:
 		_clear_hover()
 
 
+func _on_journal_pressed() -> void:
+	var daily_index := SaveManager.daily_challenge_level(_highest_unlocked)
+	var stats := SaveManager.player_stats()
+	var completed_today := SaveManager.is_daily_complete_today()
+	_hud.show_journal(daily_index, stats, completed_today)
+
+
+func _on_daily_play_pressed() -> void:
+	_daily_date = PlayerRecords.current_date_key()
+	_daily_level_index = SaveManager.daily_challenge_level(_highest_unlocked)
+	_is_daily_challenge = true
+	_start_level()
+	_camera_rig.reset_view()
+
+
+func _exit_daily_challenge() -> void:
+	_is_daily_challenge = false
+	_start_level()
+	_camera_rig.reset_view()
+
+
 func _on_board_cleared() -> void:
-	var has_next := LevelCatalog.has_next_level(_current_level_index)
-	if has_next:
-		_highest_unlocked = maxi(_highest_unlocked, _current_level_index + 1)
-	SaveManager.save_progress(_current_level_index, _highest_unlocked)
+	var newly_unlocked: Array[String] = []
+	var has_next := false
+	var chapter_complete := false
+	if _is_daily_challenge:
+		newly_unlocked = SaveManager.record_completion(_daily_level_index, _board.total_count(), true, _daily_date)
+	else:
+		has_next = LevelCatalog.has_next_level(_current_level_index)
+		if has_next:
+			_highest_unlocked = maxi(_highest_unlocked, _current_level_index + 1)
+		SaveManager.save_progress(_current_level_index, _highest_unlocked)
+		newly_unlocked = SaveManager.record_completion(_current_level_index, _board.total_count())
+		chapter_complete = (_current_level_index + 1) % LevelCatalog.LEVELS_PER_CHAPTER == 0
 
 	if _audio != null:
 		_audio.play_complete()
 
-	_hud.show_complete(true, has_next)
-
-	if _ad_manager != null:
+	_hud.show_complete(true, has_next, chapter_complete, _is_daily_challenge, newly_unlocked)
+	if _ad_manager != null and not _is_daily_challenge:
 		_ad_manager.on_level_completed()
 
 

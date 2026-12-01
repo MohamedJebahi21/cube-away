@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://xkwq76gfxhqi"
+
+[deps]
+
+files=["res://artifacts/phase-1b-visual-validation/camera-sweep-overlap-summary.viewport.translation", "res://artifacts/phase-1b-visual-validation/camera-sweep-overlap-summary.max.translation", "res://artifacts/phase-1b-visual-validation/camera-sweep-overlap-summary.max.translation", "res://artifacts/phase-1b-visual-validation/camera-sweep-overlap-summary.worst.translation", "res://artifacts/phase-1b-visual-validation/camera-sweep-overlap-summary.worst.translation", "res://artifacts/phase-1b-visual-validation/camera-sweep-overlap-summary.worst.translation"]
+
+source_file="res://artifacts/phase-1b-visual-validation/camera-sweep-overlap-summary.csv"
+dest_files=["res://artifacts/phase-1b-visual-validation/camera-sweep-overlap-summary.viewport.translation", "res://artifacts/phase-1b-visual-validation/camera-sweep-overlap-summary.max.translation", "res://artifacts/phase-1b-visual-validation/camera-sweep-overlap-summary.max.translation", "res://artifacts/phase-1b-visual-validation/camera-sweep-overlap-summary.worst.translation", "res://artifacts/phase-1b-visual-validation/camera-sweep-overlap-summary.worst.translation", "res://artifacts/phase-1b-visual-validation/camera-sweep-overlap-summary.worst.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true
