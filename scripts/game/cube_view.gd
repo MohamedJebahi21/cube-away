@@ -60,6 +60,8 @@ var _built := false
 var _intro_tween: Tween = null
 var _blocked_tween: Tween = null
 var _blocked_active := false
+var _hint_active := false
+var _hint_tween: Tween = null
 var _hybrid_indicators_enabled := false
 var _side_indicators: Dictionary = {}
 var _fallback_indicator: Label3D = null
@@ -504,6 +506,7 @@ func set_hovered(value: bool) -> void:
 func play_blocked(blocker_position: Vector3, direction: Vector3) -> void:
 	if _removing or _blocked_active or _body_material == null:
 		return
+	_stop_hint()
 	_blocked_active = true
 	_stop_intro()
 	if _blocked_tween != null and _blocked_tween.is_valid():
@@ -554,6 +557,7 @@ func fly_out(direction: Vector3i, travel_distance: float) -> void:
 		return
 	_removing = true
 	_stop_intro()
+	_stop_hint()
 
 	# A flying cube must never be selectable again.
 	if _collision != null:
@@ -589,3 +593,65 @@ func _restore_idle_look() -> void:
 	if _body_material == null:
 		return
 	_body_material.albedo_color = _body_color.lightened(0.14) if _hovered else _body_color
+
+
+func is_hint_active() -> bool:
+	return _hint_active
+
+
+func play_hint() -> void:
+	if _removing or _blocked_active or _hint_active or _body_material == null:
+		return
+	_stop_intro()
+	_stop_hint()
+	_hint_active = true
+
+	_hint_tween = create_tween()
+	_hint_tween.tween_callback(_set_hint_gold)
+	_hint_tween.tween_property(_visual, "scale", Vector3.ONE * 1.15, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_hint_tween.parallel().tween_property(_visual, "position", Vector3(0.0, 0.14, 0.0), 0.16)
+	_hint_tween.tween_property(_visual, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	_hint_tween.parallel().tween_property(_visual, "position", Vector3.ZERO, 0.16)
+	_hint_tween.tween_property(_visual, "scale", Vector3.ONE * 1.15, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_hint_tween.parallel().tween_property(_visual, "position", Vector3(0.0, 0.14, 0.0), 0.16)
+	_hint_tween.tween_property(_visual, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	_hint_tween.parallel().tween_property(_visual, "position", Vector3.ZERO, 0.16)
+	_hint_tween.tween_callback(_restore_hint_material)
+	_hint_tween.tween_callback(_finish_hint_feedback)
+
+
+func _set_hint_gold() -> void:
+	if _body_material == null:
+		return
+	_body_material.albedo_color = Color(1.0, 0.85, 0.28)
+	_body_material.emission_enabled = true
+	_body_material.emission = Color(0.95, 0.70, 0.15)
+	_body_material.emission_energy_multiplier = 0.55
+
+
+func _restore_hint_material() -> void:
+	if _body_material == null:
+		return
+	_body_material.albedo_color = _body_color.lightened(0.14) if _hovered else _body_color
+	_body_material.emission_enabled = false
+	_body_material.emission = Color.BLACK
+	_body_material.emission_energy_multiplier = 1.0
+
+
+func _finish_hint_feedback() -> void:
+	_hint_active = false
+	_hint_tween = null
+	if _visual != null:
+		_visual.scale = Vector3.ONE
+		_visual.position = Vector3.ZERO
+
+
+func _stop_hint() -> void:
+	if _hint_tween != null and _hint_tween.is_valid():
+		_hint_tween.kill()
+		_hint_tween = null
+	_restore_hint_material()
+	_hint_active = false
+	if _visual != null:
+		_visual.scale = Vector3.ONE
+		_visual.position = Vector3.ZERO

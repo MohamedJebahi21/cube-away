@@ -119,6 +119,24 @@ func cells_in_play() -> Array[Vector3i]:
 	return _grid.remaining_cells_sorted()
 
 
+func get_free_cubes() -> Array[GridCube]:
+	if _grid == null:
+		return []
+	return _grid.get_clear_cubes()
+
+
+func show_hint() -> Vector3i:
+	if _grid == null:
+		return PuzzleGrid.NO_BLOCKER
+	var clear_cube := _grid.find_first_clear_cube()
+	if clear_cube == null:
+		return PuzzleGrid.NO_BLOCKER
+	var view := view_at(clear_cube.cell)
+	if view != null:
+		view.play_hint()
+	return clear_cube.cell
+
+
 func view_at(cell: Vector3i) -> CubeView:
 	return _views.get(cell, null) as CubeView
 

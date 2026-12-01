@@ -50,6 +50,7 @@ func _ready() -> void:
 	_hud.daily_play_pressed.connect(_on_daily_play_pressed)
 	_hud.campaign_return_pressed.connect(_exit_daily_challenge)
 	_hud.indicator_mode_toggled.connect(_on_indicator_mode_toggled)
+	_hud.hint_pressed.connect(_on_hint_pressed)
 
 	_load_saved_progression()
 	_start_level()
@@ -100,6 +101,7 @@ func _setup_subsystems() -> void:
 
 	_ad_manager = AdManager.new()
 	_ad_manager.name = "AdManager"
+	_ad_manager.rewarded_hint_completed.connect(_on_rewarded_hint_completed)
 	add_child(_ad_manager)
 
 
@@ -231,6 +233,27 @@ func _on_indicator_mode_toggled(enabled: bool) -> void:
 	_hybrid_indicators_enabled = enabled
 	_board.set_hybrid_indicator_mode(enabled, _camera_rig.get_camera())
 	_hud.set_indicator_debug_metrics(_board.hybrid_indicator_metrics())
+
+
+func _on_hint_pressed() -> void:
+	if _hud != null and _hud.is_complete_visible():
+		return
+	if _ad_manager != null:
+		_ad_manager.request_rewarded_hint()
+	else:
+		_on_rewarded_hint_completed()
+
+
+func _on_rewarded_hint_completed() -> void:
+	var cell := _board.show_hint()
+	if cell != PuzzleGrid.NO_BLOCKER:
+		if _hud != null:
+			_hud.show_hint_feedback()
+		if _audio != null:
+			_audio.play_hint()
+	else:
+		if _hud != null:
+			_hud.show_no_hint_feedback()
 
 
 func _on_level_select_pressed() -> void:
