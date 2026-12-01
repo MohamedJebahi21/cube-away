@@ -246,6 +246,18 @@ func blocks_gameplay_input_at(screen_position: Vector2) -> bool:
 	return false
 
 
+func is_level_select_visible() -> bool:
+	return _level_select_root != null and _level_select_root.visible
+
+
+func close_level_select() -> void:
+	_close_level_select()
+
+
+func is_journal_visible() -> bool:
+	return _journal_root != null and _journal_root.visible
+
+
 func hide_journal() -> void:
 	if _journal_root != null:
 		_journal_root.visible = false

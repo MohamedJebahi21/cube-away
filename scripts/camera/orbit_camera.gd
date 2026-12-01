@@ -11,10 +11,10 @@ const DEFAULT_DISTANCE := 5.9
 
 @export var min_distance := 4.6
 @export var max_distance := 14.0
-# Match the Samsung-tested orbit range: yaw is unbounded and pitch can travel
-# above and below the board, stopping just short of the vertical poles.
-@export var min_pitch_deg := -89.0
-@export var max_pitch_deg := 89.0
+# Keep camera pitch within the range where top-mounted exit arrow badges
+# remain clearly visible and readable (-82° top-down to -35° shallow angle).
+@export var min_pitch_deg := -82.0
+@export var max_pitch_deg := -35.0
 @export var orbit_speed_deg := 0.34
 @export var zoom_step := 1.12
 @export var damping := 11.0

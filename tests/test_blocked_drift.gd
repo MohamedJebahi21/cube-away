@@ -9,7 +9,11 @@ func _initialize() -> void:
 	await physics_frame
 
 	var board: Board = main.get_node("Board")
-	var blocked_cell := Vector3i(2, 1, 0)
+	var blocked_cell := Vector3i.ZERO
+	for cell in board.cells_in_play():
+		if board._grid.find_blocker(cell) != PuzzleGrid.NO_BLOCKER:
+			blocked_cell = cell
+			break
 	var view: CubeView = board.view_at(blocked_cell)
 	var orig_pos: Vector3 = view.position
 
