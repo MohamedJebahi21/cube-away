@@ -58,16 +58,27 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			_handle_back_request()
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
-			SaveManager.save_progress(_current_level_index, _highest_unlocked)
+			if _hud != null and _hud.is_complete_visible() and not _is_daily_challenge and LevelCatalog.has_next_level(_current_level_index):
+				SaveManager.save_progress(_current_level_index + 1, _highest_unlocked)
+			else:
+				SaveManager.save_progress(_current_level_index, _highest_unlocked)
 
 
 func _handle_back_request() -> void:
-	if _hud != null and _hud.is_complete_visible():
-		if LevelCatalog.has_next_level(_current_level_index):
-			_on_next_level()
-		else:
-			_restart_level()
-	elif _camera_rig != null:
+	if _hud != null:
+		if _hud.is_level_select_visible():
+			_hud.close_level_select()
+			return
+		if _hud.is_journal_visible():
+			_hud.hide_journal()
+			return
+		if _hud.is_complete_visible():
+			if LevelCatalog.has_next_level(_current_level_index):
+				_on_next_level()
+			else:
+				_restart_level()
+			return
+	if _camera_rig != null:
 		_camera_rig.reset_view()
 
 
@@ -188,7 +199,7 @@ func _restart_level() -> void:
 	# If restarting after beating the final campaign level, loop back to Level 1
 	if _hud.is_complete_visible() and not LevelCatalog.has_next_level(_current_level_index):
 		_current_level_index = 0
-		SaveManager.save_progress(_current_level_index, _highest_unlocked)
+	SaveManager.save_progress(_current_level_index, _highest_unlocked)
 	_start_level()
 	_camera_rig.reset_view()
 
@@ -313,14 +324,17 @@ func _on_board_cleared() -> void:
 	var newly_unlocked: Array[String] = []
 	var has_next := false
 	var chapter_complete := false
+	var cleared_level := _current_level_index
 	if _is_daily_challenge:
 		newly_unlocked = SaveManager.record_completion(_daily_level_index, _board.total_count(), true, _daily_date)
 	else:
 		has_next = LevelCatalog.has_next_level(_current_level_index)
 		if has_next:
 			_highest_unlocked = maxi(_highest_unlocked, _current_level_index + 1)
-		SaveManager.save_progress(_current_level_index, _highest_unlocked)
-		newly_unlocked = SaveManager.record_completion(_current_level_index, _board.total_count())
+			SaveManager.save_progress(_current_level_index + 1, _highest_unlocked)
+		else:
+			SaveManager.save_progress(_current_level_index, _highest_unlocked)
+		newly_unlocked = SaveManager.record_completion(cleared_level, _board.total_count())
 		chapter_complete = (_current_level_index + 1) % LevelCatalog.LEVELS_PER_CHAPTER == 0
 
 	if _audio != null:
