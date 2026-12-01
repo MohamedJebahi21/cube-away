@@ -35,7 +35,8 @@ func build(level: LevelDefinition) -> void:
 	for cube in cubes:
 		var view: CubeView = CUBE_SCENE.instantiate()
 		view.setup(cube)
-		view.position = cell_to_world(cube.cell)
+		var world_pos := cell_to_world(cube.cell)
+		view.set_rest_position(world_pos)
 		add_child(view)
 		# Staggered drop-in: presentation only, colliders are live immediately.
 		view.play_intro(float(index) * intro_step)
@@ -192,9 +193,9 @@ static func _compute_center(grid: PuzzleGrid) -> Vector3:
 
 
 func _clear_views() -> void:
-	for view in _views.values():
-		if is_instance_valid(view):
-			view.queue_free()
+	for child in get_children():
+		if is_instance_valid(child):
+			child.queue_free()
 	_views.clear()
 
 

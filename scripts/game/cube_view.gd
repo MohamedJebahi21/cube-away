@@ -68,6 +68,7 @@ var _visually_identifiable := false
 var _center_ray_selectable := false
 var _fallback_visible := false
 var _visible_screen_samples := 0
+var _rest_position: Vector3 = Vector3.ZERO
 
 
 
@@ -79,6 +80,11 @@ func setup(
 	_cube = cube
 	_exposed_side_faces = exposed_side_faces.duplicate()
 	_has_higher_cube = has_higher_cube
+
+
+func set_rest_position(pos: Vector3) -> void:
+	_rest_position = pos
+	position = pos
 
 
 func cell() -> Vector3i:
@@ -502,8 +508,9 @@ func play_blocked(blocker_position: Vector3, direction: Vector3) -> void:
 	_stop_intro()
 	if _blocked_tween != null and _blocked_tween.is_valid():
 		_blocked_tween.kill()
+	position = _rest_position
 
-	var rest := position
+	var rest := _rest_position
 	var safe_travel := maxf(0.0, absf((blocker_position - rest).dot(direction)) - SIZE)
 	var contact_position := rest + direction * safe_travel
 	_blocked_tween = create_tween()
@@ -536,6 +543,7 @@ func _restore_blocked_material() -> void:
 
 
 func _finish_blocked_feedback() -> void:
+	position = _rest_position
 	_blocked_active = false
 	_blocked_tween = null
 
