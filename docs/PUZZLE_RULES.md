@@ -17,6 +17,11 @@ For a cube at `c` with direction `d`, the exit ray is the sequence
 `c + d, c + 2d, c + 3d, ...`, terminated as soon as the cell is outside the
 declared bounds. The cube's own cell is never part of its ray.
 
+Horizontal exits (+X, -X, +Z, -Z) are marked on the top-face badge by planar
+directional arrows. Vertical exits (+Y up, -Y down) are distinguished by an
+accent cross-bar at the arrow base, ensuring horizontal and vertical trajectories
+are never visually confused.
+
 ## Blocking
 
 A cube is **blocked** if any cell of its exit ray inside the bounds is occupied.
