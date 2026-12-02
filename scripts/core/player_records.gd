@@ -47,6 +47,10 @@ static func daily_level_index(date_key: String, highest_unlocked: int) -> int:
 	return posmod(day * 37 + 11, maxi(1, highest_unlocked + 1))
 
 
+static func daily_share_text(date_key: String, level_number: int) -> String:
+	return "Cube Away · Daily Challenge %s\nLevel %d cleared! Can you solve today’s puzzle?" % [date_key, maxi(1, level_number)]
+
+
 static func unlocked_achievements(stats: Dictionary) -> Array[String]:
 	var unlocked: Array[String] = []
 	var campaign_count := int(stats.get("unique_campaign_clears", 0))

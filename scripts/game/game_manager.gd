@@ -7,15 +7,20 @@ extends Node3D
 
 const CUBE_COLLISION_LAYER := 1
 const RAY_LENGTH := 500.0
+const REMOVAL_COMBO_TRACKER_SCRIPT: Script = preload("res://scripts/game/removal_combo_tracker.gd")
+const MASTERY_RATING_SCRIPT: Script = preload("res://scripts/game/mastery_rating.gd")
 
 @onready var _board: Board = $Board
 @onready var _camera_rig: OrbitCamera = $CameraRig
 @onready var _pointer: TapOrbitInput = $InputController
 @onready var _hud: HUD = $HUD
 @onready var _world_environment: WorldEnvironment = $WorldEnvironment
+@onready var _living_room_backdrop: Node3D = $LivingRoomBackdrop
 
 var _audio: AudioManager = null
 var _ad_manager: AdManager = null
+var _removal_combo = REMOVAL_COMBO_TRACKER_SCRIPT.new()
+var _blocked_cube_taps := 0
 
 var _current_level_index := 0
 var _highest_unlocked := 0
@@ -27,6 +32,9 @@ var _daily_level_index := 0
 var _daily_date := ""
 var _hybrid_indicators_enabled := false
 var _indicator_metrics_elapsed := 0.0
+var _is_multiface_demo := false
+var _active_demo_index := 0
+var _multiface_tutorial_seen := false
 
 
 func _ready() -> void:
@@ -44,6 +52,12 @@ func _ready() -> void:
 	_hud.reset_camera_pressed.connect(_on_reset_camera)
 	_hud.sound_toggle_pressed.connect(_on_sound_toggled)
 	_hud.haptics_toggle_pressed.connect(_on_haptics_toggled)
+	_hud.reduced_motion_toggle_pressed.connect(_on_reduced_motion_toggled)
+	_hud.accessibility_pressed.connect(_on_accessibility_pressed)
+	_hud.high_contrast_palette_toggled.connect(_on_high_contrast_palette_toggled)
+	_hud.large_text_toggled.connect(_on_large_text_toggled)
+	_hud.tutorial_completed.connect(_on_tutorial_completed)
+	_hud.tutorial_replay_pressed.connect(_on_tutorial_replay_pressed)
 	_hud.level_select_pressed.connect(_on_level_select_pressed)
 	_hud.level_selected.connect(_on_level_selected)
 	_hud.journal_pressed.connect(_on_journal_pressed)
@@ -51,14 +65,22 @@ func _ready() -> void:
 	_hud.campaign_return_pressed.connect(_exit_daily_challenge)
 	_hud.indicator_mode_toggled.connect(_on_indicator_mode_toggled)
 	_hud.hint_pressed.connect(_on_hint_pressed)
+	_hud.daily_share_pressed.connect(_on_daily_share_pressed)
+	_hud.multi_face_mode_pressed.connect(_on_multi_face_mode_pressed)
+	_hud.multi_face_demo_selected.connect(_on_multi_face_demo_selected)
+	_hud.multi_face_tutorial_completed.connect(_on_multi_face_tutorial_completed)
 
 	_load_saved_progression()
 	_start_level()
+	if not bool(SaveManager.load_progress().get("tutorial_completed", false)):
+		_hud.show_tutorial()
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			_handle_back_request()
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			if _is_multiface_demo:
+				return
 			if _hud != null and _hud.is_complete_visible() and not _is_daily_challenge and LevelCatalog.has_next_level(_current_level_index):
 				SaveManager.save_progress(_current_level_index + 1, _highest_unlocked)
 			else:
@@ -67,13 +89,28 @@ func _notification(what: int) -> void:
 
 func _handle_back_request() -> void:
 	if _hud != null:
+		if _hud.is_multi_face_picker_visible():
+			_hud.close_multi_face_picker()
+			return
 		if _hud.is_level_select_visible():
 			_hud.close_level_select()
 			return
 		if _hud.is_journal_visible():
 			_hud.hide_journal()
 			return
+		if _hud.is_accessibility_visible():
+			_hud.hide_accessibility()
+			return
+		if _hud.is_tutorial_visible():
+			_hud.complete_tutorial()
+			return
 		if _hud.is_complete_visible():
+			if _is_multiface_demo:
+				if _active_demo_index + 1 < MultiFaceDemoCatalog.get_demo_count():
+					_on_next_level()
+				else:
+					_return_to_campaign()
+				return
 			if LevelCatalog.has_next_level(_current_level_index):
 				_on_next_level()
 			else:
@@ -85,13 +122,21 @@ func _handle_back_request() -> void:
 
 
 func _process(delta: float) -> void:
-	if not OS.is_debug_build() or not _hybrid_indicators_enabled:
+	if not OS.is_debug_build():
 		return
 	_indicator_metrics_elapsed += delta
 	if _indicator_metrics_elapsed < 0.5:
 		return
 	_indicator_metrics_elapsed = 0.0
-	_hud.set_indicator_debug_metrics(_board.hybrid_indicator_metrics())
+	if _hybrid_indicators_enabled:
+		_hud.set_indicator_debug_metrics(_board.hybrid_indicator_metrics())
+	_hud.set_performance_debug_metrics({
+		"fps": Engine.get_frames_per_second(),
+		"frame_ms": float(Performance.get_monitor(Performance.TIME_PROCESS)) * 1000.0,
+		"nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+		"draws": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		"memory_mb": int(float(Performance.get_monitor(Performance.MEMORY_STATIC)) / (1024.0 * 1024.0)),
+	})
 
 
 func _setup_subsystems() -> void:
@@ -111,16 +156,30 @@ func _load_saved_progression() -> void:
 	_highest_unlocked = progress.get("highest_unlocked", 0)
 	var sound_on: bool = progress.get("sound_enabled", true)
 	var haptics_on: bool = progress.get("haptics_enabled", true)
+	var reduced_motion_on: bool = progress.get("reduced_motion_enabled", false)
+	var high_contrast_on: bool = progress.get("high_contrast_palette_enabled", false)
+	var large_text_on: bool = progress.get("large_text_enabled", false)
 	if _audio != null:
 		_audio.sound_enabled = sound_on
 		_audio.haptics_enabled = haptics_on
+	_board.reduced_motion_enabled = reduced_motion_on
+	_board.set_high_contrast_palette_enabled(high_contrast_on)
+	_camera_rig.reduced_motion_enabled = reduced_motion_on
 	_hud.update_sound_label(sound_on)
 	_hud.update_haptics_label(haptics_on)
+	_hud.update_reduced_motion_label(reduced_motion_on)
+	_hud.set_large_text_enabled(large_text_on)
 
 
 func _start_level() -> void:
+	_removal_combo.reset()
+	_blocked_cube_taps = 0
 	var active_level_index := _daily_level_index if _is_daily_challenge else _current_level_index
-	var level := LevelCatalog.get_level(active_level_index)
+	var level: LevelDefinition
+	if _is_multiface_demo:
+		level = MultiFaceDemoCatalog.get_level(_active_demo_index)
+	else:
+		level = LevelCatalog.get_level(active_level_index)
 	if level == null:
 		level = Level01.build()
 		_current_level_index = 0
@@ -134,9 +193,14 @@ func _start_level() -> void:
 
 	_board.build(level)
 	_board.set_hybrid_indicator_mode(_hybrid_indicators_enabled, _camera_rig.get_camera())
+	if _living_room_backdrop != null:
+		_living_room_backdrop.call("set_multi_face_view_enabled", _is_multiface_demo)
 	_camera_rig.frame_bounds(level.bounds_min, level.bounds_max)
 	_apply_difficulty_background(level.difficulty_name)
-	if _is_daily_challenge:
+	_hud.set_multi_face_mode_active(_is_multiface_demo)
+	if _is_multiface_demo:
+		_hud.set_multi_face_demo_title(_active_demo_index, MultiFaceDemoCatalog.DEMO_NAMES[_active_demo_index])
+	elif _is_daily_challenge:
 		_hud.set_daily_challenge_name(_daily_date, level.level_name.trim_prefix("Level %d - " % level.level_number), active_level_index)
 	else:
 		_hud.set_level_name(level.level_name)
@@ -199,14 +263,21 @@ func _apply_difficulty_background(difficulty: String) -> void:
 
 func _restart_level() -> void:
 	# If restarting after beating the final campaign level, loop back to Level 1
-	if _hud.is_complete_visible() and not LevelCatalog.has_next_level(_current_level_index):
+	if not _is_multiface_demo and _hud.is_complete_visible() and not LevelCatalog.has_next_level(_current_level_index):
 		_current_level_index = 0
-	SaveManager.save_progress(_current_level_index, _highest_unlocked)
+	if not _is_multiface_demo:
+		SaveManager.save_progress(_current_level_index, _highest_unlocked)
 	_start_level()
 	_camera_rig.reset_view()
 
 
 func _on_next_level() -> void:
+	if _is_multiface_demo:
+		if _active_demo_index + 1 < MultiFaceDemoCatalog.get_demo_count():
+			_active_demo_index += 1
+			_start_level()
+			_camera_rig.reset_view()
+		return
 	if _is_daily_challenge:
 		_exit_daily_challenge()
 		return
@@ -248,7 +319,10 @@ func _on_rewarded_hint_completed() -> void:
 	var cell := _board.show_hint()
 	if cell != PuzzleGrid.NO_BLOCKER:
 		if _hud != null:
-			_hud.show_hint_feedback()
+			_hud.show_hint_feedback(
+				_board.direction_name_for_cell(cell),
+				_board.arrow_face_name_for_cell(cell) if _is_multiface_demo else ""
+			)
 		if _audio != null:
 			_audio.play_hint()
 	else:
@@ -262,6 +336,7 @@ func _on_level_select_pressed() -> void:
 
 func _on_level_selected(level_index: int) -> void:
 	_is_daily_challenge = false
+	_is_multiface_demo = false
 	if level_index < 0 or level_index > _highest_unlocked:
 		return
 	_current_level_index = level_index
@@ -284,6 +359,81 @@ func _on_haptics_toggled() -> void:
 		_hud.update_haptics_label(_audio.haptics_enabled)
 
 
+func _on_reduced_motion_toggled() -> void:
+	_board.reduced_motion_enabled = not _board.reduced_motion_enabled
+	_camera_rig.reduced_motion_enabled = _board.reduced_motion_enabled
+	SaveManager.save_setting(SaveManager.KEY_REDUCED_MOTION, _board.reduced_motion_enabled)
+	_hud.update_reduced_motion_label(_board.reduced_motion_enabled)
+
+
+func _on_accessibility_pressed() -> void:
+	var progress := SaveManager.load_progress()
+	_hud.show_accessibility(
+		bool(progress.get("high_contrast_palette_enabled", false)),
+		bool(progress.get("large_text_enabled", false))
+	)
+
+
+func _on_high_contrast_palette_toggled(enabled: bool) -> void:
+	_board.set_high_contrast_palette_enabled(enabled)
+	SaveManager.save_setting(SaveManager.KEY_HIGH_CONTRAST_PALETTE, enabled)
+
+
+func _on_large_text_toggled(enabled: bool) -> void:
+	_hud.set_large_text_enabled(enabled)
+	SaveManager.save_setting(SaveManager.KEY_LARGE_TEXT, enabled)
+
+
+func _on_tutorial_completed() -> void:
+	SaveManager.save_setting(SaveManager.KEY_TUTORIAL_COMPLETED, true)
+
+
+func _on_tutorial_replay_pressed() -> void:
+	_hud.show_tutorial(_is_multiface_demo)
+
+
+func _on_multi_face_tutorial_completed() -> void:
+	_multiface_tutorial_seen = true
+
+
+func _on_multi_face_mode_pressed() -> void:
+	if _is_multiface_demo:
+		_return_to_campaign()
+		return
+	_hud.show_multi_face_picker()
+
+
+func _return_to_campaign() -> void:
+	_is_multiface_demo = false
+	_is_daily_challenge = false
+	_start_level()
+	_camera_rig.reset_view()
+
+
+func _on_multi_face_demo_selected(demo_index: int) -> void:
+	if demo_index < 0 or demo_index >= MultiFaceDemoCatalog.get_demo_count():
+		return
+	_is_daily_challenge = false
+	_is_multiface_demo = true
+	_active_demo_index = demo_index
+	_hybrid_indicators_enabled = false
+	_start_level()
+	_camera_rig.reset_view()
+	if not _multiface_tutorial_seen:
+		_hud.show_tutorial(true)
+
+
+func _on_daily_share_pressed() -> void:
+	if not SaveManager.is_daily_complete_today():
+		_hud.show_share_feedback(false)
+		return
+	var date_key := PlayerRecords.current_date_key()
+	var daily_index := SaveManager.daily_challenge_level(_highest_unlocked)
+	var share_text := PlayerRecords.daily_share_text(date_key, daily_index + 1)
+	DisplayServer.clipboard_set(share_text)
+	_hud.show_share_feedback(true)
+
+
 func _on_tap_requested(screen_position: Vector2) -> void:
 	var cell: Variant = _cell_at_screen(screen_position)
 	if cell == null:
@@ -292,7 +442,8 @@ func _on_tap_requested(screen_position: Vector2) -> void:
 	_clear_hover()
 	var result := _board.request_remove(cell)
 	if result == PuzzleGrid.RemovalResult.BLOCKED:
-		_hud.show_blocked_feedback()
+		_blocked_cube_taps += 1
+		_hud.show_blocked_feedback(_board.direction_name_for_cell(cell))
 		if _audio != null:
 			_audio.play_blocked()
 
@@ -316,7 +467,7 @@ func _on_hover_requested(screen_position: Vector2) -> void:
 
 func _on_cube_removed(cell: Vector3i, remaining: int) -> void:
 	if _audio != null:
-		_audio.play_remove()
+		_audio.play_remove(_removal_combo.register_removal(Time.get_ticks_msec()))
 	_hud.set_counts(remaining, _board.total_count())
 	if _has_hover and _hovered_cell == cell:
 		_clear_hover()
@@ -333,6 +484,7 @@ func _on_daily_play_pressed() -> void:
 	_daily_date = PlayerRecords.current_date_key()
 	_daily_level_index = SaveManager.daily_challenge_level(_highest_unlocked)
 	_is_daily_challenge = true
+	_is_multiface_demo = false
 	_start_level()
 	_camera_rig.reset_view()
 
@@ -344,6 +496,21 @@ func _exit_daily_challenge() -> void:
 
 
 func _on_board_cleared() -> void:
+	_camera_rig.play_completion_nudge()
+	if _is_multiface_demo:
+		if _audio != null:
+			_audio.play_complete()
+		_hud.show_complete(
+			true,
+			_active_demo_index + 1 < MultiFaceDemoCatalog.get_demo_count(),
+			false,
+			false,
+			[],
+			-1,
+			_blocked_cube_taps,
+			true
+		)
+		return
 	var newly_unlocked: Array[String] = []
 	var has_next := false
 	var chapter_complete := false
@@ -363,7 +530,16 @@ func _on_board_cleared() -> void:
 	if _audio != null:
 		_audio.play_complete()
 
-	_hud.show_complete(true, has_next, chapter_complete, _is_daily_challenge, newly_unlocked)
+	var mastery_stars: int = MASTERY_RATING_SCRIPT.stars(_blocked_cube_taps)
+	_hud.show_complete(
+		true,
+		has_next,
+		chapter_complete,
+		_is_daily_challenge,
+		newly_unlocked,
+		mastery_stars,
+		_blocked_cube_taps
+	)
 	if _ad_manager != null and not _is_daily_challenge:
 		_ad_manager.on_level_completed()
 

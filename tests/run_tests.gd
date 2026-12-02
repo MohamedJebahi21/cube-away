@@ -10,6 +10,9 @@ const SaveFixture = preload("res://tests/test_support.gd")
 const TestPuzzleGridScript = preload("res://tests/test_puzzle_grid.gd")
 const TestLevel01Script = preload("res://tests/test_level_01.gd")
 const TestCampaignScript = preload("res://tests/test_campaign.gd")
+const TestRemovalComboScript = preload("res://tests/test_removal_combo_tracker.gd")
+const TestMasteryRatingScript = preload("res://tests/test_mastery_rating.gd")
+const TestMultiFaceModeScript = preload("res://tests/test_multiface_mode.gd")
 
 
 func _initialize() -> void:
@@ -19,13 +22,16 @@ func _initialize() -> void:
 		return
 	var failures: Array[String] = []
 	failures.append_array(TestPuzzleGridScript.run())
+	failures.append_array(TestMultiFaceModeScript.run())
 	failures.append_array(TestLevel01Script.run())
 	failures.append_array(TestCampaignScript.run())
+	failures.append_array(TestRemovalComboScript.run())
+	failures.append_array(TestMasteryRatingScript.run())
 	failures.append_array(TestPlayerRecords.run())
 
 	print("")
 	if failures.is_empty():
-		print("RESULT: all puzzle, campaign, and player-record tests passed")
+		print("RESULT: all puzzle, campaign, combo, mastery-rating, and player-record tests passed")
 		SaveFixture.cleanup()
 		quit(0)
 		return

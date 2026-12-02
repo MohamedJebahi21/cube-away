@@ -115,10 +115,10 @@ func _sweep_intermediate_camera_angles(level_index: int) -> Dictionary:
 				var pitch_degrees := -89.0 + 178.0 * fraction
 				if path_index == 1:
 					pitch_degrees = 89.0 - 178.0 * fraction
-				_rig._yaw = deg_to_rad(yaw_degrees)
-				_rig._yaw_target = _rig._yaw
-				_rig._pitch = deg_to_rad(pitch_degrees)
-				_rig._pitch_target = _rig._pitch
+				_rig.set_view_orientation(
+					Basis.from_euler(Vector3(deg_to_rad(pitch_degrees), deg_to_rad(yaw_degrees), 0.0)).get_rotation_quaternion(),
+					true
+				)
 				_rig._apply()
 				_board.refresh_hybrid_indicators_now()
 				var metrics := _board.hybrid_indicator_metrics()
@@ -158,9 +158,8 @@ func _sweep_intermediate_camera_angles(level_index: int) -> Dictionary:
 
 
 func _indicator_overlap_analysis() -> Dictionary:
-	# Label3D uses a 24 px font with an outline. This conservative rectangle
-	# estimates the rendered cue footprint so dense boards can reveal crowding.
-	const LABEL_RECT_SIZE := Vector2(56.0, 40.0)
+	# Match the in-game label bounds used by the cue decluttering pass.
+	const LABEL_RECT_SIZE := CubeView.DIRECTION_LABEL_RECT_SIZE
 	var cues: Array[Dictionary] = []
 	var overlap_pairs := 0
 	var maximum_severity := 0.0
@@ -238,11 +237,7 @@ func _test_fallback_anchor_ownership() -> void:
 
 
 func _test_fully_occluded_stack_cube() -> void:
-	_rig._yaw = 0.0
-	_rig._yaw_target = 0.0
-	_rig._pitch = deg_to_rad(-89.0)
-	_rig._pitch_target = _rig._pitch
-	_rig._apply()
+	_rig.set_view_orientation(Basis.from_euler(Vector3(deg_to_rad(-89.0), 0.0, 0.0)).get_rotation_quaternion(), true)
 	_board.refresh_hybrid_indicators_now()
 	var hidden := _board.view_at(Vector3i(2, 2, 2))
 	_check(hidden != null, "Level 100 central stack cube exists")

@@ -2,16 +2,16 @@ extends Node
 ## Saves matched baseline/hybrid Level 100 frames and desktop timing samples.
 
 const SaveFixture = preload("res://tests/test_support.gd")
-const OUTPUT_DIR := "res://artifacts/phase-1b-visual-validation"
+const OUTPUT_DIR := "res://artifacts/phase-1b-visual-validation/current-candidate-20261202"
 const CAPTURE_SIZE := Vector2i(1920, 1080)
 const POSES: Array[Dictionary] = [
 	{"name": "default", "yaw": -32.0, "pitch": -46.0},
 	{"name": "low-angle", "yaw": 18.0, "pitch": -5.0},
 	{"name": "top-down", "yaw": 0.0, "pitch": -82.0},
 	{"name": "intermediate", "yaw": 137.5, "pitch": -37.0},
-	{"name": "worst-overlap", "yaw": 245.5, "pitch": -8.9},
+		{"name": "worst-overlap", "yaw": 245.5, "pitch": -8.0},
 ]
-const INDICATOR_RECT_SIZE := Vector2(56.0, 40.0)
+const INDICATOR_RECT_SIZE := CubeView.DIRECTION_LABEL_RECT_SIZE
 
 var _main: Node3D
 var _board: Board
@@ -45,17 +45,17 @@ func _ready() -> void:
 	_board = _main.get_node("Board") as Board
 	_rig = _main.get_node("CameraRig") as OrbitCamera
 	_camera = _rig.get_camera()
+	_camera.make_current()
 	get_viewport().size = CAPTURE_SIZE
 	await get_tree().process_frame
 	await get_tree().physics_frame
 	await get_tree().create_timer(1.2).timeout
 
 	for pose in POSES:
-		_rig._yaw = deg_to_rad(float(pose.yaw))
-		_rig._yaw_target = _rig._yaw
-		_rig._pitch = deg_to_rad(float(pose.pitch))
-		_rig._pitch_target = _rig._pitch
-		_rig._apply()
+		_rig.set_view_orientation(
+			Basis.from_euler(Vector3(deg_to_rad(float(pose.pitch)), deg_to_rad(float(pose.yaw)), 0.0)).get_rotation_quaternion(),
+			true
+		)
 		await _settle_render()
 		for enabled in [false, true]:
 			_set_indicator_mode(enabled)

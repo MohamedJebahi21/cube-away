@@ -26,6 +26,7 @@ static func configure(label: String) -> String:
 			_active_path = ""
 			return ""
 	print("ISOLATED_SAVE_PATH=%s" % path)
+	SaveManager.save_setting(SaveManager.KEY_TUTORIAL_COMPLETED, true)
 	return path
 
 

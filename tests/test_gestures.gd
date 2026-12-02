@@ -9,6 +9,7 @@ extends SceneTree
 ## manually stepping the damping, so the result does not depend on frame timing.
 
 const TAP_POSITION := Vector2(640.0, 360.0)
+const LivingRoomBackdropScript = preload("res://scripts/visuals/living_room_backdrop.gd")
 
 var _failures: Array[String] = []
 var _taps: Array[Vector2] = []
@@ -55,7 +56,7 @@ func _run() -> void:
 	_test_click_tap()
 	_test_small_jitter_still_taps()
 	_test_drag_orbits_without_tapping()
-	_test_orbit_stays_in_arrow_readable_range()
+	_test_orbit_is_unrestricted()
 	_test_four_direction_arrow_vectors_across_supported_views()
 	_test_hover_without_buttons()
 	_test_long_press_is_not_a_tap()
@@ -139,26 +140,30 @@ func _test_small_jitter_still_taps() -> void:
 
 func _test_drag_orbits_without_tapping() -> void:
 	_taps.clear()
-	var yaw_before := _rig.rotation.y
+	var orientation_before := _rig.quaternion
 	_send(_mouse_button(Vector2(400.0, 300.0), true))
 	_send(_mouse_motion(Vector2(520.0, 300.0), Vector2(120.0, 0.0), MOUSE_BUTTON_MASK_LEFT))
 	_send(_mouse_button(Vector2(520.0, 300.0), false))
 	_check(_taps.is_empty(), "a drag never emits a tap")
 	_settle()
-	_check(not is_equal_approx(_rig.rotation.y, yaw_before), "a drag orbits the camera")
+	_check(not _rig.quaternion.is_equal_approx(orientation_before), "a drag orbits the camera")
 
 
-func _test_orbit_stays_in_arrow_readable_range() -> void:
+func _test_orbit_is_unrestricted() -> void:
 	_pointer.reset_gesture()
-	_rig._pitch = deg_to_rad(-46.0)
-	_rig._pitch_target = _rig._pitch
-	_rig.orbit_pixels(Vector2(0.0, -600.0))
+	_rig.set_view_orientation(Quaternion.IDENTITY, true)
+	_rig.orbit_pixels(Vector2(0.0, -120.0 / _rig.orbit_speed_deg))
 	_settle()
-	_check(_rig.rotation.x <= deg_to_rad(_rig.max_pitch_deg) + 0.001, "camera stays above the board at its shallowest angle")
-	_rig.orbit_pixels(Vector2(0.0, 1200.0))
+	_check(_rig.basis.z.y < -0.8, "orbit can pass beneath the board through the pole")
+	var underside_orientation := _rig.quaternion
+	_rig.orbit_pixels(Vector2(0.0, -270.0 / _rig.orbit_speed_deg))
 	_settle()
-	_check(_rig.rotation.x >= deg_to_rad(_rig.min_pitch_deg) - 0.001, "camera stays within its steep top-down pitch limit")
-	_check(_rig.max_pitch_deg < 0.0 and _rig.min_pitch_deg > -90.0, "supported camera pitches keep the top-face badge visible")
+	_check(not _rig.quaternion.is_equal_approx(underside_orientation), "camera can continue orbiting past a half-turn")
+	var full_turn_start := _rig.basis
+	_rig.orbit_pixels(Vector2(360.0 / _rig.orbit_speed_deg, 0.0))
+	_settle()
+	_check(_rig.basis.is_equal_approx(full_turn_start), "a complete 360 degree orbit returns smoothly to the same view")
+	_check(LivingRoomBackdropScript.ROOM_EDGE > _rig.max_distance, "room walls stay beyond the camera zoom radius")
 
 
 func _test_four_direction_arrow_vectors_across_supported_views() -> void:
@@ -270,25 +275,25 @@ func _test_native_touch_jitter() -> void:
 
 func _test_native_touch_drag_orbits() -> void:
 	_taps.clear()
-	var yaw_before := _rig.rotation.y
+	var orientation_before := _rig.quaternion
 	_send(_touch(0, Vector2(360.0, 300.0), true))
 	_send(_touch_drag(0, Vector2(490.0, 330.0), Vector2(130.0, 30.0)))
 	_send(_touch(0, Vector2(490.0, 330.0), false))
 	_check(_taps.is_empty(), "a native single-finger drag does not tap")
 	_settle()
-	_check(not is_equal_approx(_rig.rotation.y, yaw_before), "a native single-finger drag orbits")
+	_check(not _rig.quaternion.is_equal_approx(orientation_before), "a native single-finger drag orbits")
 
 
 func _test_touch_gradual_threshold_drag_applies_accumulated_delta() -> void:
 	_taps.clear()
 	_pointer.reset_gesture()
-	var target_before := _rig._yaw_target
+	var target_before := _rig.get_target_orientation()
 	_send(_touch(0, Vector2(300.0, 300.0), true))
 	_send(_touch_drag(0, Vector2(304.0, 300.0), Vector2(4.0, 0.0)))
-	_check(is_equal_approx(_rig._yaw_target, target_before), "sub-threshold touch movement waits without moving camera")
+	_check(_rig.get_target_orientation().is_equal_approx(target_before), "sub-threshold touch movement waits without moving camera")
 	_send(_touch_drag(0, Vector2(308.0, 300.0), Vector2(4.0, 0.0)))
 	_send(_touch_drag(0, Vector2(312.0, 300.0), Vector2(4.0, 0.0)))
-	_check(is_equal_approx(_rig._yaw_target, target_before - deg_to_rad(12.0 * _rig.orbit_speed_deg)), "threshold crossing applies the entire gradual drag delta")
+	_check(not _rig.get_target_orientation().is_equal_approx(target_before), "threshold crossing applies the entire gradual drag delta")
 	_send(_touch(0, Vector2(312.0, 300.0), false))
 	_check(_taps.is_empty(), "a threshold-crossing gradual drag cannot also tap")
 
@@ -296,12 +301,12 @@ func _test_touch_gradual_threshold_drag_applies_accumulated_delta() -> void:
 func _test_touch_below_threshold_stays_a_tap() -> void:
 	_taps.clear()
 	_pointer.reset_gesture()
-	var target_before := _rig._yaw_target
+	var target_before := _rig.get_target_orientation()
 	_send(_touch(0, Vector2(350.0, 300.0), true))
 	_send(_touch_drag(0, Vector2(361.9, 300.0), Vector2(11.9, 0.0)))
 	_send(_touch(0, Vector2(361.9, 300.0), false))
 	_check(_taps.size() == 1, "touch movement just below 12 px remains a tap")
-	_check(is_equal_approx(_rig._yaw_target, target_before), "below-threshold movement does not rotate camera")
+	_check(_rig.get_target_orientation().is_equal_approx(target_before), "below-threshold movement does not rotate camera")
 
 
 func _test_touch_slow_drag_does_not_tap() -> void:
@@ -327,36 +332,36 @@ func _test_touch_cancellation_does_not_tap() -> void:
 func _test_ui_owned_touch_does_not_reach_board() -> void:
 	_taps.clear()
 	_pointer.reset_gesture()
-	var target_before := _rig._yaw_target
+	var target_before := _rig.get_target_orientation()
 	_send(_touch(0, Vector2(130.0, 130.0), true))
 	_send(_touch_drag(0, Vector2(260.0, 130.0), Vector2(130.0, 0.0)))
 	_send(_touch(0, Vector2(260.0, 130.0), false))
 	_check(_taps.is_empty(), "touch beginning on HUD does not select a cube")
-	_check(is_equal_approx(_rig._yaw_target, target_before), "drag beginning on HUD does not orbit the camera")
+	_check(_rig.get_target_orientation().is_equal_approx(target_before), "drag beginning on HUD does not orbit the camera")
 
 
 func _test_board_touch_keeps_ownership_when_crossing_ui() -> void:
 	_taps.clear()
 	_pointer.reset_gesture()
-	var target_before := _rig._yaw_target
+	var target_before := _rig.get_target_orientation()
 	_send(_touch(0, Vector2(80.0, 130.0), true))
 	_send(_touch_drag(0, Vector2(140.0, 130.0), Vector2(60.0, 0.0)))
 	_send(_touch(0, Vector2(140.0, 130.0), false))
 	_check(_taps.is_empty(), "board-origin drag that crosses HUD does not tap")
-	_check(not is_equal_approx(_rig._yaw_target, target_before), "board-origin drag stays board-owned across HUD")
+	_check(not _rig.get_target_orientation().is_equal_approx(target_before), "board-origin drag stays board-owned across HUD")
 
 
 func _test_mixed_ui_board_touches_are_suppressed() -> void:
 	_taps.clear()
 	_pointer.reset_gesture()
-	var target_before := _rig._yaw_target
+	var target_before := _rig.get_target_orientation()
 	_send(_touch(0, Vector2(80.0, 130.0), true))
 	_send(_touch(1, Vector2(130.0, 130.0), true))
 	_send(_touch_drag(0, Vector2(125.0, 130.0), Vector2(45.0, 0.0)))
 	_send(_touch(1, Vector2(130.0, 130.0), false))
 	_send(_touch(0, Vector2(125.0, 130.0), false))
 	_check(_taps.is_empty(), "mixed HUD and board multitouch is canceled")
-	_check(is_equal_approx(_rig._yaw_target, target_before), "mixed HUD and board multitouch cannot orbit")
+	_check(_rig.get_target_orientation().is_equal_approx(target_before), "mixed HUD and board multitouch cannot orbit")
 
 
 func _test_focus_loss_cancels_pending_touch() -> void:

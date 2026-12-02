@@ -11,6 +11,10 @@ const KEY_HIGHEST_UNLOCKED := "highest_unlocked_level"
 const SECTION_SETTINGS := "settings"
 const KEY_SOUND := "sound_enabled"
 const KEY_HAPTICS := "haptics_enabled"
+const KEY_REDUCED_MOTION := "reduced_motion_enabled"
+const KEY_HIGH_CONTRAST_PALETTE := "high_contrast_palette_enabled"
+const KEY_LARGE_TEXT := "large_text_enabled"
+const KEY_TUTORIAL_COMPLETED := "tutorial_completed"
 const SECTION_RECORDS := "records"
 const KEY_UNIQUE_LEVELS := "unique_campaign_levels"
 const KEY_TOTAL_CLEARS := "total_clears"
@@ -39,6 +43,10 @@ static func load_progress() -> Dictionary:
 	var highest_value: Variant = config.get_value(SECTION_GAME, KEY_HIGHEST_UNLOCKED, 0)
 	var sound_value: Variant = config.get_value(SECTION_SETTINGS, KEY_SOUND, true)
 	var haptics_value: Variant = config.get_value(SECTION_SETTINGS, KEY_HAPTICS, true)
+	var reduced_motion_value: Variant = config.get_value(SECTION_SETTINGS, KEY_REDUCED_MOTION, false)
+	var high_contrast_value: Variant = config.get_value(SECTION_SETTINGS, KEY_HIGH_CONTRAST_PALETTE, false)
+	var large_text_value: Variant = config.get_value(SECTION_SETTINGS, KEY_LARGE_TEXT, false)
+	var tutorial_completed_value: Variant = config.get_value(SECTION_SETTINGS, KEY_TUTORIAL_COMPLETED, false)
 	var highest := clampi(int(highest_value), 0, last_level) if typeof(highest_value) == TYPE_INT else 0
 	var current := clampi(int(current_value), 0, highest) if typeof(current_value) == TYPE_INT else 0
 	return {
@@ -46,6 +54,10 @@ static func load_progress() -> Dictionary:
 		"highest_unlocked": highest,
 		"sound_enabled": sound_value if typeof(sound_value) == TYPE_BOOL else true,
 		"haptics_enabled": haptics_value if typeof(haptics_value) == TYPE_BOOL else true,
+		"reduced_motion_enabled": reduced_motion_value if typeof(reduced_motion_value) == TYPE_BOOL else false,
+		"high_contrast_palette_enabled": high_contrast_value if typeof(high_contrast_value) == TYPE_BOOL else false,
+		"large_text_enabled": large_text_value if typeof(large_text_value) == TYPE_BOOL else false,
+		"tutorial_completed": tutorial_completed_value if typeof(tutorial_completed_value) == TYPE_BOOL else false,
 	}
 
 
@@ -124,7 +136,8 @@ static func record_completion(level_index: int, cube_count: int, is_daily: bool 
 
 
 static func save_setting(key: String, value: Variant) -> void:
-	if key != KEY_SOUND and key != KEY_HAPTICS:
+	if key != KEY_SOUND and key != KEY_HAPTICS and key != KEY_REDUCED_MOTION \
+		and key != KEY_HIGH_CONTRAST_PALETTE and key != KEY_LARGE_TEXT and key != KEY_TUTORIAL_COMPLETED:
 		push_warning("Ignoring unknown setting key: %s" % key)
 		return
 	if typeof(value) != TYPE_BOOL:

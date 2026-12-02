@@ -11,6 +11,7 @@ static func run() -> Array[String]:
 	var previous_cube_count := 0
 	var all_horizontal_directions: Dictionary = {}
 	var chapter_difficulty_totals: Array[float] = []
+	var generated_motifs: Dictionary = {}
 
 	for chapter in LevelCatalog.get_chapter_count():
 		chapter_difficulty_totals.append(0.0)
@@ -32,6 +33,8 @@ static func run() -> Array[String]:
 		)
 		previous_cube_count = level.cubes.size()
 		chapter_difficulty_totals[level.chapter_index] += level.difficulty_score
+		if i >= 5 and i < 30:
+			generated_motifs[level.design_note] = true
 		_check(failures, level.difficulty_name == LevelMetrics.difficulty_label(level.difficulty_score) and LevelCatalog.get_difficulty_name(i) == level.difficulty_name, "level %d difficulty getter and label match its structural score" % (i + 1))
 		_check(failures, bool(level.structural_metrics.get("solvable", false)), "level %d structural metrics confirm a complete clear" % (i + 1))
 
@@ -72,6 +75,7 @@ static func run() -> Array[String]:
 		_check(failures, chapter_average > previous_chapter_average, "chapter %d average structural difficulty rises" % (chapter + 1))
 		previous_chapter_average = chapter_average
 	_check(failures, all_horizontal_directions.size() == 4, "campaign uses all four horizontal arrow directions")
+	_check(failures, generated_motifs.size() >= 8, "early campaign rotates through a broad set of distinct structural motifs")
 
 	var cache_source := LevelCatalog.get_level(99)
 	var expected_direction := cache_source.cubes[0].exit_dir
@@ -80,6 +84,9 @@ static func run() -> Array[String]:
 	_check(failures, cache_copy.cubes[0].exit_dir == expected_direction, "cached level templates return independent cube data")
 	var far_exit_distance := Board.exit_travel_distance_for_bounds(Vector3i.ZERO, Vector3i.RIGHT, Vector3i.ZERO, Vector3i(4, 4, 4))
 	_check(failures, far_exit_distance >= 5.3, "exit animation travels beyond the far edge of a large board")
+	var portrait_fit := OrbitCamera.fit_distance_for_aspect(Vector3(5, 5, 5), 42.0, 9.0 / 16.0)
+	var landscape_fit := OrbitCamera.fit_distance_for_aspect(Vector3(5, 5, 5), 42.0, 16.0 / 9.0)
+	_check(failures, portrait_fit > landscape_fit, "portrait camera framing allows for its narrower horizontal field of view")
 	_check(failures, CubeView._create_flat_arrow_mesh().get_surface_count() == 1, "cube arrow shaft and head share one opaque mesh surface")
 
 	# Test SaveManager

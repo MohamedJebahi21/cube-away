@@ -19,7 +19,6 @@ extends Node3D
 
 const SIZE := 0.98
 const BEVEL := 0.04
-const REMOVE_DURATION := 0.26
 const BLOCKED_SLIDE_DURATION := 0.22
 const BLOCKED_HOLD_DURATION := 0.22
 const BLOCKED_RETURN_DURATION := 0.24
@@ -29,6 +28,13 @@ const INTRO_DURATION := 0.30
 const MAX_INTRO_STAGGER := 0.85
 const MIN_TOP_ARROW_PIXELS := 16.0
 const MIN_VISIBLE_SAMPLE_COUNT := 2
+const DIRECTION_LABEL_FONT_SIZE := 18
+const DIRECTION_LABEL_RECT_SIZE := Vector2(44.0, 32.0)
+const VISIBLE_SAMPLE_OFFSETS: Array[Vector2] = [
+	Vector2(0.5, 0.5),
+	Vector2(0.5, 0.2), Vector2(0.2, 0.5), Vector2(0.8, 0.5), Vector2(0.5, 0.8),
+	Vector2(0.2, 0.2), Vector2(0.8, 0.2), Vector2(0.2, 0.8), Vector2(0.8, 0.8),
+]
 
 const PALETTE: Array[Color] = [
 	Color("#00C9A7"),  # vivid jade
@@ -37,6 +43,10 @@ const PALETTE: Array[Color] = [
 	Color("#9B7BFF"),  # violet
 	Color("#35B9E8"),  # sky blue
 	Color("#A3D944"),  # lime
+]
+const HIGH_CONTRAST_PALETTE: Array[Color] = [
+	Color("#0072B2"), Color("#E69F00"), Color("#009E73"),
+	Color("#D55E00"), Color("#CC79A7"), Color("#F0E442"),
 ]
 
 ## Badge materials are identical on every cube, so they are built once for the
@@ -51,6 +61,7 @@ var _exposed_side_faces: Array[Vector3i] = []
 var _has_higher_cube := false
 var _body_material: StandardMaterial3D = null
 var _body_color := Color.WHITE
+var _high_contrast_palette_enabled := false
 var _visual: Node3D = null
 var _badge: Node3D = null
 var _collision: StaticBody3D = null
@@ -66,6 +77,7 @@ var _hybrid_indicators_enabled := false
 var _side_indicators: Dictionary = {}
 var _fallback_indicator: Label3D = null
 var _top_cue_readable := false
+var _direction_cue_readable := false
 var _visually_identifiable := false
 var _center_ray_selectable := false
 var _fallback_visible := false
@@ -97,6 +109,10 @@ func is_removing() -> bool:
 	return _removing
 
 
+func removal_color() -> Color:
+	return _body_color
+
+
 func _ready() -> void:
 	_collision = $Body as StaticBody3D
 	_build_meshes()
@@ -111,11 +127,24 @@ func _build_meshes() -> void:
 	_visual.name = "Visual"
 	add_child(_visual)
 
-	var color := PALETTE[posmod(_cube.palette_index, PALETTE.size())]
+	var color := _palette_color()
 	_body_color = color
 	_build_body(color)
 	_build_exit_badge(color)
-	_build_hybrid_indicators()
+
+
+func set_high_contrast_palette_enabled(enabled: bool) -> void:
+	_high_contrast_palette_enabled = enabled
+	if _body_material == null or _cube == null:
+		return
+	_body_color = _palette_color()
+	if not _blocked_active and not _hint_active:
+		_body_material.albedo_color = _body_color.lightened(0.14) if _hovered else _body_color
+
+
+func _palette_color() -> Color:
+	var palette: Array[Color] = HIGH_CONTRAST_PALETTE if _high_contrast_palette_enabled else PALETTE
+	return palette[posmod(_cube.palette_index, palette.size())] if _cube != null else Color.WHITE
 
 
 func _build_body(color: Color) -> void:
@@ -123,7 +152,9 @@ func _build_body(color: Color) -> void:
 	_body_material.albedo_color = color
 	_body_material.albedo_color.a = 1.0
 	_body_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-	_body_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	_body_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+	_body_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_body_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_body_material.roughness = 1.0
 	_body_material.metallic = 0.0
 	_body_material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
@@ -163,7 +194,9 @@ func _build_exit_badge(color: Color) -> void:
 
 	var badge := Node3D.new()
 	badge.name = "ExitBadge"
-	badge.position = Vector3(0.0, face_half + 0.001, 0.0)
+	var face_normal := Vector3(Directions.vector(_cube.arrow_face))
+	badge.position = face_normal * (face_half + 0.008)
+	badge.basis = Directions.arrow_face_basis(_cube.arrow_face, _cube.exit_dir)
 	_visual.add_child(badge)
 	_badge = badge
 
@@ -181,27 +214,13 @@ func _build_exit_badge(color: Color) -> void:
 	badge.add_child(disc)
 
 	_build_flat_arrow(badge)
-	# All campaign exits are horizontal, so the arrow stays on the top face and
-	# its fixed cube-local yaw matches the same world axis used by fly_out().
-	badge.rotation.y = Directions.badge_yaw(_cube.exit_dir)
-
-
-func _build_hybrid_indicators() -> void:
-	if _visual == null or _cube == null:
-		return
-	for face_direction in _exposed_side_faces:
-		_create_side_indicator(face_direction)
-	_fallback_indicator = _create_direction_label("FallbackDirection", 24, 0.001)
-	_fallback_indicator.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_fallback_indicator.fixed_size = true
-	_fallback_indicator.visible = false
-	add_child(_fallback_indicator)
+	# La face et la direction sont fixées dans le niveau, jamais dérivées de la caméra.
 
 
 func _create_side_indicator(face_direction: Vector3i) -> void:
 	if _side_indicators.has(face_direction) or _visual == null:
 		return
-	var label := _create_direction_label("SideDirection", 24, 0.001)
+	var label := _create_direction_label("SideDirection", DIRECTION_LABEL_FONT_SIZE, 0.001)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.fixed_size = true
 	label.position = Vector3(face_direction) * (SIZE * 0.5 + 0.012)
@@ -218,7 +237,7 @@ func _create_direction_label(label_name: String, text_size: int, pixel_size_valu
 	label.pixel_size = pixel_size_value
 	label.modulate = Color("#172322")
 	label.outline_modulate = Color("#F2E9D5")
-	label.outline_size = 6
+	label.outline_size = 4
 	label.no_depth_test = false
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -237,20 +256,32 @@ func configure_hybrid_indicators(
 	_has_higher_cube = has_higher_cube
 	_hybrid_indicators_enabled = enabled
 	_hide_side_indicators()
-	if _visual != null:
+	if enabled and _visual != null:
 		for face_direction in _exposed_side_faces:
 			_create_side_indicator(face_direction)
 		for face_direction in _side_indicators:
 			var side_label := _side_indicators[face_direction] as Label3D
 			if side_label != null:
 				side_label.visible = false
+		_ensure_fallback_indicator()
 	if _fallback_indicator != null:
 		_fallback_indicator.visible = false
 	_fallback_visible = false
 	_top_cue_readable = false
+	_direction_cue_readable = false
 	_visually_identifiable = false
 	_center_ray_selectable = false
 	_visible_screen_samples = 0
+
+
+func _ensure_fallback_indicator() -> void:
+	if _fallback_indicator != null or _cube == null:
+		return
+	_fallback_indicator = _create_direction_label("FallbackDirection", DIRECTION_LABEL_FONT_SIZE, 0.001)
+	_fallback_indicator.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_fallback_indicator.fixed_size = true
+	_fallback_indicator.visible = false
+	add_child(_fallback_indicator)
 
 
 func refresh_hybrid_indicators(camera: Camera3D, space_state: PhysicsDirectSpaceState3D) -> void:
@@ -259,6 +290,7 @@ func refresh_hybrid_indicators(camera: Camera3D, space_state: PhysicsDirectSpace
 	_hide_side_indicators()
 	_top_cue_readable = _is_top_cue_readable(camera, space_state)
 	_fallback_visible = false
+	_direction_cue_readable = false
 	_visually_identifiable = false
 	_center_ray_selectable = false
 	_visible_screen_samples = 0
@@ -275,7 +307,11 @@ func refresh_hybrid_indicators(camera: Camera3D, space_state: PhysicsDirectSpace
 		and screen_rect.size.y >= MIN_TOP_ARROW_PIXELS
 		and _visible_screen_samples >= MIN_VISIBLE_SAMPLE_COUNT
 	)
-	if _top_cue_readable or _has_visible_side_cue(camera, space_state):
+	if _top_cue_readable:
+		_direction_cue_readable = true
+		return
+	if _has_visible_side_cue(camera, space_state):
+		_direction_cue_readable = true
 		return
 	# Keep the floating cue attached only to cubes whose screen centre is both
 	# visually identifiable and selectable by the existing tap ray. This avoids
@@ -292,6 +328,7 @@ func refresh_hybrid_indicators(camera: Camera3D, space_state: PhysicsDirectSpace
 	_fallback_indicator.position = to_local(anchor_world)
 	_fallback_indicator.visible = true
 	_fallback_visible = true
+	_direction_cue_readable = true
 
 
 func _is_top_cue_readable(camera: Camera3D, space_state: PhysicsDirectSpaceState3D) -> bool:
@@ -377,24 +414,21 @@ func _sample_visible_cube_points(
 	var center_selectable := false
 	var anchor_position := global_position
 	var anchor_normal := Vector3.UP
-	var found_anchor := false
-	var sample_offsets: Array[Vector2] = [
-		Vector2(0.5, 0.5),
-		Vector2(0.5, 0.2), Vector2(0.2, 0.5), Vector2(0.8, 0.5), Vector2(0.5, 0.8),
-		Vector2(0.2, 0.2), Vector2(0.8, 0.2), Vector2(0.2, 0.8), Vector2(0.8, 0.8),
-	]
-	for index in sample_offsets.size():
-		var sample := screen_rect.position + screen_rect.size * sample_offsets[index]
+	var preferred_anchor_index := 1 + posmod(_cube.cell.x * 3 + _cube.cell.y * 5 + _cube.cell.z * 7, VISIBLE_SAMPLE_OFFSETS.size() - 1)
+	var best_anchor_tie_break := VISIBLE_SAMPLE_OFFSETS.size()
+	for index in VISIBLE_SAMPLE_OFFSETS.size():
+		var sample := screen_rect.position + screen_rect.size * VISIBLE_SAMPLE_OFFSETS[index]
 		var hit := _ray_hit_at_screen(camera, space_state, sample)
 		var belongs := not hit.is_empty() and _hit_belongs_to_this_cube(hit)
 		if index == 0:
 			center_selectable = belongs
 		if belongs:
 			visible_count += 1
-			if not found_anchor:
+			var tie_break := posmod(index - preferred_anchor_index, VISIBLE_SAMPLE_OFFSETS.size())
+			if tie_break < best_anchor_tie_break:
+				best_anchor_tie_break = tie_break
 				anchor_position = hit.get("position", global_position)
 				anchor_normal = hit.get("normal", Vector3.UP)
-				found_anchor = true
 	return {
 		"count": visible_count,
 		"center_selectable": center_selectable,
@@ -563,21 +597,22 @@ func fly_out(direction: Vector3i, travel_distance: float) -> void:
 	if _collision != null:
 		_collision.collision_layer = 0
 
-	var target := position + Vector3(direction) * maxf(0.0, travel_distance)
-	var duration := maxf(REMOVE_DURATION, maxf(0.0, travel_distance) / 14.0)
-	var tween := create_tween().set_parallel(true)
-	tween.tween_property(self, "position", target, duration) \
+	if _visual == null:
+		queue_free()
+		return
+
+	var exit_direction := Vector3(direction)
+	var safe_distance := maxf(0.0, travel_distance)
+	var slide_duration := clampf(safe_distance / 22.0, 0.28, 0.42)
+	var anticipation_offset := -exit_direction * 0.055
+	var target := exit_direction * safe_distance
+	var tween := create_tween()
+	tween.tween_property(_visual, "position", anticipation_offset, 0.055) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.chain().tween_property(_visual, "position", target, slide_duration) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tween.tween_property(self, "scale", Vector3(0.05, 0.05, 0.05), duration) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tween.tween_property(self, "rotation_degrees", Vector3(0.0, 40.0, 12.0), duration) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	# Brief pop before the cube shrinks away: the removal reads as an action
-	# rather than the cube simply vanishing.
-	if _visual != null:
-		var pop := create_tween()
-		pop.tween_property(_visual, "scale", Vector3.ONE * 1.12, 0.07) \
-			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(_visual, "scale", Vector3.ONE, slide_duration) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.chain().tween_callback(queue_free)
 
 
