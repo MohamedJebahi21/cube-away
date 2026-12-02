@@ -2,7 +2,7 @@ class_name ArrowHuntRenderer
 extends Node3D
 ## Rendu mat du solide, flèches groupées et collision de surface.
 
-const BODY_COLOR := Color("#FFF4E3")
+const BODY_COLOR := Color("#EAE6DF")
 const ARROW_COLOR := Color("#10285D")
 const ACCENT_ARROW_COLOR := Color("#D8322A")
 const STAMP_COLOR := Color("#B8A78F")
@@ -118,13 +118,13 @@ func material_for_tint(color: Color) -> StandardMaterial3D:
 
 
 func _build_body() -> void:
+	# Construit le solide à faces planes uniquement (aucune surface courbée ou arrondie).
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var collision_faces := PackedVector3Array()
 	var occupied: Dictionary = {}
-	for cell in level.shape.cells: occupied[cell] = true
-	var dimensions := level.shape.dimensions()
-	var is_full_box := level.shape.cells.size() == dimensions.x * dimensions.y * dimensions.z
+	for cell in level.shape.cells:
+		occupied[cell] = true
 	for cell in level.shape.cells:
 		for normal in ArrowHuntSurfaceBuilder.FACE_NORMALS:
 			if occupied.has(cell + normal):
@@ -138,13 +138,11 @@ func _build_body() -> void:
 			var b := center + u * 0.5 - v * 0.5
 			var c := center + u * 0.5 + v * 0.5
 			var d := center - u * 0.5 + v * 0.5
-			if not is_full_box:
-				for vertex in [a, b, c, a, c, d]:
-					surface.set_normal(n)
-					surface.add_vertex(vertex)
 			for vertex in [a, b, c, a, c, d]:
+				surface.set_normal(n)
+				surface.add_vertex(vertex)
 				collision_faces.append(vertex)
-	var body_mesh := _build_rounded_box_mesh() if is_full_box else surface.commit()
+	var body_mesh := surface.commit()
 	var body := MeshInstance3D.new()
 	body.name = "SolidArrowHuntShape"
 	body.mesh = body_mesh
@@ -259,50 +257,6 @@ func _append_arrow_stroke(vertices: PackedVector3Array, start: Vector2, end: Vec
 	var c := Vector3(end.x - side.x, end.y - side.y, 0.0)
 	var d := Vector3(start.x - side.x, start.y - side.y, 0.0)
 	vertices.append_array(PackedVector3Array([a, b, c, a, c, d]))
-
-
-func _build_rounded_box_mesh() -> ArrayMesh:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var dimensions := Vector3(level.shape.dimensions())
-	var center := Vector3(level.shape.bounds_min) + dimensions * 0.5
-	var half_extents := dimensions * 0.5
-	var bevel := minf(0.11, minf(half_extents.x, minf(half_extents.y, half_extents.z)) * 0.08)
-	var inner_min := center - half_extents + Vector3.ONE * bevel
-	var inner_max := center + half_extents - Vector3.ONE * bevel
-	for face_normal in ArrowHuntSurfaceBuilder.FACE_NORMALS:
-		var axes := ArrowHuntSurfaceBuilder.tangent_axes(face_normal)
-		var normal := Vector3(face_normal)
-		var u := Vector3(axes.u)
-		var v := Vector3(axes.v)
-		var u_extent := half_extents.dot(u.abs())
-		var v_extent := half_extents.dot(v.abs())
-		var u_steps := maxi(2, ceili(u_extent * 16.0))
-		var v_steps := maxi(2, ceili(v_extent * 16.0))
-		for u_index in u_steps:
-			var u0 := lerpf(-u_extent, u_extent, float(u_index) / float(u_steps))
-			var u1 := lerpf(-u_extent, u_extent, float(u_index + 1) / float(u_steps))
-			for v_index in v_steps:
-				var v0 := lerpf(-v_extent, v_extent, float(v_index) / float(v_steps))
-				var v1 := lerpf(-v_extent, v_extent, float(v_index + 1) / float(v_steps))
-				var p00 := center + normal * half_extents.dot(normal.abs()) + u * u0 + v * v0
-				var p10 := center + normal * half_extents.dot(normal.abs()) + u * u1 + v * v0
-				var p11 := center + normal * half_extents.dot(normal.abs()) + u * u1 + v * v1
-				var p01 := center + normal * half_extents.dot(normal.abs()) + u * u0 + v * v1
-				_add_rounded_vertex(surface, p00, inner_min, inner_max, bevel)
-				_add_rounded_vertex(surface, p10, inner_min, inner_max, bevel)
-				_add_rounded_vertex(surface, p11, inner_min, inner_max, bevel)
-				_add_rounded_vertex(surface, p00, inner_min, inner_max, bevel)
-				_add_rounded_vertex(surface, p11, inner_min, inner_max, bevel)
-				_add_rounded_vertex(surface, p01, inner_min, inner_max, bevel)
-	return surface.commit()
-
-
-func _add_rounded_vertex(surface: SurfaceTool, point: Vector3, inner_min: Vector3, inner_max: Vector3, bevel: float) -> void:
-	var inner_point := point.clamp(inner_min, inner_max)
-	var normal := (point - inner_point).normalized()
-	surface.set_normal(normal)
-	surface.add_vertex(inner_point + normal * bevel)
 
 
 func _is_accent_arrow(arrow: SurfaceArrow) -> bool:
