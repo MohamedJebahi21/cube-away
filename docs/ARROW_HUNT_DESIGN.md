@@ -1,259 +1,428 @@
-# Cube Away — conception du mode Arrow Hunt
+# Cube Away — Spécification et Conception du Mode "Arrow Hunt" (3D Shape with Arrows)
 
-**État :** conception approuvée ; étape 1 implémentée. Le suivi exécutable est dans `docs/ARROW_HUNT_TODO.md`.
+**Branche de travail :** `arrow-hunt` (créée à partir de `master` / commit le plus récent).
+**Langue des spécifications et des commentaires :** Français.
+**Conventions de nommage de code :** `snake_case` pour fonctions et variables, `PascalCase` pour classes et types.
 
-**Branche de travail :** `arrow-hunt`. Elle a été créée depuis l'état courant de `multi-face-view` afin de préserver les modifications déjà présentes dans l'espace de travail. Ces modifications existantes sont encore non validées par Git.
+---
 
-## Objectif et séparation avec le jeu actuel
+## Vue d'ensemble et Objectif
 
-Arrow Hunt est un nouveau jeu de puzzle dans lequel la pièce solide reste immobile et les flèches vivent sur sa surface. Une flèche est bloquée par une autre flèche active située plus loin dans son couloir, sur la même région plane. La pièce ne participe jamais à la règle de blocage.
+Le mode **Arrow Hunt** transforme l'expérience de puzzle 3D en proposant un solide tridimensionnel plein, d'une **teinte unique et uniforme** (aucun code couleur par cube ni par face), sur les faces extérieures duquel sont disposées des flèches planes.
+Le joueur orbite librement à 360° autour de l'objet (y compris vue plongeante zénithale et vue sous la base) et touche les flèches pour les faire glisser et les évacuer de la forme.
+Le jeu s'inspire du genre populaire des puzzles 3D de flèches, mais utilise des visuels, graphismes, sons, retours haptiques et une interface **100 % originaux**, sans copier d'assets ni de marque existants.
 
-Ce modèle est différent du mode Multi-face existant : dans celui-ci, un cube entier sort du plateau dans une direction ; dans Arrow Hunt, une flèche seule glisse sur la face et disparaît au bord. Arrow Hunt aura donc ses propres définitions, grille, générateur, solveur, vues et sélection de mode. `PuzzleGrid`, `LevelCatalog`, les cinq définitions historiques, le générateur de campagne, le solveur de campagne et les gestes existants garderont leurs règles actuelles.
+### Contraintes Fondamentales (Non-Négociables)
+1. **Intégrité absolue du mode Campagne existant** : Les 100 niveaux historiques, leur générateur procédural, leur solveur et le système de sauvegarde restent **100 % intacts et non modifiés**. Le nouveau mode est un choix explicite via un drapeau de niveau (`ARROW_HUNT`) et un écran/sélecteur dédié.
+2. **Règles dans la logique, jamais dans le visuel** : Le moteur de règles (`ArrowHuntGrid`, `ArrowHuntSolver`) est en GDScript pur et n'accède **jamais** à l'état de la caméra, aux nœuds de scène ou aux raycasts.
+3. **Génération résoluble par construction** : Les niveaux sont générés à rebours (du dernier coup au premier), garantissant mathématiquement l'absence de cycle ou de blocage mutuel et assurant au moins une solution complète valide.
+4. **Performance mobile (Android bas/moyen de gamme)** : Rendu fluide à 60 FPS, zéro allocation par frame (`zero allocation per frame`), instanciation groupée (`MultiMesh`) pour les flèches statiques, matériau unique partagé pour le solide 3D, et plafond maximal de 240 flèches par niveau (les 20 premiers niveaux restant sous 150 flèches).
 
-## a) Modèle de données
+---
 
-### Modes et niveaux
+## a) Modèle de Données
 
-Le mode par défaut reste `LEGACY` pour les niveaux de campagne. Le catalogue Arrow Hunt aura un type de données distinct et un marqueur explicite `ARROW_HUNT`; il ne convertira pas silencieusement un niveau de campagne ni un niveau Multi-face.
+### 1. Séparation des Modes et Rétrocompatibilité
+La campagne historique repose sur `LevelDefinition`, `GridCube` et `PuzzleGrid`.
+Le mode Arrow Hunt introduit ses propres structures de données totalement indépendantes :
+- `ArrowHuntShape` (définition de la géométrie du solide voxel)
+- `ArrowFaceRegion` (région plane coplanaire sur une face du solide)
+- `SurfaceArrow` (donnée immuable d'une flèche sur sa face)
+- `ArrowHuntLevel` (ressource de niveau complète)
+- `ArrowHuntGrid` (état logique dynamique en cours de partie)
 
-La campagne utilise actuellement `LevelDefinition` et `GridCube`. Le mode Arrow Hunt utilisera des ressources indépendantes, par exemple `ArrowHuntLevel`, `VoxelShapeDefinition`, `ArrowFaceRegion` et `SurfaceArrow`. Aucune lecture de caméra ou d'état visuel ne sera nécessaire pour résoudre un niveau.
+Les niveaux historiques conservent leur énumération par défaut `GameMode.LEGACY`, tandis que le nouveau mode porte `GameMode.ARROW_HUNT`.
 
-### Forme voxélisée
-
-La forme est une seule composante connexe d'occupation de cellules entières :
-
+### 2. Définition de la Forme Voxel (Phase 1)
+En Phase 1, toutes les formes sont construites par agrégation de voxels unitaires sur une grille 3D discrète entière :
 ```text
-VoxelShapeDefinition:
-  cells: Array[Vector3i]       # cellules occupées, uniques
-  bounds_min: Vector3i
-  bounds_max: Vector3i
-  display_name: String
+ArrowHuntShape:
+  cells: Array[Vector3i]         # Liste des coordonnées discrètes des voxels occupés
+  bounds_min: Vector3i           # Boîte englobante minimale (AABB)
+  bounds_max: Vector3i           # Boîte englobante maximale (AABB)
+  dimensions: Vector3i           # bounds_max - bounds_min + (1, 1, 1)
+  center_offset: Vector3         # Décalage pour centrer le solide au point d'origine (0, 0, 0)
+```
 
-ArrowHuntLevel:
-  mode: ARROW_HUNT
-  level_index: int
-  seed: int
-  shape: VoxelShapeDefinition
-  face_regions: Array[ArrowFaceRegion]
-  arrows: Array[SurfaceArrow]
-  difficulty: ArrowHuntDifficulty
+**Contraintes de validité topologique de la forme :**
+- **Connexité stricte 6-voisins** : L'ensemble des voxels doit former un seul bloc connexe partageant des faces entières (aucun îlot disjoint relié uniquement par une arête ou un sommet).
+- **Unicité des cellules** : Aucune cellule en double dans `cells`.
+- **Dimensions bornées** : Forme contenue dans un volume maximal de `6 × 6 × 6` voxels.
 
-ArrowFaceRegion:
-  region_id: int
-  normal: Vector3i             # +X, -X, +Y, -Y, +Z ou -Z
-  plane_coordinate: int
-  local_u: Vector3i
-  local_v: Vector3i
-  cells_2d: Array[Vector2i]     # une cellule pour chaque face de voxel exposée
+**Les 6 formes de la Phase 1 :**
+1. **Cube plein** (`cube`) : `3 × 3 × 3` voxels.
+2. **Coude en L** (`elbow`) : Deux barres orthogonales reliées.
+3. **Escalier** (`staircase`) : Marches étagées régulières avec faces verticales et horizontales multiples.
+4. **Croix 3D / Bloc en plus** (`cross`) : Noyau central avec 6 excroissances orthogonales.
+5. **Pont / Arche** (`bridge`) : Deux piliers verticaux reliés par une travée supérieure, créant un tunnel/passage intérieur.
+6. **Tours jumelles** (`towers`) : Deux colonnes surélevées reliées par une base commune étroite.
 
+### 3. Extraction des Faces et Régions Coplanaires (`ArrowFaceRegion`)
+Pour chaque cellule voxel occupée `c` et pour chacune des 6 normales cardinales `n ∈ {+X, -X, +Y, -Y, +Z, -Z}` :
+- Si la cellule voisine `c + n` est **vide**, cette face unitaire de voxel est **exposée**.
+- Les faces de voxels exposées qui ont la même normale et sont situées dans le même plan (même coordonnée axiale selon `n`) et qui sont adjacentes 4-connexes sont **fusionnées en une seule région plane coplanaire** (`ArrowFaceRegion`).
+- Si deux surfaces coplanaires de même normale sont séparées par un vide (par exemple les sommets de deux tours distinctes), elles constituent **deux régions distinctes**.
+
+**Repères locaux 2D orthonormés directs (`u × v = n`) :**
+Chaque région possède une base locale directe canonique permettant d'exprimer les cellules 2D :
+
+| Normale monde `n` | Axe local U | Axe local V | Plan de coordonnées |
+|---|---|---|---|
+| `+X` `( 1,  0,  0)` | `-Z` `( 0,  0, -1)` | `+Y` `( 0,  1,  0)` | `X = coord` |
+| `-X` `(-1,  0,  0)` | `+Z` `( 0,  0,  1)` | `+Y` `( 0,  1,  0)` | `X = coord` |
+| `+Y` `( 0,  1,  0)` | `+X` `( 1,  0,  0)` | `-Z` `( 0,  0, -1)` | `Y = coord` |
+| `-Y` `( 0, -1,  0)` | `+X` `( 1,  0,  0)` | `+Z` `( 0,  0,  1)` | `Y = coord` |
+| `+Z` `( 0,  0,  1)` | `+X` `( 1,  0,  0)` | `+Y` `( 0,  1,  0)` | `Z = coord` |
+| `-Z` `( 0,  0, -1)` | `-X` `(-1,  0,  0)` | `+Y` `( 0,  1,  0)` | `Z = coord` |
+
+Chaque région conserve :
+- `region_id: int`
+- `normal: Vector3i`
+- `local_u: Vector3i`, `local_v: Vector3i`
+- `plane_coordinate: int`
+- `cells_2d: Array[Vector2i]` (ensemble des cellules occupées par la région dans le repère local U, V)
+- `aabb_2d: Rect2i` (boîte englobante locale)
+
+### 4. Flèches de Surface (`SurfaceArrow`) et État Logique
+```text
 SurfaceArrow:
-  arrow_id: int
-  region_id: int
-  cell_2d: Vector2i
-  direction_2d: Vector2i       # +U, -U, +V ou -V uniquement
+  arrow_id: int                # Identifiant entier unique (0 .. N-1)
+  region_id: int               # Référence à la région de face
+  cell_2d: Vector2i            # Emplacement (u, v) dans la grille locale de la région
+  direction_2d: Vector2i       # Direction locale cardinale: (1,0), (-1,0), (0,1) ou (0,-1)
 ```
 
-L'état `removed` appartient à la grille active, pas à la ressource de niveau : une table ou un bitset d'identifiants actifs évite de muter la définition réutilisable. Une flèche rendue sur une face est ainsi toujours une projection de l'état logique.
-
-### Faces et coordonnées locales
-
-Pour chaque cellule de forme et chaque normale cardinale, une face de voxel est exposée si la cellule voisine dans cette normale n'est pas occupée. Deux cellules exposées sont fusionnées dans la même région si elles ont la même normale, le même plan et partagent un bord. Un trou ou un espace coupe la région. Les régions planes distinctes ne sont jamais fusionnées simplement parce qu'elles ont la même normale.
-
-Les bases tangentes sont fixes et déterministes :
-
-| Normale | Axe local U | Axe local V |
-|---|---|---|
-| `+X` | `-Z` | `+Y` |
-| `-X` | `+Z` | `+Y` |
-| `+Y` | `+X` | `-Z` |
-| `-Y` | `+X` | `+Z` |
-| `+Z` | `+X` | `+Y` |
-| `-Z` | `-X` | `+Y` |
-
-Dans chaque ligne, `U × V = normale`. La direction monde d'une flèche vaut `U * direction_2d.x + V * direction_2d.y`. La caméra ne participe pas à ce calcul.
-
-## b) Balayage, blocage et règles aux bords
-
-Une flèche située en cellule locale `p` et dirigée selon le vecteur cardinal local `d` inspecte `p+d`, `p+2d`, etc. Elle s'arrête à la première flèche active rencontrée ou au premier pas qui sort des cellules de sa région.
-
-- **Bloquée :** la première cellule active sur cette ligne contient une autre flèche de la même région. La tentative ne modifie pas l'état logique. La flèche visuelle avance jusqu'à toucher l'obstacle, clignote en rouge, puis retourne exactement à sa position.
-- **Libre :** aucune flèche active ne se trouve dans la ligne avant la limite de la région. La grille marque la flèche comme retirée avant l'animation ; sa vue glisse hors du plan et disparaît. Une empreinte faible demeure dans sa cellule.
-- **Victoire :** le dernier retrait fait passer le nombre logique de flèches restantes à zéro. Le signal de complétion part une seule fois, sans attendre les vues en animation.
-- Les flèches d'une autre région ou d'une autre face ne bloquent jamais. Elles ne sont pas copiées sur la face courante par projection.
-- Une cellule vide ne bloque pas. Une flèche retirée ne bloque plus.
-
-**Bords et configurations limites :**
-
-1. Une flèche au bord dirigée vers l'extérieur quitte avec une course nulle ou minimale.
-2. Une flèche placée au bord mais dirigée parallèlement à ce bord balaie toute sa ligne intérieure jusqu'au bord opposé ; le bord ne la rend pas automatiquement libre.
-3. Deux flèches en diagonale ne se bloquent pas : seules les cellules du couloir cardinal sont examinées.
-4. Une ligne qui atteint un trou ou une indentation quitte la région à cet endroit. Elle ne saute pas par-dessus le vide pour toucher une face plus loin.
-5. Des faces coplanaires voisines fusionnées partagent leurs cellules et peuvent donc se bloquer à travers leur ancienne couture. Des régions séparées par un vide restent indépendantes.
-6. Les centres ne se superposent jamais. La géométrie du glyphe reste dans sa cellule avec une marge, même près d'une arête voxel.
-
-**Règle par défaut retenue :** le trajet s'arrête au bord de la région plane. Une flèche sur une face adjacente ne prolonge pas le trajet. Une variante traversant les arêtes pourrait plier le trajet selon l'angle dièdre et continuer sur la face voisine ; une variante en ligne droite monde pourrait quitter puis réintégrer la surface. Ces variantes rendent le couloir, le choix du bloqueur et l'animation ambigus. Elles sont documentées mais non retenues pour la Phase 1.
-
-## c) Génération inversée, solveur et mesures
-
-### Génération déterministe par construction
-
-Chaque niveau reçoit une graine locale fixe dérivée d'une graine de base et de son index. Le générateur n'utilise pas l'état global aléatoire du jeu. Le même index et la même graine produisent les mêmes cellules de forme, régions, flèches, ordre de retrait et mesures.
-
-Le générateur procède ainsi :
-
-1. Il construit une forme voxel connexe depuis une recette et extrait les régions planes exposées.
-2. Il calcule les cellules de surface utilisables par région et établit la cible de flèches selon la taille de la surface, le niveau et le plafond global.
-3. Il choisit un ordre de retrait complet `A, B, C, ... Z` avant de placer les flèches.
-4. Il place les flèches en ordre inverse `Z, ... C, B, A`. Pour chaque candidate, il choisit une cellule encore libre et une des quatre directions locales. Son balayage ne doit rencontrer aucune flèche déjà placée. Celles déjà placées sont les flèches qui resteront après celle-ci dans l'ordre de jeu.
-5. Il rejette une candidate qui chevauche un autre emplacement, viole la marge minimale, pointe hors d'une cellule de sa région avant le premier espace libre attendu, ou dépasse la densité définie.
-6. Il valide le niveau par le solveur indépendant. Si la génération échoue après un nombre borné d'essais, elle avance vers une sous-graine déterministe, puis renvoie une erreur de recette explicite plutôt qu'un niveau non solvable.
-
-Cette construction fournit une séquence légale connue. Les flèches ajoutées plus tard dans le placement inverse peuvent bloquer celles qui seront retirées plus tard en jeu ; elles seront retirées plus tôt et libéreront leurs couloirs. La validation du solveur ne fait pas confiance à cette justification : elle résout le niveau comme un système indépendant.
-
-### Espacement et plafond de contenu
-
-Le glyphe garde une empreinte inférieure à sa cellule (environ `0,72` cellule de long et `0,34` de large) avec un retrait aux bords. Le centre d'une autre flèche doit rester à au moins `0,9` cellule. Une cellule n'accepte qu'une seule flèche. Cela laisse un intervalle visuel même quand deux flèches adjacentes pointent en sens opposés.
-
-Le plafond absolu est **240 flèches par niveau**, avec une taille maximale indicative de forme de `6 × 6 × 6` voxels. Il s'agit d'une limite technique, pas d'une cible de contenu : les niveaux 1 à 20 restent sous environ **150 flèches** jusqu'à une vérification de confort tactile sur téléphone. L'affichage regroupe les flèches statiques en instances partagées par orientation de face et direction. Seules les flèches en interaction sont transférées vers un petit groupe réutilisable de vues animées. La géométrie, les matériaux et les données de grille sont partagés ; aucun objet logique ou matériau n'est créé à chaque frame.
-
-Le contenu est compté par **groupe de côté** (`+X`, `-X`, `+Y`, `-Y`, `+Z`, `-Z`) : viser au moins six flèches par groupe présent lorsque sa surface le permet, dix ou plus sur un grand groupe. Une petite excroissance voxel peut créer une région plane d'une seule cellule : elle peut porter de une à cinq flèches selon le motif, sans chevauchement. Cette règle par groupe de côté est approuvée.
-
-### Solveur indépendant
-
-`ArrowHuntSolver` reçoit seulement les régions, les flèches et l'ensemble des identifiants encore actifs. Pour une flèche, il suit les cellules locales jusqu'au bord et détecte le premier identifiant actif. Il ne reçoit ni `Camera3D`, ni raycast, ni nœud de présentation.
-
-Il forme une vague avec toutes les flèches actuellement libres, les retire de son état temporaire, puis recommence. Une vague vide avec des flèches restantes signifie que le niveau est insoluble. Zéro flèche restante signifie qu'il est résolu. Les tests compare les blocs trouvés par le solveur à la règle de production, et vérifient les arêtes, espaces, diagonales et changements d'état.
-
-### Difficulté
-
-Les mesures indépendantes sont :
-
-- nombre minimal de vagues de retraits libres en parallèle ;
-- longueur de la plus longue chaîne de blocage (nombre de dépendances ordonnées) ;
-- densité d'occupation des cellules de surface par région ;
-- nombre de régions et de côtés portant des flèches ;
-- proportion de flèches sur les faces inférieure, latérales étroites et proches d'arêtes ;
-- nombre de choix libres dans les premières vagues.
-
-La difficulté affichée combine profondeur de dépendance et variété de surfaces. La densité et l'accès aux faces servent de modificateurs, pas de substituts à la résolution. Le générateur ne règle jamais ses données à partir d'un jugement caméra.
-
-## d) Courbe mesurée pour les niveaux 1 à 20
-
-Les niveaux 1 à 3 sont des tutoriels sur un cube plein `3 × 3 × 3`. La suite échantillonne **50 graines par recette** et imprime les mesures du solveur. Le générateur sème une chaîne déterministe avant de remplir le reste ; les valeurs ci-dessous décrivent la structure, pas la difficulté ressentie. Des essais joueurs restent nécessaires.
-
-| Niveaux | Forme | Flèches générées | Vagues mesurées |
-|---|---|---:|---:|
-| 1–3 | Cube tutoriel `3 × 3 × 3` | 8, 9, 10 | 2, 3, 4 ; chaînes 1, 2, 3 |
-| 4–6 | Cube | 16, 25, 36 | 5, 6, 7 ; chaînes 4, 5, 6 |
-| 7–9 | Coude | 42 chacun (capacité de surface) | 7 ; chaîne 6 |
-| 10–12 | Escalier | 73, 80, 87 | 12 ; chaîne 11 |
-| 13–15 | Croix | 96, 103, 110 | 7 ; chaîne 6 |
-| 16–18 | Pont | 100 chacun (capacité de surface) | 12 ; chaîne 11 |
-| 19–20 | Tours | 100 chacun (capacité de surface) | 12–13 ; chaîne 11 |
-
-Sur 50 graines par recette : cube `16 flèches, 5–7 vagues, chaîne 4–6` ; coude `42, 7, 6` ; escalier `73, 11–13, 10–12` ; croix `96, 7, 6` ; pont `100, 12, 11` ; tours `100, 12–13, 11`. Certaines recettes atteignent leur capacité de placement avant l'ancienne cible indicative. La croix offre moins de vagues que l'escalier malgré sa densité : les playtests doivent encore valider le ressenti.
-
-Un jeu séparé de **cinq niveaux de validation à graines fixes** couvre cinq formes différentes et sert à vérifier la génération inversée, le solveur et les métriques. Ces fixtures sont distinctes des niveaux tutoriels 1–3. Le générateur plafonne les flèches à la capacité réelle des surfaces sans chevauchement.
-
-## e) Caméra, sol et axes écran/monde
-
-### Hauteur, cadrage et plancher
-
-Le mode Arrow Hunt reçoit un pivot de caméra et une racine de forme distincts de la campagne. La forme est centrée autour de son pivot local puis élevée à une hauteur monde d'environ `+5,5` unités ; avec une hauteur maximale de six voxels, son bas reste nettement au-dessus du plancher salon existant à `Y = -3,65`. Le pivot de caméra suit ce centre élevé. Le cadrage de sphère englobante existant fournit une distance qui inclut toutes les orientations ; la taille de forme et le zoom maximum sont bornés pour que la silhouette reste visible au zoom le plus éloigné comme au plus proche.
-
-**Comportement choisi : trackball quaternion**, sans limite de tangage et sans maintien artificiel du haut écran sur `+Y`. L'orientation suit continûment le geste, même au passage par les pôles et en vue dessous ; l'écran peut donc rouler avec le trackball. Les flèches et leurs vecteurs monde restent fixes. Une vue caméra arbitraire n'a pas une table constante « haut écran = +Y » : les directions écran sont calculées en projetant les axes monde dans la base caméra. Les tests traverseront les pôles dans les deux sens et vérifieront continuité quaternion, bases de projection finies, et absence de changement des flèches monde. Arrow Hunt ne remplace ni ne retune les limites de zoom utilisées par les niveaux de campagne.
-
-Le sol actuel est un volume opaque, donc rendre seulement ses faces avant ne résout pas la vue depuis dessous. La solution retenue est un test de hauteur du centre caméra par rapport à `FLOOR_Y`, uniquement en Arrow Hunt : cacher le décor salon complet (sol, tapis, meubles et murs) quand la caméra descend sous le plancher et le restaurer quand elle remonte. Pour éviter tout scintillement, appliquer une hystérésis : cacher sous `FLOOR_Y - 0,15`, restaurer au-dessus de `FLOOR_Y + 0,15`, et utiliser une transition d'opacité très courte de `0,12 s`. Le ciel reste visible. Cela ne demande pas de shader par pixel. L'activation du décor reste inchangée en campagne et dans le mode Multi-face.
-
-### Projection après rotation et franchissement des pôles
-
-Le trackball autorise le roulis : après avoir traversé un pôle, le haut écran peut être une direction monde différente de `+Y`. Le mapping canonique des faces cardinales n'est donc qu'un repère de test pour quatre vues sans roulis, et ne définit jamais le comportement global :
-
-| Caméra depuis | Droite écran | Haut écran |
-|---|---|---|
-| `+Z` | `+X` | `+Y` |
-| `+X` | `-Z` | `+Y` |
-| `-Z` | `-X` | `+Y` |
-| `-X` | `+Z` | `+Y` |
-
-Les flèches restent fixes : une rotation de caméra transforme uniquement leur projection. Pour toute orientation quaternion `q`, le vecteur droite écran est `q * +X` et le vecteur haut écran est `q * +Y`; les directions de surface sont projetées sur ces axes pour l'aide visuelle, jamais pour réécrire les règles. Tests dédiés couvrent les quatre vues cardinales, les pôles exacts, le passage au-dessus et au-dessous de chaque pôle, puis une rotation oblique après traversée.
-
-## f) Spécification visuelle et interaction
-
-### Forme unique et flèches
-
-- La pièce entière utilise une seule couleur mate et opaque. Aucune palette par voxel, face ou région n'est exposée en Arrow Hunt.
-- La géométrie du corps est construite depuis l'union de voxels occupés, en ne gardant que les faces extérieures et en fusionnant les rectangles coplanaires. Les coutures internes entre cubes ne sont pas dessinées.
-- Un léger chanfrein **plan** sur les arêtes et un éclairage doux donnent une profondeur lisible sans créer de surfaces arrondies. Une seule ressource de matériau uniforme est partagée.
-- Le glyphe est une flèche plate, avec pointe et queue asymétriques, fixée dans le plan monde de la région. Un matériau partagé non éclairé garde un contraste constant sur les côtés et dessous. Une mince bordure de contraste distingue le glyphe du corps uniforme ; ni reflet ni transparence ne porte le sens.
-- Aucun glyphe n'est orienté vers la caméra et aucun dos de flèche ne redéfinit la direction.
-- Le plafond de contenu est 240 flèches. Les flèches inactives sont des instances regroupées par face/direction ; les quelques flèches en animation utilisent des éléments préalloués.
-
-### Empreintes, blocage et sortie
-
-- Chaque retrait laisse une empreinte mate à faible contraste (contour creux de la cellule, sans pointe). Elle différencie une cellule vidée d'une cellule qui n'a jamais reçu de flèche.
-- Le retrait logique est commité avant l'animation. L'empreinte reste attachée au corps immobile.
-- Le blocage reprend précisément le langage actuel de Cube Away : courte glissade jusqu'au contact, flash rouge, pause brève, retour amorti. Le son de blocage et l'haptique sont ceux du mode cube. Seule la vue de flèche bouge ; aucun collider du corps n'est déplacé ou redimensionné.
-- Une flèche libre glisse sur son plan, franchit le bord, puis disparaît. Le reste de la pièce ne change pas.
-
-### Sélection et cible tactile
-
-Un rayon part du point de tap et touche la surface visible de la pièce. La face du résultat identifie une région et les coordonnées locales `u,v`. Les flèches cachées par la pièce ne sont jamais candidates. Dans la région touchée, la logique choisit l'ancre la plus proche du point du rayon si elle tombe dans une cible agrandie d'environ `1,3×` autour du dessin. En cas d'égalité, le plus petit identifiant stable gagne. Un rayon sans flèche dans la cible (surface nue, empreinte ou espace) ne fait rien.
-
-Le glyphe fait environ `0,72` cellule en longueur. Le cadrage par défaut vise au moins **24 px de longueur de flèche** et une cible d'au moins **44 dp** dans le profil portrait de référence. Ces seuils doivent être calculés sur la projection caméra pour les six faces et confirmés avec le test de taille d'écran ; si une forme ne peut pas atteindre ces minima, sa taille ou son cadrage doit être réduit avant d'ajouter des flèches.
-
-Les colliders servent à identifier la première surface visible. Il n'existe pas de collider par flèche. La proposition est un collider statique unique à surface concave construit depuis l'enveloppe voxel fusionnée ; son plan de collision est limité à la sélection Arrow Hunt. La normale de contact et le point monde déterminent la face locale. La forme reste fixe pendant toutes les animations.
-
-### Compteur, indices et victoire
-
-- Un petit HUD Arrow Hunt séparé affiche `flèches restantes / total`, et facultativement les comptes des six côtés. `hud.gd` ne sera pas réécrit ; l'interface ajoutée sera un composant dédié branché sur les signaux d'état.
-- L'indice choisit toujours une flèche actuellement libre au moyen du solveur. Il tourne d'abord la caméra pour présenter sa face, attend la transition, puis pulse cette flèche. Il ne retire et ne déplace aucune donnée de règle.
-- Le classificateur de geste existant reste la source de vérité : glisser orbite, tap bref sélectionne, deux doigts pincent. Une orbite ne produit jamais de tap à sa fin.
-- Une tentative bloquée ne coûte rien et ne marque pas l'arrow comme consommée.
-- La dernière flèche retire son état logique et appelle le flux de complétion existant une seule fois, puis `Suivant` charge le prochain niveau Arrow Hunt.
-
-## g) Phase 2 — faces planes inclinées (conception seulement)
-
-Un solide à faces inclinées ne peut plus être représenté comme un simple tableau de cellules `Vector2i` dans les axes monde. Chaque polygone plan reçoit un repère tangent orthonormé `(u,v,n)`, une origine et un contour 2D mesuré dans ce repère. L'ancre d'une flèche est une position 2D, sa direction un vecteur 2D unitaire autorisé dans le plan, et son glyphe est transformé dans le monde par la base `(u,v,n)`.
-
-Le balayage devient une opération géométrique 2D : intersecter le rayon ou le couloir balayé par l'empreinte de flèche avec le contour polygonal, trouver le premier point de sortie du domaine et le premier disque/rectangle d'empreinte d'une flèche encore active sur la même face. Une grille UV discrétisée reste possible pour générer et espacer des flèches, mais la vérification finale doit utiliser la géométrie du polygone pour éviter qu'une cellule partiellement extérieure ne produise un trajet illégal. Le solveur reste déterministe et sans caméra.
-
-Risques : choix d'une paramétrisation et des axes locaux pour des triangles, densité inégale des cellules UV, arrondis le long des limites, faces très petites qui ne peuvent pas porter de flèche lisible, trous et polygones concaves, intersections de la sélection avec des normales similaires, et changements de repère à une arête. Faire suivre une flèche au-delà d'un bord demande un transport de direction autour de l'angle dièdre et un choix explicite de surface suivante. Les triangles de collision et le solveur doivent tous deux utiliser la même face et le même contour. Les prismes triangulaires, pyramides et gemmes facettées restent hors Phase 1.
-
-## h) Décisions approuvées
-
-1. Le contenu est compté par côté : six flèches lorsque la surface le permet, 1 à 5 sur les petites régions et 10 ou plus sur les grands côtés.
-2. 240 est le plafond technique absolu. Les niveaux 1 à 20 restent sous environ 150 flèches jusqu'au test tactile sur téléphone.
-3. La progression Arrow Hunt utilise `arrow_hunt_unlocked_level`, valeur sûre par défaut `0`, isolée des valeurs de campagne.
-4. L'indice tourne vers une flèche qui est libre au moment du choix, puis la met en évidence ; il ne la retire jamais.
-5. Le décor se masque sous le plancher uniquement pour Arrow Hunt, avec hystérésis `-0,15/+0,15` unité et fade `0,12 s` pour éviter le scintillement.
-6. L'orbite Arrow Hunt utilise un trackball quaternion continu avec roulis permis au passage des pôles.
-7. L'échantillonnage des métriques après l'étape 3 utilise 50 graines par recette ; le tableau de difficulté sera ajusté aux mesures, et une étape de semis de chaîne sera ajoutée si les dépendances sont trop courtes.
-8. Les niveaux tutoriels 1–3 sont des cubes simples de 8–12 flèches. Cinq fixtures de validation distinctes couvrent cinq formes.
-9. Après la logique de l'étape 2, livrer un prototype visuel brut (forme plate, flèches simples, tap, rebond bloqué, retrait) pour essai téléphone avant de construire le rendu final.
-10. Le retour audio/visuel de retrait réutilise `RemovalEffectPool` et `RemovalComboTracker`.
-11. L'étape de sélection compare la cible issue du point de face UV à une recherche de la flèche la plus proche en espace écran, notamment sur faces très inclinées ; garder la méthode donnant les meilleurs tests sans sélectionner une face cachée.
-12. Le travail Git actuellement présent doit être groupé en commits clairs avant l'étape 1.
-
-## i) Plan d'implémentation et tests
-
-Chaque étape se termine par les quatre suites complètes. Une défaillance causée par un changement est corrigée sans supprimer ni affaiblir le test.
-
-1. **Types et logique de surface Arrow Hunt** — Ajouter les types indépendants, validation de formes voxélisées, extraction et fusion de régions coplanaires, coordonnées locales et fonctions pures de topologie/transformations sans retrait d'état. Tests : cellules uniques, connexité, six normales, bases tangentes, faces exposées, régions coplanaires reliées, trous et indentation. Exécuter les quatre suites obligatoires.
-2. **Règles et solveur** — Ajouter le sweep par région, le blocage premier obstacle, le retrait atomique et le solveur par vagues. Tester bord, ligne parallèle, diagonale, trou, régions séparées, empreinte d'état, victoire une fois et absence de lecture caméra. Exécuter les quatre suites.
-3. **Génération et données de validation** — Ajouter six recettes de formes, génération inversée, graines déterministes et métriques. Créer les niveaux 1–3 tutoriels cubiques (8–12 flèches), les niveaux de progression restants et cinq fixtures de validation sur cinq formes. Tester 50 graines par recette, imprimer vagues/chaînes réelles, ajuster ce tableau et ajouter un semis de chaînes si nécessaire. Exécuter les quatre suites.
-4. **Prototype jouable pour téléphone — avant le rendu final** — Ajouter la pièce en aplats, flèches simples, sélection, retour bloqué et retrait libre ; partager seulement les cues nécessaires, sans construire le mesh fusionné ni les MultiMesh définitifs. Vérifier l'export Android et faire essayer le ressenti tactile avant l'étape 5.
-5. **Rendu uniforme et sélection finale** — Construire le mesh d'enveloppe sans coutures, flèches groupées, empreintes, cibles élargies et choix de picking. Comparer et tester les méthodes face-UV et plus proche écran, surtout sur les faces foreshortened, sans rendre sélectionnables les faces masquées. Exécuter les quatre suites.
-6. **Retours, mode et UX** — Réutiliser l'effet de retrait et le tracker de combo actuels ; construire la réserve d'animation, le compteur et l'indice garanti libre. Brancher la progression avec `arrow_hunt_unlocked_level` par défaut `0`, la victoire et la suite de niveaux dans les scènes Arrow Hunt dédiées.
-7. **Caméra, décor, cadrage et audit** — Ajouter le trackball de mode, les tests de traversée des pôles, le cadrage sphérique et le seuil du décor avec hystérésis/fade. Vérifier que la campagne et Multi-face sont inchangés, comparer les 100 signatures, exécuter les quatre suites et exporter l'APK. L'essai téléphone mesure confort du pouce, lisibilité, orbite, sol et FPS.
-
-Suites obligatoires à chaque étape :
-
-```text
-godot --headless --path . --script res://tests/run_tests.gd
-godot --headless --path . --script res://tests/smoke_gameplay.gd
-godot --headless --path . --script res://tests/test_gestures.gd
-godot --headless --path . --script res://tests/test_tap_stress.gd
+**Direction monde :** `direction_monde = local_u * direction_2d.x + local_v * direction_2d.y`.
+Elle est invariante et fixée dans l'espace monde. La caméra ne modifie jamais ce vecteur.
+
+**Séparation État / Définition :**
+L'état d'avancement (flèches retirées vs actives) est stocké exclusivement dans `ArrowHuntGrid` :
+- `active_arrow_ids: Dictionary` (ou ensemble d'identifiants actifs `arrow_id -> SurfaceArrow`)
+- `region_occupancy: Dictionary` : `(region_id, cell_2d) -> arrow_id`
+- `removed_arrows_count: int`
+- `remaining_arrows_count: int`
+
+---
+
+## b) Balayage, Blocage et Règles aux Bords
+
+### 1. Algorithme de Balayage sur la Région Plane
+Lorsqu'une flèche `A` située à la cellule locale `p = cell_2d` et orientée vers `d = direction_2d` est sollicitée :
+1. On avance pas à pas le long de la ligne discrète : `pos = p + k * d` pour `k = 1, 2, 3, ...`
+2. Pour chaque position `pos` :
+   - **Cas A : Présence d'une flèche active** (`region_occupancy.has((region_id, pos))`) :
+     La flèche `A` est **BLOQUÉE**. L'obstacle rencontré est identifié par cet `arrow_id`. Le balayage s'arrête immédiatement.
+   - **Cas B : Sortie du domaine de la région** (`not region.contains_cell(pos)`) :
+     La flèche `A` a atteint le bord de la surface sans rencontrer d'obstacle. La flèche est **LIBRE**. Le balayage s'arrête avec succès.
+   - **Cas C : Cellule vide appartenant à la région** :
+     Le balayage continue à l'étape `k + 1`.
+
+### 2. Comportement et Retours Visuels / Haptiques
+- **État BLOQUÉ** :
+  - **État logique** : Strictement inchangé. Aucune pénalité, aucun point retiré, aucun coût.
+  - **Animation** : La flèche avance le long de sa direction jusqu'à toucher l'obstacle (distance de contact de sécurité d'environ `0.3` cellule), clignote en rouge d'alerte, marque une micro-pause (`0.08 s`), puis revient de manière élastique amortie à sa position initiale.
+  - **Absence de dérive (Zero Drift)** : La position de repos est mise en cache ; tout tween en cours est annulé à l'impact pour garantir que la flèche revient au pixel près à sa coordonnée d'origine.
+  - **Son et Haptique** : Réutilisation directe du son `thud` étouffé et du motif haptique double pulsation de Cube Away.
+- **État LIBRE** :
+  - **État logique** : La flèche est marquée comme retirée **atomiquement et immédiatement** dans `ArrowHuntGrid`. Le compteur de flèches restantes décrémente de 1.
+  - **Animation** : La flèche glisse le long de sa direction, franchit l'arête de la face, et s'évanouit dans le vide (fade out + réduction d'échelle).
+  - **Empreinte (Imprint)** : Une marque en creux mate et discrète apparaît à l'emplacement libéré.
+  - **Son et Haptique** : Gamme pentatonique avec pitch progressif selon le combo de retraits consécutifs (`RemovalComboTracker`), micro-vibration haptique franche.
+- **État VICTOIRE** :
+  - Déclenché dès que `remaining_arrows_count == 0`.
+  - Émission unique du signal de complétion sans attendre la fin des tweens de disparition.
+  - Affichage de l'écran de victoire avec étoiles de maîtrise et bouton pour passer au niveau suivant.
+
+### 3. Cas Limites (Edge Cases)
+1. **Flèche en bordure orientée vers l'extérieur** :
+   La cellule suivante `p + d` est immédiatement hors région. La flèche est libre d'emblée et quitte la face avec une course minimale.
+2. **Flèche longeant une arête (direction parallèle au bord)** :
+   Même si elle a du vide sur son flanc immédiat, son déplacement s'effectue le long de la ligne intérieure. Elle doit balayer toute la rangée jusqu'à l'extrémité de l'arête. Si une autre flèche se trouve sur cette ligne, elle est bloquée.
+3. **Flèches diagonales adjacentes** :
+   Le balayage étant strictement 1D cardinal dans la grille locale (`+U, -U, +V, -V`), deux flèches en contact par un coin (diagonale) ne sont pas sur la même ligne de balayage et ne se bloquent jamais.
+4. **Régions coplanaires fusionnées** :
+   Sur une face composée de plusieurs cubes voisins coplanaires (par exemple un panneau 3x2 sur un coude en L), le balayage traverse la frontière entre les voxels. Une flèche sur le voxel A bloque une flèche sur le voxel B si elles sont alignées.
+5. **Trous, échancrures et indentations** :
+   Si la forme présente un trou ou un retrait, la cellule `pos` correspondante ne fait pas partie de `cells_2d`. Le balayage s'arrête donc au bord du trou et la flèche est considérée comme libre (elle s'échappe dans le trou). Elle ne saute jamais par-dessus le vide pour heurter une face située plus loin.
+
+### 4. Alternatives pour les Trajectoires Inter-Faces (Cross-Face Paths)
+- **Règle par défaut (Retenue pour Phase 1)** :
+  L'arête de la face constitue la sortie définitive. Les flèches sur d'autres faces ne bloquent jamais. Cette règle offre une lisibilité immédiate, évite toute ambiguïté géométrique et permet au joueur d'anticiper mentalement les coups sans devoir faire tourner la caméra pour vérifier l'arrière d'une arête.
+- **Alternative A : Continuité dièdre pliée (Wrap around edge)** :
+  La flèche pivote de 90° à l'arête et continue sa course sur la face adjacente.
+  *Inconvénients majeurs* : Sur les coins trirectangles (sommet où 3 faces se rencontrent), le choix de la face suivante est ambigu. De plus, une flèche pourrait être bloquée par un élément invisible depuis l'angle de caméra actuel, ce qui frustre le joueur.
+- **Alternative B : Trajectoire balistique 3D dans le monde** :
+  La flèche quitte le bord et continue tout droit dans l'espace 3D monde jusqu'à l'infini ou jusqu'à heurter une autre partie concave du solide.
+  *Inconvénients majeurs* : Complexité extrême de calcul d'intersections de rayons 3D avec tous les polyèdres de la scène, et dépendances croisées difficilement prévisibles pour le joueur.
+- **Conclusion** : La règle par défaut est la plus élégante, la plus robuste et la plus fidèle à l'esprit du puzzle 3D épuré.
+
+---
+
+## c) Génération Inversée et Solveur Indépendant
+
+### 1. Algorithme de Génération Inversée ("Solvable by Construction")
+Pour garantir à 100 % qu'un niveau généré ne contient aucun verrouillage mutuel (deux flèches pointant l'une vers l'autre dans le même couloir) et possède une solution complète :
+1. **Étape 1 : Forme et surfaces**
+   Sélectionner une forme voxel connexe selon la recette du niveau et extraire ses régions planes.
+2. **Étape 2 : Ordre de retrait cible**
+   Déterminer le nombre cible de flèches `N` (borné par la surface disponible et les leviers de difficulté).
+   Définir la séquence ordonnée de retrait : `E = [F_N, F_{N-1}, ..., F_2, F_1]`, où `F_1` sera la première flèche retirée par le joueur et `F_N` la dernière.
+3. **Étape 3 : Placement à rebours (Backwards placement)**
+   On place les flèches dans l'ordre chronologique inverse : d'abord `F_N`, puis `F_{N-1}`, ..., jusqu'à `F_1`.
+   Pour placer la flèche `F_k` sur une face :
+   - Choisir aléatoirement (avec la graine déterministe) une cellule libre `cell_2d` et une direction `direction_2d`.
+   - **Condition impérative de validité :** Le balayage de `F_k` dans sa direction jusqu'au bord de la face ne doit croiser **AUCUNE flèche déjà placée** (`F_N, F_{N-1}, ..., F_{k+1}`).
+   - Pourquoi cette condition est infaillible : Les flèches déjà placées sont celles qui seront retirées *après* `F_k` dans le jeu réel. En exigeant qu'aucune d'entre elles ne se trouve devant `F_k`, on garantit qu'au moment où le joueur doit retirer `F_k`, son couloir est parfaitement dégagé.
+   - En revanche, les flèches placées *ultérieurement* dans l'algorithme (`F_{k-1}, ..., F_1`) ont le droit de se placer devant `F_k` et de la bloquer temporairement, car le joueur les aura déjà retirées avant d'arriver à `F_k` !
+4. **Étape 4 : Contraintes physiques et espacement**
+   - Une seule flèche par cellule de face.
+   - Espacement minimal entre centres de flèches (au moins `0.9` cellule).
+   - Taille visuelle minimale de flèche garantie (marge de 15 % par rapport aux arêtes).
+5. **Étape 5 : Reproductibilité déterministe**
+   Chaque niveau utilise une graine dédiée dérivée : `seed_level = hash(master_seed, level_index)`. Deux générations avec la même graine produisent un niveau bit-à-bit identique.
+
+### 2. Solveur Indépendant (`ArrowHuntSolver`)
+Le solveur est un module pur GDScript indépendant de tout nœud de scène ou caméra.
+- **Principe de résolution par vagues (Wave Solver)** :
+  1. État initial : ensemble de toutes les flèches du niveau.
+  2. Vague `W = 0`.
+  3. Identifier toutes les flèches dont le couloir est actuellement libre jusqu'au bord de la face.
+  4. Si l'ensemble des flèches libres est vide et qu'il reste des flèches non retirées : **ÉCHEC** (blocage / insoluble).
+  5. Sinon, retirer simultanément toutes les flèches libres identifiées, incrémenter `W`, et répéter l'étape 3 jusqu'à ce qu'il ne reste aucune flèche.
+  6. Si toutes les flèches sont retirées : **SUCCÈS** (niveau résolu en `W` vagues).
+
+### 3. Mesures et Métriques de Difficulté
+Le solveur extrait automatiquement les métriques structurelles suivantes :
+- `waves_count` : Nombre de vagues nécessaires pour vider entièrement le solide.
+- `max_chain_length` : Longueur de la plus longue chaîne de dépendances de blocage direct (hauteur de l'arbre de dépendances).
+- `initial_free_ratio` : Pourcentage de flèches libres au démarrage du niveau (`flèches_vague_1 / total_flèches`). Un ratio faible (15-25 %) crée un puzzle exigeant ; un ratio élevé (50-60 %) produit un jeu très accessible.
+- `total_arrows` : Nombre total de flèches.
+- `surface_density` : Ratio `total_arrows / total_exposed_cells`.
+
+---
+
+## d) Leviers de Difficulté et Courbe sur les Niveaux 1 à 20
+
+### 1. Leviers d'Ajustement
+1. **Complexité de la forme géométrique** :
+   - Cube compact (faces convexes simples) -> Formes concaves avec marches, renfoncements et tunnels (pont, croix, escalier).
+2. **Nombre de flèches et densité** :
+   - 8 à 10 flèches sur les premiers niveaux tutoriels, augmentant progressivement jusqu'à 100-110 flèches sur les niveaux avancés (sous le plafond de confort de 150 flèches).
+3. **Profondeur des chaînes de blocage** :
+   - Chaînes de longueur 1 à 3 au début, atteignant 10 à 12 sur les niveaux 10 à 20.
+4. **Répartition spatiale sur faces difficiles d'accès** :
+   - Les faces supérieure et latérales directes sont les plus faciles d'accès.
+   - Les faces inférieures (nécessitant de faire pivoter la caméra sous le solide), les faces en creux d'escalier et les faces internes de tunnel augmentent la friction d'exploration spatiale.
+
+### 2. Grille de Progression Validée (50 Graines par Recette)
+
+| Niveaux | Recette de Forme | Nb Flèches | Vagues Mesurées | Chaîne Max | Description Pédagogique |
+|---|---|---:|---:|---:|---|
+| **1** | Cube tutoriel `3x3x3` | 8 | 2 | 1 | Découverte : flèches libres évidentes, aucune rotation sous le sol requise. |
+| **2** | Cube tutoriel `3x3x3` | 9 | 3 | 2 | Premier blocage simple : une flèche bloque une autre sur la même face. |
+| **3** | Cube tutoriel `3x3x3` | 10 | 4 | 3 | Rotation 360° requise pour trouver la flèche libre sur une face arrière. |
+| **4–6** | Cube dense `3x3x3` | 16, 25, 36 | 5 – 7 | 4 – 6 | Montée en densité sur toutes les 6 faces, exploration complète. |
+| **7–9** | Coude en L (`elbow`) | 42 | 7 | 6 | Introduction des faces coplanaires fusionnées et de l'angle rentrant. |
+| **10–12**| Escalier (`staircase`) | 73 – 87 | 11 – 13 | 10 – 12 | Faces étagées multiples, chaînes de dépendance profondes. |
+| **13–15**| Croix 3D (`cross`) | 96 – 110 | 7 | 6 | Grande dispersion spatiale sur 12 faces extérieures orthogonales. |
+| **16–18**| Pont / Arche (`bridge`)| 100 | 12 | 11 | Faces sous la voûte et sous la base, gymnastique de caméra 360°. |
+| **19–20**| Tours jumelles (`towers`)| 100 | 12 – 13 | 11 | Deux sommets séparés par un fossé, faces étroites, haute concentration. |
+
+---
+
+## e) Caméra, Sol et Traitement de l'Espace
+
+### 1. Surélévation du Solide et du Pivot de Caméra
+- **Problème constaté** : En faisant pivoter la caméra vers le bas pour inspecter la face inférieure, le sol du décor salon et les murs masquent complètement la vue du solide.
+- **Correction apportée** :
+  - Le centre géométrique du solide et le pivot d'orbite de la caméra sont surélevés à **`Y = +5.5`**.
+  - Le sol du décor salon est situé à **`FLOOR_Y = -3.65`**.
+  - L'espace vertical de plus de 9 unités garantit que même avec un solide de hauteur 6 voxels et le rayon de cadrage maximal, la pièce flotte confortablement au centre de l'écran.
+
+### 2. Déblocage Intégral du Tangage (Orbite 360° Quaternion / Trackball)
+- En mode Arrow Hunt, **toutes les limites de pitch sont supprimées** (contrairement au mode campagne bridé à `-82° .. -35°`).
+- Le joueur utilise un **trackball quaternion continu** sans singularité de cardan (Gimbal Lock) :
+  - Rotation continue sans à-coups à travers les pôles zénith (`+Y`) et nadir (`-Y`).
+  - Possibilité d'observer le solide exactement à la verticale depuis le dessus et exactement depuis le dessous.
+- La campagne classique conserve ses bornes de tangage historiques intactes.
+
+### 3. Masquage Non-Occultant du Décor Salon sous le Plancher
+- **Justification technique de la méthode choisie sur le moteur Mobile de Godot** :
+  - *Option shader de transparence / alpha blending* : Nécessite de passer tous les matériaux du décor salon en transparent ou de faire du discard dans le fragment shader, ce qui dégrade lourdement le fillrate sur les puces mobiles Tile-Based (Adreno, Mali, PowerVR).
+  - *Option backface culling seul* : Insuffisante car le sol, le tapis et les plinthes ont une épaisseur volumique 3D fermée.
+  - *Solution retenue (la plus légère et fluide)* : **Test de hauteur de la caméra par rapport à `FLOOR_Y`** avec bascule de visibilité (`visible = false`) et transition douce d'opacité ultra-courte (`0.12 s`).
+  - **Hystérésis anti-scintillement** : Le décor se masque dès que la caméra descend sous `FLOOR_Y - 0.15`, et réapparaît uniquement lorsqu'elle remonte au-dessus de `FLOOR_Y + 0.15`. Le ciel procédural reste affiché en permanence à 360°. Coût GPU : **zéro surcoût**.
+
+### 4. Cadrage et Maintien du Champ de Vision
+- Calcul de la sphère englobante de rayon `R = (dimensions.length() * 0.5) * spacing`.
+- Ajustement automatique de la distance de caméra `distance = R / sin(deg_to_rad(camera.fov * 0.5))` avec marge de 20 % pour que la forme ne soit jamais rognée par les bords de l'écran, quelle que soit son orientation.
+
+### 5. Repères Écran-Monde après chaque Rotation de 90°
+Les flèches sont **rigoureusement fixes dans l'espace monde**. Seule la caméra se déplace.
+La projection à l'écran s'obtient par la base de la caméra :
+`droite_ecran = camera_basis.x` et `haut_ecran = camera_basis.y`.
+
+Tableau des projections après rotation canonique de 90° sans roulis :
+
+| Angle Caméra | Vecteur Vue (Caméra -> Centre) | Droite Écran | Haut Écran | Observation Visuelle |
+|---|---|---|---|---|
+| **Face Avant (+Z)** | `-Z` | `+X` | `+Y` | Une flèche monde `+X` pointe vers la droite écran ; `+Y` pointe vers le haut écran. |
+| **Flanc Droit (+X)** | `-X` | `-Z` | `+Y` | Une flèche monde `-Z` pointe vers la droite écran ; `+X` pointe vers la caméra. |
+| **Face Arrière (-Z)**| `+Z` | `-X` | `+Y` | Une flèche monde `-X` pointe vers la droite écran ; `+X` pointe vers la gauche écran. |
+| **Flanc Gauche (-X)**| `+X` | `+Z` | `+Y` | Une flèche monde `+Z` pointe vers la droite écran ; `+Y` pointe vers le haut écran. |
+| **Zénith Plongeant** | `-Y` | `+X` | `-Z` | En regardant d'en haut, ce qui était horizontal monde reste horizontal écran, `-Z` devient le haut écran. |
+| **Nadir Sous le Sol** | `+Y` | `+X` | `+Z` | En regardant d'en bas, ce qui était horizontal monde reste horizontal écran, `+Z` devient le haut écran. |
+
+---
+
+## f) Spécification Visuelle et Interaction
+
+### 1. Forme Unique Uniforme et Lisibilité du Relief
+- **Teinte unique et uniforme** : Le solide 3D est rendu dans **une seule nuance mate et sobre** (sans couleur par voxel, sans texture bruyante, sans facettes bariolées).
+- **Lisibilité du volume et des arêtes** :
+  - Biseau plan discret sur les arêtes des voxels (chanfrein plan géométrique, aucune surface courbée).
+  - Éclairage directionnel doux couplé à une lumière ambiante hémisphérique calibrée pour que les faces à l'ombre et la face inférieure conservent un contraste suffisant avec les flèches.
+
+### 2. Style des Flèches et Contraste Garanti
+- Les flèches sont des motifs graphiques plats, fixés à la surface de chaque région avec un offset infime (`0.005` unité) pour éliminer tout z-fighting.
+- Profil géométrique asymétrique prononcé (tête en pointe triangulaire nette, empennage droit) pour que l'orientation soit immédiatement reconnaissable sans confusion.
+- Matériau de flèche non éclairé (`unshaded`) ou à émission subtile, garantissant un contraste constant contre la teinte du solide sur toutes les faces (y compris la face inférieure à l'ombre).
+
+### 3. Empreinte après Retrait (Empty-Spot Imprint)
+- Dès qu'une flèche est retirée, une **empreinte discrète** (fine bordure carrée évidée, mate, légèrement plus foncée ou gravée) reste visible à son emplacement initial.
+- Cette empreinte permet au joueur de distinguer en un coup d'œil une cellule qui a été nettoyée avec succès d'une zone vierge qui n'a jamais contenu de flèche.
+
+### 4. Sélection Tactile et Picking (Touch & Picking)
+- **Détection de face par lancer de rayon (Raycast)** :
+  - Le rayon part de la caméra vers le point de contact écran et ne peut toucher que les faces visibles orientées vers le joueur (Backface culling actif sur les colliders).
+  - Les flèches situées sur les faces masquées ou arrière ne peuvent jamais être sélectionnées par erreur.
+- **Zone de contact élargie (1.3×)** :
+  - La zone de détection tactile de chaque flèche est agrandie de **30 %** par rapport à son dessin visuel.
+  - En cas de tap entre deux flèches sur la même face, la flèche dont l'ancre locale est **la plus proche du point d'impact** est sélectionnée.
+- **Taille minimale à l'écran** :
+  - À la distance de zoom par défaut sur profil portrait 720×1280, une flèche mesure au minimum **24 à 32 pixels** et sa cible tactile couvre au moins **44 dp**, garantissant un tap confortable au pouce sans fausse manœuvre.
+- **Tap sur surface vide ou déjà nettoyée** :
+  - Aucun déclenchement de déplacement ; micro-retour feutré optionnel.
+
+### 5. Interface Utilisateur (HUD), Indice et Victoire
+- **Compteur de flèches** :
+  - Affichage clair et épuré en haut d'écran : `Flèches restantes : X / Total`.
+  - Indicateur discret optionnel par côté récapitulant les faces encore garnies.
+- **Bouton Indice (HINT)** :
+  - Lorsque le joueur active l'indice :
+    1. Le solveur logique identifie une flèche **actuellement libre** (dont le couloir est vide).
+    2. La caméra pivote en douceur pour faire face à la région concernée.
+    3. La flèche libre identifiée pulse avec une lueur dorée bienveillante.
+    4. **L'indice ne retire jamais la flèche à la place du joueur** ; le joueur doit appuyer dessus lui-même.
+- **Écran de Complétion** :
+  - Dès le retrait de la dernière flèche, le panneau de victoire s'affiche, le son carillon de victoire retentit, avec le bilan d'étoiles de maîtrise et le bouton pour charger le niveau suivant.
+
+---
+
+## g) Phase 2 — Formes à Faces Planes Inclinées (Conception Théorique)
+
+*(Cette section est purement une étude de conception préalable, sans implémentation en Phase 1).*
+
+### 1. Généralisation aux Polyèdres Non-Orthogonaux
+En Phase 2, le jeu pourra intégrer des solides à faces inclinées :
+- Prismes triangulaires et trapézoïdaux
+- Pyramides à base carrée ou polygonale
+- Polyèdres facettés et gemmes semi-régulières
+
+### 2. Repère Local 2D sur Polygone Plan
+Chaque face plane inclinée est définie par :
+- Un polygone 2D dans son propre plan défini par ses sommets `[P_0, P_1, ..., P_m]`.
+- Une normale unitaire `n` et un repère orthonormal `(u, v)` dans le plan de la face.
+- L'ancre d'une flèche est un point `(u, v) ∈ ℝ²` situé strictement à l'intérieur du polygone.
+- Sa direction de déplacement est un vecteur unitaire 2D `d ∈ ℝ²` contraint le long d'orientations discrétisées autorisées (par exemple multiples de 30° ou 60° selon la symétrie de la face).
+
+### 3. Test de Balayage Continu 2D
+Sur une face polygonale arbitraire, le balayage discret de cellules est remplacé par un test géométrique continu :
+- L'empreinte de la flèche balaie un rectangle orienté `R(t) = ancre + t * d * longueur` de largeur `w`.
+- On calcule l'intersection de ce couloir avec :
+  1. Tous les segments de contour du polygone de face (déterminant la distance de sortie `t_sortie`).
+  2. Les boîtes englobantes ou disques de collision de toutes les autres flèches actives présentes sur cette face.
+- La flèche est bloquée si un obstacle actif intersecte le couloir avec `t_obstacle < t_sortie`. Sinon, elle est libre.
+
+### 4. Risques et Défis Identifiés
+1. **Coins aigus et sommets étroits** :
+   Sur les triangles d'une pyramide, la surface se rétrécit fortement vers le sommet, rendant difficile le placement de flèches sans franchir les arêtes.
+2. **Distorsion projective sous la caméra** :
+   Les faces inclinées subissent un raccourcissement perspectif (foreshortening) important selon l'angle d'observation, pouvant altérer la lisibilité des directions de flèches.
+3. **Complexité du solveur et de la génération inversée** :
+   Le placement à rebours continu nécessite des calculs de clipping polygonal plus lourds que la simple traversée de grille entière, imposant un pré-calcul hors-ligne ou un partitionnement spatial optimisé.
+
+---
+
+## h) Questions Ouvertes pour Validation Utilisateur
+
+Avant de figer les détails secondaires lors des étapes ultérieures, voici les questions ouvertes soumises à ton arbitrage :
+
+1. **Intégration du sélecteur de mode dans l'accueil :**
+   Préfères-tu que le jeu continue de démarrer directement sur la campagne classique avec un bouton d'accès au mode Arrow Hunt dans le bandeau supérieur, ou souhaites-tu à terme un écran d'accueil d'ouverture permettant de choisir d'emblée entre "Campagne Classique (Cubes 3D)" et "Arrow Hunt (Formes & Flèches)" ?
+2. **Palette de couleur pour la teinte unique du solide :**
+   Quelle nuance monochrome a ta préférence pour le matériau du solide ?
+   - *Option A (Moderne épurée)* : Bleu ardoise / pétrole sobre (`#2C3E50`) avec flèches blanc ivoire et empreinte gris anthracite.
+   - *Option B (Zen minérale)* : Albâtre / pierre calcaire chaude (`#EAE6DF`) avec flèches marine profond et empreinte beige discret.
+   - *Option C (Terre cuite atelier)* : Terracotta mate (`#B35446`) avec flèches crème.
+3. **Comportement tactile sur surface nue ou vidée :**
+   Lorsqu'un tap touche une zone sans flèche ou une cellule déjà nettoyée, préfères-tu un silence absolu sans aucune réaction, ou un très discret micro-retour sonore feutré (bruit d'effleurement mat) ?
+4. **Modèle de déblocage des indices (Hint) :**
+   L'indice doit-il être gratuit et illimité avec un simple temps de recharge (cooldown de 5 secondes), ou intégrer le visionnage d'une publicité récompensée (comme dans le système d'indices de la campagne existante) ?
+
+---
+
+## i) Plan d'Implémentation par Étapes et Protocole de Test
+
+Chaque étape est validée en exécutant obligatoirement la suite complète des tests Godot sans régression :
+```bash
+/tmp/godot_runner --headless --path . --script res://tests/run_tests.gd
+/tmp/godot_runner --headless --path . --script res://tests/smoke_gameplay.gd
+/tmp/godot_runner --headless --path . --script res://tests/test_gestures.gd
+/tmp/godot_runner --headless --path . --script res://tests/test_tap_stress.gd
+/tmp/godot_runner --headless --path . --script res://tests/test_blocked_drift.gd
 ```
 
-**État d'implémentation :** les données, règles, solveur, générateur, scène jouable, rendu, progression séparée, contrôles, indice et orbite trackball sont implémentés. Les vérifications restantes figurent dans `docs/ARROW_HUNT_TODO.md`.
+### Étape 1 : Fondations Logiques et Modèle de Données
+- Définition des structures `ArrowHuntShape`, `ArrowFaceRegion`, `SurfaceArrow` et `ArrowHuntLevel`.
+- Algorithme d'extraction des faces de voxels exposées et fusion des cellules coplanaires adjacentes.
+- Bases tangentes orthonormales directes et conversion coordonnées monde <-> coordonnées locales 2D.
+- Tests unitaires complets sur la connexité des formes, l'extraction des faces et les bases tangentes.
+
+### Étape 2 : Balayage, Règles de Blocage et Solveur par Vagues
+- Implémentation du balayage de grille `ArrowHuntGrid` avec détection d'obstacles et bords.
+- Gestion atomique du retrait libre et de la condition de victoire (`remaining == 0`).
+- Solveur autonome `ArrowHuntSolver` résolvant les niveaux par vagues successives et calculant les métriques (vagues, chaîne maximale, densité).
+- Tests des cas limites : flèches en bordure, lignes parallèles, diagonales, trous et concavités, isolation stricte sans accès caméra.
+
+### Étape 3 : Générateur Inversé et Validation Déterministe
+- Algorithme de placement à rebours ("solvable by construction") garantissant l'absence de deadlock.
+- Définition des 6 recettes de formes (cube, coude, escalier, croix, pont, tours).
+- Génération déterministe par graine (`seed`).
+- Suite de tests vérifiant 50 graines par recette (100 % de taux de résolution par le solveur indépendant).
+
+### Étape 4 : Caméra Orbitale 360°, Pivot Élevé et Gestion du Sol
+- Surélévation du solide et du pivot à `Y = +5.5`.
+- Orbite quaternion continue (trackball) sans limitation de tangage pour inspection zénithale et sous le sol.
+- Masquage automatique du décor salon sous `FLOOR_Y = -3.65` avec hystérésis `±0.15` et fade doux `0.12 s`.
+- Cadrage automatique par sphère englobante évitant tout découpage lors des rotations.
+- Tests de franchissement des pôles et de continuité quaternion.
+
+### Étape 5 : Rendu Visuel Uniforme, Flèches et Empreintes
+- Maillage unique du solide avec matériau uniforme mat partagé et biseau plan d'arêtes.
+- Instanciation optimisée des flèches statiques via `MultiMesh` pour garantir la fluidité sur mobile.
+- Matériau de flèche contrasté non éclairé.
+- Affichage de l'empreinte en creux mate après chaque retrait.
+- Animation de blocage (glissade, flash rouge, retour amorti sans dérive) et de sortie (glissade au-delà du bord, disparition).
+
+### Étape 6 : Système de Picking Tactile et Confort Mobile
+- Lancer de rayon (raycast) sur la surface visible du solide.
+- Zone de sélection agrandie à 1.3× et sélection de la flèche la plus proche sur la face touchée.
+- Calibrage des tailles minimales à l'écran (minimum 24-32 px et 44 dp).
+- Protection absolue contre le déclenchement d'un tap lors d'un geste de rotation ou de pincement.
+
+### Étape 7 : Interface Utilisateur (HUD), Indice et Sauvegarde
+- HUD dédié : compteur de flèches restantes (`X / Total`) et bouton Indice.
+- Système d'indice orientant la caméra vers une flèche libre et déclenchant une pulsation dorée sans la retirer.
+- Gestion de la persistance avec champ dédié dans la sauvegarde (`arrow_hunt_unlocked_level`).
+- Intégration dans la boucle de jeu principale avec transition fluide et bouton de retour.
