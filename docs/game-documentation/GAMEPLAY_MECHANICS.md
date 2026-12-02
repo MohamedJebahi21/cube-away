@@ -10,7 +10,7 @@ Campaign cubes have no special gameplay types. Their palette index selects one o
 
 ## Directions and exact movement rule
 
-`Directions.Dir` defines six cardinal vectors, but `LevelDefinition.validate()` rejects vertical exits and `CampaignLevelBuilder.apply_horizontal_exits()` assigns only `+X`, `-X`, `+Z`, or `-Z` for catalog levels. `Directions.vector()` maps the enum to an integer step.
+`Directions.Dir` defines six cardinal vectors, but `LevelDefinition.validate()` rejects vertical exits. All playable campaign levels assign only `+X`, `-X`, `+Z`, or `-Z`; levels 1–5 store explicit directions and generated levels assign them in `CampaignLevelBuilder`. `Directions.vector()` maps the enum to an integer step.
 
 For cube cell `c`, direction `d`, and fixed level bounds `B`, the exit ray checks `c+d`, `c+2d`, and so on while each probe remains in `B`:
 
@@ -52,7 +52,7 @@ The blocker is not animated. This movement is scripted from the occupancy result
 
 ## Camera
 
-`OrbitCamera` is a pivot `Node3D` with a `Camera3D` child at local `+Z`; rotating the pivot orbits the board. Yaw is unbounded. Pitch is clamped from -89° to +89°, allowing views from over and under the structure while avoiding the poles. Drag sensitivity is 0.34 degrees per pixel. Two-finger pinch and mouse wheel zoom multiply the distance, clamped from 4.6 to 14.0 world units. `frame_bounds()` estimates a fit from the level's full 3D bounds, camera field of view, and half-diagonal, then clamps to the same zoom range. `_process()` eases yaw, pitch, and distance toward targets using exponential damping (11.0).
+`OrbitCamera` is a pivot `Node3D` with a `Camera3D` child at local `+Z`; rotating the pivot orbits the board. Yaw is unbounded for a full horizontal orbit. Pitch is clamped from -82° to -8°, allowing views from near overhead to a shallow side angle. Normal gestures do not roll the camera or move it under the board. Drag sensitivity is 0.34 degrees per pixel. Two-finger pinch and mouse wheel zoom multiply the distance, clamped from 4.6 to 26.0 world units. `frame_bounds()` estimates a fit from the level's full 3D bounds, camera field of view, and half-diagonal, then clamps to the same zoom range. `_process()` eases yaw, pitch, and distance toward targets using exponential damping (11.0).
 
 ## Completion and failure
 

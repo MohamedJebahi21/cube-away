@@ -6,10 +6,10 @@ Tap a cube whose exit arrow points at open space. If another cube stands anywher
 along that arrow's path before the board edge, the cube is blocked and shakes.
 Clear every cube to solve the puzzle and advance through the campaign.
 
-The exit arrow is a white badge on each cube's top face, pointing the way the cube
-will leave, keeping the direction readable from the camera even when the exit face
-is pressed against a neighbour. Vertical exits (+Y UP and -Y DOWN) feature a distinct
-base cross-bar beneath the arrow, eliminating visual ambiguity with horizontal Z-axis exits.
+Campaign arrows use a white badge on the cube's top face and leave only in the four
+horizontal directions: +X, -X, +Z, and -Z. The optional 6-SIDE demo mode adds three
+separate hand-authored puzzles whose arrows sit on exposed cube faces and may point
+along any of the six world axes. The camera can orbit freely around the pack.
 
 ## Features
 
@@ -23,6 +23,14 @@ base cross-bar beneath the arrow, eliminating visual ambiguity with horizontal Z
   quick-tap selection with gesture disambiguation, and a one-tap HUD Recenter button.
 - **Clear Feedback**: The HUD shows level progress, explains the exit rule, and identifies
   why a blocked cube cannot move.
+- **First-run guide**: A short, skippable tutorial introduces arrow reading, blockers,
+  camera orbit, pinch zoom, and hints. Tutorial completion is saved locally.
+- **Accessibility**: Optional color-blind-friendly cube colors, larger interface text,
+  and reduced-motion controls are available and persist across launches.
+- **Daily sharing**: After a daily clear, copy a spoiler-free result message to share in any chat.
+- **6-SIDE demonstrations**: Three opt-in, hand-authored puzzles introduce face-mounted arrows and six-direction exits without changing campaign levels or saves.
+- **Debug performance monitor**: Debug builds show live FPS, CPU frame time, scene-node count,
+  draw calls, and memory so Android performance can be checked on-device.
 - **Android Export Presets**: Android AAB and debug APK presets target SDK 36, min SDK 24,
   and use application ID `com.cubeaway.game`. Signing and launcher artwork still need configuration.
 - **Monetization**: No ads or rewarded hint flow are active. The existing `AdManager` is a stub
@@ -38,7 +46,8 @@ base cross-bar beneath the arrow, eliminating visual ambiguity with horizontal Z
 | 4 | Prism | 22 | Stepped pyramid structure with multi-directional exits |
 | 5 | Monolith | 26 | Dense three-tier cube with deep dependency chains |
 
-The complete campaign contains 100 levels across five 20-level chapters. Levels 1–5 retain
+The complete campaign contains 100 levels across five 20-level chapters. Generated levels now
+rotate across ten structural motifs rather than repeating the same five-motif cycle. Levels 1–5 retain
 their original hand-authored layouts. Levels 6–100 use fixed, deterministic connected-shape
 recipes across crossings, staircases, towers, bridges, and layered cores. Their arrow paths are
 constructed acyclically and the campaign test solver checks every level. See
@@ -53,9 +62,11 @@ constructed acyclically and the campaign test solver checks every level. See
 | Zoom | Mouse wheel | Two-finger pinch |
 | Recenter view | Recenter button | Recenter button |
 | Select a level | Levels button | Levels button |
+| Open 6-SIDE demos | 6-SIDE button | 6-SIDE button |
 
-A press only counts as a tap if it moves less than 10 px and lasts under 350 ms,
-so orbiting never selects a cube. A second finger always cancels a pending tap.
+A mouse press counts as a tap within an 8 px movement threshold and 700 ms. A touch
+uses a 12 px threshold and 1200 ms. Once a gesture becomes an orbit drag, it cannot
+also select a cube. A second finger always cancels a pending tap.
 
 ## Tests
 
@@ -79,6 +90,8 @@ Covered suites:
   and touch cancellation.
 - **`test_tap_stress.gd`**: 300 deterministic taps through the game input classifier,
   raycast, board, and puzzle rules, with removal-count and HUD consistency checks.
+- **`TestMultiFaceMode`**: Six-axis clear/block checks, exposed/perpendicular arrow faces,
+  solver validation for all three demos, arrow orientation bases, and frozen legacy campaign signatures.
 
 ## Android Export & Google Play
 

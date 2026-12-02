@@ -1,10 +1,10 @@
 # Cube Away — Complete Game Documentation
 
-**Purpose:** This is the copy-ready technical and gameplay brief for another AI assistant reviewing the Cube Away Android game in this repository. It describes the current source, separates tested behavior from remaining uncertainty, and names real files/functions. It is based on the 2026-11-30 repository and Android debug build.
+**Purpose:** This is the copy-ready technical and gameplay brief for another AI assistant reviewing the Cube Away Android game in this repository. It describes the current source, separates tested behavior from remaining uncertainty, and names real files/functions. It was refreshed on 2026-12-02; historic device and Android build evidence is identified separately.
 
 ## 1. Game concept and objective
 
-Cube Away is a landscape-oriented 3D directional cube-removal puzzle made with Godot 4.7.2 and GDScript for Android. It draws on the directional block-removal puzzle format associated with *Cube Away 3D Puzzle*: inspect arrows, select cubes whose straight route to the outer boundary is clear, and remove them to open routes for others. This source contains its own implementation and assets and does not establish affiliation with another publisher.
+Cube Away is a portrait-first 3D directional cube-removal puzzle made with Godot 4.7.2 and GDScript for Android, with an adaptive landscape HUD. It draws on the directional block-removal puzzle format associated with *Cube Away 3D Puzzle*: inspect arrows, select cubes whose straight route to the outer boundary is clear, and remove them to open routes for others. This source contains its own implementation and assets and does not establish affiliation with another publisher.
 
 The player clears every cube from a 3D structure. A cube's top badge points along one of four horizontal world axes: `+X`, `-X`, `+Z`, or `-Z`. If any other occupied cell lies along that ray before it leaves the fixed level bounds, the cube is blocked. A clear cube may leave. There is no timer, lives, score, or failure screen. Since removal only deletes occupancy, legal moves cannot make another cube newly blocked; solvable levels have a monotonic clear path.
 
@@ -40,11 +40,11 @@ The HUD displays an explanatory warning for blocked and missed taps. The blocked
 
 ## 3. Camera and controls
 
-`OrbitCamera` (`scripts/camera/orbit_camera.gd`) is a pivot with its `Camera3D` child at local +Z. Yaw is unbounded; pitch is clamped to -89°…+89°, so users can orbit both above and below without crossing a pole. Drag sensitivity is 0.34 degrees/pixel. Pinch and mouse wheel adjust multiplicative distance between 4.6 and 14.0 units. `_process()` eases yaw/pitch/distance with damping 11.0. `frame_bounds()` fits the whole 3D bounds using the camera FOV and bounds diagonal. Recenter returns to yaw -32°, pitch -46°, and the level's computed frame distance.
+`OrbitCamera` (`scripts/camera/orbit_camera.gd`) is a pivot with its `Camera3D` child at local +Z. Yaw is unbounded for a continuous 360-degree horizontal orbit; pitch is clamped to -82°…-8° for views from near overhead to a shallow side angle. Roll and under-board views are disabled through normal gestures. Drag sensitivity is 0.34 degrees/pixel. Pinch and mouse wheel adjust multiplicative distance between 4.6 and 26.0 units. `_process()` eases yaw/pitch/distance with damping 11.0. `frame_bounds()` fits the whole 3D bounds using the camera FOV and bounds diagonal. Recenter returns to yaw -32°, pitch -46°, and the level's computed frame distance.
 
 ## 4. Level catalog, difficulty, unlocks, and saves
 
-`LevelCatalog` (`scripts/core/level_catalog.gd`) has 100 levels in five chapters of 20. Levels 1–5 use explicit coordinate arrays in `level_01.gd`…`level_05.gd`; their occupied shapes are authored, but their exit values are overwritten by `CampaignLevelBuilder.apply_horizontal_exits()` when the catalog loads them. Levels 6–100 use deterministic recipes in `scripts/core/campaign_level_builder.gd`.
+`LevelCatalog` (`scripts/core/level_catalog.gd`) has 100 levels in five chapters of 20. Levels 1–5 keep explicit coordinate and exit-direction arrays in `level_01.gd`…`level_05.gd`. Levels 6–100 use deterministic shape and horizontal direction recipes in `scripts/core/campaign_level_builder.gd`.
 
 The recipe builder grows a connected shape using a six-neighbor frontier. A motif score (`_motif_score`) encourages one of five forms—Crossing paths, Rising staircase, Stacked towers, Open bridge, Layered core—and deterministic coordinate tie-breaks remove randomness. Chapter dimensions grow from 4×4×3 to 5×5×5. Cube counts increase by one per level from 10 through 121. Generated exits choose between a signed X direction and a signed Z direction; `_build_exit_directions()` prefers directions with a blocker where available. Directions descend a signed coordinate potential, avoiding dependency cycles. `TestCampaign` checks level validity/uniqueness, increasing counts, initial clear/non-clear mix, and greedy solver completion.
 
@@ -99,7 +99,7 @@ Important exact APIs and details are in [FUNCTION_REFERENCE.md](FUNCTION_REFEREN
 |---|---|---|
 | `PuzzleGrid.find_blocker()` / `is_exit_clear()` / `try_remove()` | `scripts/core/puzzle_grid.gd` | Find nearest blocker, check legality, commit removal. |
 | `LevelDefinition.validate()` | `scripts/core/level_definition.gd` | Validate inclusive bounds, cells, IDs, and campaign direction constraints. |
-| `CampaignLevelBuilder.build()` / `apply_horizontal_exits()` | `scripts/core/campaign_level_builder.gd` | Build deterministic 6–100 recipes and assign horizontal directions. |
+| `CampaignLevelBuilder.build()` / `_build_exit_directions()` | `scripts/core/campaign_level_builder.gd` | Build deterministic 6–100 recipes and assign horizontal directions. |
 | `LevelCatalog.get_level()` / `get_difficulty_name()` | `scripts/core/level_catalog.gd` | Select authored/generated definition and apply metadata. |
 | `PlayerRecords` / `SaveManager.player_stats()` / `record_completion()` / `daily_challenge_level()` | `scripts/core/player_records.gd`, `scripts/core/save_manager.gd` | Deterministic local daily selection, daily selection rules, achievement thresholds, and persistence. |
 | `SaveManager.load_progress()` / `save_progress()` / `save_setting()` | `scripts/core/save_manager.gd` | Load, validate, clamp, and persist indices/settings. |
@@ -129,17 +129,17 @@ Important exact APIs and details are in [FUNCTION_REFERENCE.md](FUNCTION_REFEREN
 - Difficulty labels use a transparent structural score, not player telemetry or playtest-calibrated ratings.
 - Audio and haptics are coded but their quality/behavior was not separately recorded or measured on device.
 - Maximum-level frame rate, memory, thermal behavior, low-end-device compatibility, audio focus, notch areas, and compact-screen UX are unmeasured.
-- No localization, screen-reader audit, text scaling, or reduced-motion setting was found.
-- Ads are not integrated. `AdManager` is disabled; its `_show_*` methods are placeholders and the rewarded stub emits completion without showing an ad if enabled.
-- Production release readiness is absent: release signing is disabled/unconfigured and launcher-icon paths are blank. Export logged build-tools 35.0.1 fallback against target SDK 36.
+- Reduced motion is persisted and available in settings; localization, screen-reader support, text scaling, and safe-area behavior still need review.
+- Ads are not integrated. `AdManager` remains disabled; rewarded completion is inert until a real provider callback is connected.
+- Production release readiness is absent: the release keystore credentials are blank and no signed AAB has been inspected. Android launcher artwork is wired in the export presets. Export previously fell back to build-tools 35.0.1 against target SDK 36.
 
 ## 9. Confirmed technical weaknesses and improvement ideas
 
 1. **Release pipeline (P1):** configure a protected release key, production icons, consistent Android SDK/build tools, export and inspect a signed AAB, and test release configuration.
 2. **Difficulty and repetition (P2):** generated motifs repeat in five recipe families; continue human playtesting to validate structural difficulty labels and tune recipe variety.
 3. **Touch threshold (P2):** 90-pixel/1200-ms native touch tolerance can make short slow drags select cubes; test density-aware thresholds and actual finger drags.
-4. **UI adaptation/accessibility (P2):** fixed selector minimum sizes and no explicit safe-area, screen-reader, localization, text-scaling, or reduced-motion support need device/accessibility review.
-5. **Ad stub correctness (P2):** keep disabled; replace with a real consent-aware provider and actual completion callbacks before any enablement.
+4. **UI adaptation/accessibility (P2):** portrait layout and reduced motion exist; safe-area, screen-reader, localization, and text-scaling support need device/accessibility review.
+5. **Ad integration (P2):** keep disabled; integrate a consent-aware provider and verified reward callbacks before any enablement.
 6. **Visual shading (P3):** unshaded body fulfills solid color goals but reduces shape shading; experiment with subtle opaque face shading.
 7. **Exit travel length (P3):** successful removal always travels three units, so at the largest bounds it may disappear before visually reaching the outer edge; derive travel from level bounds.
 8. **Android performance (P3):** headless structure counts and desktop CPU lookups improved; measure frame time, memory, and thermal behavior on actual Android hardware before considering deeper batching.
