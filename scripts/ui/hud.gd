@@ -23,6 +23,7 @@ signal tutorial_completed
 signal tutorial_replay_pressed
 signal daily_share_pressed
 signal multi_face_mode_pressed
+signal arrow_hunt_pressed
 signal multi_face_tutorial_completed
 signal multi_face_demo_selected(demo_index: int)
 signal multi_face_picker_closed
@@ -715,6 +716,16 @@ func _build_top_bar() -> void:
 	_multi_face_mode_button.add_theme_font_size_override("font_size", 11)
 	_multi_face_mode_button.pressed.connect(func() -> void: multi_face_mode_pressed.emit())
 	status_header.add_child(_multi_face_mode_button)
+	var arrow_hunt_button := Button.new()
+	arrow_hunt_button.name = "ArrowHuntModeButton"
+	arrow_hunt_button.text = "ARROWS"
+	arrow_hunt_button.tooltip_text = "Play the new surface-arrow puzzle mode"
+	arrow_hunt_button.focus_mode = Control.FOCUS_NONE
+	arrow_hunt_button.custom_minimum_size = Vector2(74, 44)
+	_style_button(arrow_hunt_button, Color("#35534A"), Color("#E9D0A3"))
+	arrow_hunt_button.add_theme_font_size_override("font_size", 11)
+	arrow_hunt_button.pressed.connect(func() -> void: arrow_hunt_pressed.emit())
+	status_header.add_child(arrow_hunt_button)
 
 	var journal_button := Button.new()
 	journal_button.name = "JournalButton"

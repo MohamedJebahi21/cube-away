@@ -69,6 +69,7 @@ func _ready() -> void:
 	_hud.multi_face_mode_pressed.connect(_on_multi_face_mode_pressed)
 	_hud.multi_face_demo_selected.connect(_on_multi_face_demo_selected)
 	_hud.multi_face_tutorial_completed.connect(_on_multi_face_tutorial_completed)
+	_hud.arrow_hunt_pressed.connect(_on_arrow_hunt_pressed)
 
 	_load_saved_progression()
 	_start_level()
@@ -401,6 +402,10 @@ func _on_multi_face_mode_pressed() -> void:
 		_return_to_campaign()
 		return
 	_hud.show_multi_face_picker()
+
+
+func _on_arrow_hunt_pressed() -> void:
+	get_tree().change_scene_to_file("res://scenes/arrow_hunt.tscn")
 
 
 func _return_to_campaign() -> void:

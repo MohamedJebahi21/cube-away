@@ -23,6 +23,7 @@ const KEY_DAILY_CLEARS := "daily_clears"
 const KEY_LAST_DAILY_DATE := "last_daily_date"
 const KEY_DAILY_CHALLENGE_DATE := "daily_challenge_date"
 const KEY_DAILY_CHALLENGE_LEVEL := "daily_challenge_level"
+const KEY_ARROW_HUNT_UNLOCKED_LEVEL := "arrow_hunt_unlocked_level"
 
 
 static func save_progress(current_level: int, highest_unlocked: int) -> void:
@@ -47,6 +48,7 @@ static func load_progress() -> Dictionary:
 	var high_contrast_value: Variant = config.get_value(SECTION_SETTINGS, KEY_HIGH_CONTRAST_PALETTE, false)
 	var large_text_value: Variant = config.get_value(SECTION_SETTINGS, KEY_LARGE_TEXT, false)
 	var tutorial_completed_value: Variant = config.get_value(SECTION_SETTINGS, KEY_TUTORIAL_COMPLETED, false)
+	var arrow_hunt_unlocked_value: Variant = config.get_value(SECTION_GAME, KEY_ARROW_HUNT_UNLOCKED_LEVEL, 0)
 	var highest := clampi(int(highest_value), 0, last_level) if typeof(highest_value) == TYPE_INT else 0
 	var current := clampi(int(current_value), 0, highest) if typeof(current_value) == TYPE_INT else 0
 	return {
@@ -58,7 +60,14 @@ static func load_progress() -> Dictionary:
 		"high_contrast_palette_enabled": high_contrast_value if typeof(high_contrast_value) == TYPE_BOOL else false,
 		"large_text_enabled": large_text_value if typeof(large_text_value) == TYPE_BOOL else false,
 		"tutorial_completed": tutorial_completed_value if typeof(tutorial_completed_value) == TYPE_BOOL else false,
+		"arrow_hunt_unlocked_level": clampi(int(arrow_hunt_unlocked_value), 0, 19) if typeof(arrow_hunt_unlocked_value) == TYPE_INT else 0,
 	}
+
+
+static func save_arrow_hunt_progress(unlocked_level: int) -> void:
+	var config := _load_config()
+	config.set_value(SECTION_GAME, KEY_ARROW_HUNT_UNLOCKED_LEVEL, clampi(unlocked_level, 0, 19))
+	_save_config(config, "Arrow Hunt progress")
 
 
 static func player_stats() -> Dictionary:
