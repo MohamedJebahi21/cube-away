@@ -2,7 +2,7 @@
 
 ## What the game is
 
-Cube Away is a portrait? No: the current project is a **landscape-oriented 3D directional cube-removal puzzle for Android**, built with Godot 4.7.2 and GDScript. The player studies a compact stack of colored cubes. Each cube has a top-face arrow showing one of four horizontal exit directions: left/right on X or forward/back on Z.
+Cube Away is a **portrait-first 3D directional cube-removal puzzle for Android**, built with Godot 4.7.2 and GDScript. The HUD adapts to portrait and landscape viewports. The player studies a compact stack of colored cubes. Each cube has a top-face arrow showing one of four horizontal exit directions: left/right on X or forward/back on Z.
 
 The game takes inspiration from the directional block-removal puzzle format associated with *Cube Away 3D Puzzle*: inspect arrows, find an unobstructed route to the structure's edge, and remove cubes in an order that opens routes for others. This repository contains its own implementation, authored level data, procedural campaign recipes, materials, UI, audio, and shaders. The source does not establish any licensing or affiliation with another game's publisher.
 
@@ -21,7 +21,7 @@ Levels vary in shape, number of occupied cells, initial clear cubes, and depende
 - An optional daily puzzle is drawn from already unlocked campaign levels. It never changes the campaign position.
 - The local player journal tracks clear totals, cubes removed, daily completions, and milestone achievements.
 - The level selector groups 100 levels into five chapters and marks locked, current, ready, and completed levels.
-- The camera supports orbiting above and below the board, pinch zoom, and recentering.
+- The camera supports a continuous 360-degree horizontal orbit, a bounded tilt from near overhead to a shallow side view, pinch zoom, and recentering. Camera roll and under-board views are not enabled through normal gestures.
 - Blocked moves slide the cube to the first blocker, flash red, and return it to its saved position.
 - Cubes use a fixed six-color palette and opaque, non-metallic, non-specular materials.
 - A custom orbital gradient background changes among three difficulty color families.
@@ -39,6 +39,6 @@ Levels vary in shape, number of occupied cells, initial clear cubes, and depende
 
 ## Verified and unverified observations
 
-The rules and all 100 level definitions pass the repository's Godot tests. A blocked move was also exercised on a Samsung SM-G991B through ADB: the selected cube visibly became red, the HUD showed the blocked-path message, and the level count remained unchanged; a later screenshot showed the cube back in place. Automated tests also ray-pick a bottom-row cube with the camera below the board. Long-duration performance, audio quality, haptic feel, accessibility, and multiple Android screen sizes have not been systematically measured.
+The rules and all 100 level definitions pass the repository's Godot tests. A blocked move was also exercised on a Samsung SM-G991B through ADB: the selected cube visibly became red, the HUD showed the blocked-path message, and the level count remained unchanged; a later screenshot showed the cube back in place. An automated ray-pick test places the camera below the board directly, outside the normal gesture pitch limits. Long-duration performance, audio quality, haptic feel, accessibility, and multiple Android screen sizes have not been systematically measured.
 
 See [GAMEPLAY_MECHANICS.md](GAMEPLAY_MECHANICS.md), [LEVEL_SYSTEM.md](LEVEL_SYSTEM.md), and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for detail.

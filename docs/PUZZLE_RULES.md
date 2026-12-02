@@ -6,8 +6,9 @@ match this document; `tests/` is the executable verification of it.
 ## State
 
 - The puzzle lives on an integer lattice. A cell is a `Vector3i`.
-- A cube is `{ id, cell, exit_dir, palette_index }`.
-- Campaign arrows use horizontal exits only: `+X/-X` (right/left) and `+Z/-Z` (forward/backward).
+- A cube is `{ id, cell, exit_dir, palette_index, arrow_face }`.
+- A level declares a rule mode. Campaign levels default to `LEGACY_CARDINAL`; their arrows use horizontal exits only: `+X/-X` (right/left) and `+Z/-Z` (forward/backward).
+- The opt-in `MULTI_FACE` demonstration mode allows all six cardinal exits and stores the exposed face that carries each cube's single arrow.
 - The level declares inclusive integer bounds `[bounds_min, bounds_max]`.
 - Occupancy is a set of cells: `occupied(c) <=> a cube exists at c`.
 
@@ -17,10 +18,20 @@ For a cube at `c` with direction `d`, the exit ray is the sequence
 `c + d, c + 2d, c + 3d, ...`, terminated as soon as the cell is outside the
 declared bounds. The cube's own cell is never part of its ray.
 
-Horizontal exits (+X, -X, +Z, -Z) are marked on the top-face badge by planar
-directional arrows. Vertical exits (+Y up, -Y down) are distinguished by an
-accent cross-bar at the arrow base, ensuring horizontal and vertical trajectories
-are never visually confused.
+In legacy mode, horizontal exits (+X, -X, +Z, -Z) are marked on the top-face badge.
+In MultiFace mode, the arrow is mounted on its authored exposed face and points
+along the corresponding world-space exit vector. The face normal and exit vector
+must be perpendicular. MultiFace alone allows vertical exits (+Y up, -Y down).
+Changing the camera never changes an exit direction.
+
+## Modes and demo levels
+
+Campaign levels keep the legacy rule mode by default; their definitions, generated
+layouts, solve behavior, and save format remain unchanged. Three hand-authored
+MultiFace demonstrations live in a separate catalog and are launched from the HUD's
+6-SIDE picker. A MultiFace arrow face is exposed in the initial occupancy, and each
+demo must pass level validation and the greedy clearability solver. Demo progress is
+session-only and does not alter campaign progression.
 
 ## Blocking
 

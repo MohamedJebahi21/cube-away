@@ -4,7 +4,7 @@
 
 ### Campaign
 
-The campaign is a fixed 100-level catalog split into five chapters of 20 levels. `LevelCatalog.get_level(index)` creates one of five authored levels for indices 0–4 and calls the deterministic builder for indices 5–99; it applies shared directional exits and derives chapter/difficulty metadata. Cached templates are duplicated on retrieval, including cube entries ([catalog](../../scripts/core/level_catalog.gd#L7)). There is no runtime random level generation.
+The campaign is a fixed 100-level catalog split into five chapters of 20 levels. `LevelCatalog.get_level(index)` creates one of five authored levels for indices 0–4 and calls the deterministic builder for indices 5–99; it derives chapter/difficulty metadata without replacing level directions. Cached templates are duplicated on retrieval, including cube entries ([catalog](../../scripts/core/level_catalog.gd#L7)). There is no runtime random level generation.
 
 ### Daily puzzle
 
@@ -21,7 +21,7 @@ Daily challenge uses a local system date key (`YYYY-MM-DD`) and deterministicall
 
 `LevelDefinition` includes inclusive min/max `Vector3i` bounds, a cube array, name/chapter/difficulty/metric metadata and design note. A cube has id, integer cell, exit enum and palette index. Validation checks inverted bounds, empty level, null cube, out-of-bounds cell, invalid or vertical direction, duplicate ID and duplicate cell ([definition validation](../../scripts/core/level_definition.gd#L31)).
 
-Levels 1–5 come from `Level01` through `Level05` scripts. The catalog subsequently overwrites every cube’s exits with the same deterministic horizontal recipe. Levels 6–100 are created from chapter dimensions, fixed count schedule, motif and variation indices. Chapter dimensions are 4×4×3, 4×4×4, 5×5×4, then 5×5×5 for the final two chapters; generated counts begin at 27, 42, 62, 82 and 102 and add one per level ([builder schedule](../../scripts/core/campaign_level_builder.gd#L11)).
+Levels 1–5 come from `Level01` through `Level05` scripts and now store their solver-verified playable arrows explicitly. Their previous authored arrows were deadlocked under the horizontal-exit rules. Levels 6–100 are created from chapter dimensions, fixed count schedule, motif and variation indices. Chapter dimensions are 4×4×3, 4×4×4, 5×5×4, then 5×5×5 for the final two chapters; generated counts begin at 27, 42, 62, 82 and 102 and add one per level ([builder schedule](../../scripts/core/campaign_level_builder.gd#L11)).
 
 Generation has no RNG or runtime state. It starts from a variation-selected corner, repeatedly builds the six-neighbor frontier inside bounds, and chooses the candidate minimizing a motif score with a deterministic tie-break. The five scoring shapes favor crossing arms, diagonal staircase, vertical columns, bridge rails, or a centered layered core ([shape recipe](../../scripts/core/campaign_level_builder.gd#L83)). Despite these names, the generator does not run a visual-distinctness or player-experience test; these are mathematical construction motifs.
 

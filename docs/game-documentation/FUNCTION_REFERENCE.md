@@ -24,7 +24,7 @@ This is a reference to the important runtime and algorithm functions verified in
 | Function | File | Purpose, inputs, outputs, dependencies, limits |
 |---|---|---|
 | `CampaignLevelBuilder.build(level_index)` | `scripts/core/campaign_level_builder.gd` | Returns a deterministic generated `LevelDefinition` for zero-based indices 5–99; null outside range. Builds shape, layer-specific horizontal directions, bounds, IDs, and palette indices; `LevelCatalog` attaches measured difficulty metadata. |
-| `CampaignLevelBuilder.apply_horizontal_exits(level, level_index)` | same | Recomputes each cube's direction from its cell/bounds/sign pattern using X/Z directions. `LevelCatalog` calls it for all 100 entries, including authored ones. |
+| `CampaignLevelBuilder._build_exit_directions(cells, dimensions, signs, variation)` | same | Assigns deterministic horizontal directions to generated levels 6–100. Authored levels 1–5 keep their explicit direction entries. |
 | `_build_shape()`, `_motif_score()`, `_cell_tiebreak()` | same | Grow connected cells from a seed using the bounded frontier, score for a motif, and deterministically break equal scores. |
 | `_build_exit_directions()`, `_ray_has_blocker()` | same | Choose between the layer’s signed X and Z directions, preferring an occupied blocker where available. The layer-specific directions decrease a signed coordinate potential and stay within that layer. |
 | `LevelCatalog.get_level(index)` | `scripts/core/level_catalog.gd` | Returns an independent copy of a cached level template for a zero-based index; first load builds geometry, applies horizontal exits/metrics, and stores a prototype. |
@@ -49,7 +49,7 @@ This is a reference to the important runtime and algorithm functions verified in
 | `CubeView.play_blocked(blocker_position, direction)` | same | Calculates safe travel as blocker separation minus body size, slides, flashes red, returns to saved root position, restores color. A per-view guard prevents duplication. |
 | `_set_blocked_red()`, `_restore_blocked_material()`, `_finish_blocked_feedback()` | same | Temporary red state, restore normal/hover material, release animation guard. |
 | `CubeView.fly_out(direction, travel_distance)` | same | Disables collider, moves beyond the direction-specific board edge at a bounded flight duration, scales/rotates, then frees node. Called only after grid removal. |
-| `OrbitCamera.orbit_pixels(delta)` | `scripts/camera/orbit_camera.gd` | Updates unbounded yaw and clamped pitch targets from screen drag. |
+| `OrbitCamera.orbit_pixels(delta)` | `scripts/camera/orbit_camera.gd` | Updates continuous horizontal yaw and pitch clamped to -82°…-8° from screen drag. |
 | `zoom_by(ratio)` / `zoom_steps(steps)` | same | Updates clamped distance; used by pinch and mouse wheel. |
 | `reset_view()` / `frame_bounds(min,max)` | same | Set default view targets or compute fit distance from 3D bounds and FOV. |
 | `TapOrbitInput._input(event)` / `_unhandled_input(event)` | `scripts/input/tap_orbit_input.gd` | Route native touch vs mouse input; emits tap/hover signals and calls OrbitCamera. |
@@ -71,7 +71,7 @@ This is a reference to the important runtime and algorithm functions verified in
 | `show_complete(value, has_next, chapter_complete)` / `show_level_select(highest,current)` | same | Render victory/campaign state or chapter grid with lock/current/completed states. |
 | `AudioManager.play_remove()`, `play_blocked()`, `play_complete()` | `scripts/game/audio_manager.gd` | Play generated PCM cues and optionally invoke `Input.vibrate_handheld()` on mobile. |
 | `_create_sine_pcm()`, `_create_fanfare_pcm()` | same | Generate mono 16-bit 22,050 Hz `AudioStreamWAV` data at runtime. |
-| `AdManager.on_level_completed()`, `request_rewarded_hint()` | `scripts/monetization/ad_manager.gd` | No-op unless explicitly enabled and a recognized plugin singleton exists. Provider functions are `pass` placeholders; rewarded stub emits completion. |
+| `AdManager.on_level_completed()`, `request_rewarded_hint()` | `scripts/monetization/ad_manager.gd` | Ads default to disabled. Disabled ads grant hints directly; enabled rewarded requests remain pending until a real provider reports a verified reward. |
 
 ## Key algorithm in sequence
 

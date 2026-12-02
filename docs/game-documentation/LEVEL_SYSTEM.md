@@ -8,7 +8,7 @@
 
 ## Authored and generated levels
 
-There are 100 levels, grouped into five chapters of 20. Levels 1–5 are explicit arrays in `scripts/core/level_01.gd` through `level_05.gd`. Their occupied-cell layouts and original metadata are authored, but `LevelCatalog.get_level()` calls `CampaignLevelBuilder.apply_horizontal_exits()` for every catalog level; do not assume their authored exit values survive that call. It recomputes horizontal exits so all playable campaign arrows use X or Z.
+There are 100 levels, grouped into five chapters of 20. Levels 1–5 store their occupied cells and solver-verified horizontal directions in explicit arrays in `scripts/core/level_01.gd` through `level_05.gd`. `LevelCatalog.get_level()` preserves those directions unchanged. Levels 6–100 use deterministic connected-shape recipes and layer-specific signed X/Z potentials in `scripts/core/campaign_level_builder.gd`.
 
 Levels 6–100 are built by `CampaignLevelBuilder.build()` in `scripts/core/campaign_level_builder.gd`. The recipes are deterministic and use no random number generator. Chapter dimensions grow from `4×4×3` through `5×5×5`; target cube counts begin at 27, 42, 62, 82, and 102 at each chapter boundary. Cube count then increases by one per level, ending at 121 on level 100. Each chapter cycles through five motifs: Crossing paths, Rising staircase, Stacked towers, Open bridge, and Layered core. The motif scorer ranks frontier cells, and a coordinate/variation tie-break makes the result deterministic. Cells are grown from a seed using six-neighbor frontier cells, so each generated occupied shape is connected.
 
@@ -22,7 +22,7 @@ Exit generation chooses a sign pattern, then considers one decreasing X directio
 
 Progress is zero-based in `GameManager`: `_current_level_index` is the level currently loaded and `_highest_unlocked` is the highest accessible index. The level selector disables indices greater than highest unlocked. Completing a level raises highest unlocked to the next level if one exists; it does not automatically replace the current level until the player presses Next. Choosing a level updates and persists the current index.
 
-`SaveManager` stores two game integers and two settings booleans in `user://progress.cfg` using `ConfigFile`:
+`SaveManager` stores two game integers and three settings booleans in `user://progress.cfg` using `ConfigFile`:
 
 | Section | Key | Meaning |
 |---|---|---|
@@ -30,8 +30,9 @@ Progress is zero-based in `GameManager`: `_current_level_index` is the level cur
 | `game` | `highest_unlocked_level` | Highest selectable level index |
 | `settings` | `sound_enabled` | Audio toggle |
 | `settings` | `haptics_enabled` | Vibration toggle |
+| `settings` | `reduced_motion_enabled` | Reduced-motion toggle |
 
-Missing/unreadable data defaults to level 1 with both toggles on. Loaded values are type-checked and clamped to the catalog. The current arrangement of removed cubes is not saved; reopening starts that level from its original definition. Settings and campaign progress are local to the app install; there is no cloud sync or account system. The file has no explicit schema version or migration path.
+Missing/unreadable data defaults to level 1, with sound and haptics on and reduced motion off. Loaded values are type-checked and clamped to the catalog. The current arrangement of removed cubes is not saved; reopening starts that level from its original definition. Settings and campaign progress are local to the app install; there is no cloud sync or account system. The file has no explicit schema version or migration path.
 
 ## Full campaign structure
 

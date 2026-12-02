@@ -11,7 +11,7 @@
 | Selected cube | No persistent selected-cube field | Tap resolves a cell and immediately requests a move; selection feedback is hover/warning only |
 | Camera yaw/pitch/distance | `OrbitCamera` | In memory; not saved. Reset to defaults/level framing by HUD action |
 | Touch state and pending gesture | `TapOrbitInput` | Transient per gesture; cleared on level start by `reset_gesture()` |
-| Sound/haptics preferences | `AudioManager` plus `SaveManager` | Loaded at startup and persisted on toggle |
+| Sound/haptics/reduced-motion preferences | `AudioManager`, `Board`, `OrbitCamera`, and `SaveManager` | Loaded at startup and persisted on toggle |
 | Completion overlay and HUD counters | `HUD` | Derived from the live board; reset when a level starts |
 | Current difficulty sky colors | `WorldEnvironment` `ShaderMaterial` | Applied from level metadata at start; not saved |
 
