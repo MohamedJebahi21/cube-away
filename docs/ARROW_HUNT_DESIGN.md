@@ -1,6 +1,6 @@
 # Cube Away — conception du mode Arrow Hunt
 
-**État :** conception approuvée avec les décisions du joueur du 2 décembre 2026. Aucun code Arrow Hunt n'a été ajouté à ce stade.
+**État :** conception approuvée ; étape 1 implémentée. Le suivi exécutable est dans `docs/ARROW_HUNT_TODO.md`.
 
 **Branche de travail :** `arrow-hunt`. Elle a été créée depuis l'état courant de `multi-face-view` afin de préserver les modifications déjà présentes dans l'espace de travail. Ces modifications existantes sont encore non validées par Git.
 
@@ -137,20 +137,23 @@ Les mesures indépendantes sont :
 
 La difficulté affichée combine profondeur de dépendance et variété de surfaces. La densité et l'accès aux faces servent de modificateurs, pas de substituts à la résolution. Le générateur ne règle jamais ses données à partir d'un jugement caméra.
 
-## d) Courbe de difficulté hypothétique pour les niveaux 1 à 20
+## d) Courbe mesurée pour les niveaux 1 à 20
 
-Les niveaux 1 à 3 sont de très courts tutoriels sur un cube plein de `3 × 3 × 3` voxels (et non un voxel unitaire) : chacun contient environ 8 à 12 flèches au total. Cette surface offre assez de cellules distinctes pour apprendre sans chevauchement. Ils enseignent une règle à la fois et ne cherchent pas à remplir toutes les régions de face. Cette courbe est une hypothèse de conception, pas une mesure. Après l'étape 3, imprimer les vraies vagues et chaînes pour **50 graines par recette**, puis ajuster ce tableau aux résultats. Si les chaînes mesurées sont trop courtes, le générateur ajoutera une étape déterministe de semis de chaîne avant de remplir le reste.
+Les niveaux 1 à 3 sont des tutoriels sur un cube plein `3 × 3 × 3`. La suite échantillonne **50 graines par recette** et imprime les mesures du solveur. Le générateur sème une chaîne déterministe avant de remplir le reste ; les valeurs ci-dessous décrivent la structure, pas la difficulté ressentie. Des essais joueurs restent nécessaires.
 
-| Niveaux | Forme et apprentissage | Flèches indicatives | Dépendance hypothétique avant mesure |
+| Niveaux | Forme | Flèches générées | Vagues mesurées |
 |---|---|---:|---:|
-| 1–3 | Cube plein de `3 × 3 × 3` voxels ; tutoriels sur sortie libre, blocage, empreinte et retrait | 8–12 chacun | 1–2 vagues, chaînes de 1–2 |
-| 4–5 | L puis escalier ; lignes locales et plusieurs régions visibles | 16–35 | 2–4 vagues, chaînes de 2–3 |
-| 6–8 | Croix et pont ; régions fusionnées, trous et bord d'une face | 36–65 | 3–5 vagues, chaînes de 3–4 |
-| 9–12 | Tours reliées et variantes asymétriques ; faces latérales et dessous | 66–95 | 4–7 vagues, chaînes de 4–6 |
-| 13–16 | Plus de densité et de choix ; ordre de retrait moins évident | 96–125 | 6–9 vagues, chaînes de 6–8 |
-| 17–20 | Six formes voxel et densité supérieure, toujours sous le seuil de téléphone | 126–149 | 8–12 vagues, chaînes de 8–11 |
+| 1–3 | Cube tutoriel `3 × 3 × 3` | 8, 9, 10 | 2, 3, 4 ; chaînes 1, 2, 3 |
+| 4–6 | Cube | 16, 25, 36 | 5, 6, 7 ; chaînes 4, 5, 6 |
+| 7–9 | Coude | 42 chacun (capacité de surface) | 7 ; chaîne 6 |
+| 10–12 | Escalier | 73, 80, 87 | 12 ; chaîne 11 |
+| 13–15 | Croix | 96, 103, 110 | 7 ; chaîne 6 |
+| 16–18 | Pont | 100 chacun (capacité de surface) | 12 ; chaîne 11 |
+| 19–20 | Tours | 100 chacun (capacité de surface) | 12–13 ; chaîne 11 |
 
-Un jeu séparé de **cinq niveaux de validation à graines fixes** couvre cinq formes différentes et sert à vérifier la génération inversée, le solveur et les métriques. Ces fixtures de validation sont distinctes des niveaux tutoriels 1–3, qui restent des cubes simples. Une forme ne peut pas atteindre sa cible si ses régions ne contiennent pas assez de cellules compatibles avec les marges. Le générateur réduit alors la cible selon une règle fixe ou choisit la recette suivante ; il ne compacte pas les flèches jusqu'à ce qu'elles se touchent.
+Sur 50 graines par recette : cube `16 flèches, 5–7 vagues, chaîne 4–6` ; coude `42, 7, 6` ; escalier `73, 11–13, 10–12` ; croix `96, 7, 6` ; pont `100, 12, 11` ; tours `100, 12–13, 11`. Certaines recettes atteignent leur capacité de placement avant l'ancienne cible indicative. La croix offre moins de vagues que l'escalier malgré sa densité : les playtests doivent encore valider le ressenti.
+
+Un jeu séparé de **cinq niveaux de validation à graines fixes** couvre cinq formes différentes et sert à vérifier la génération inversée, le solveur et les métriques. Ces fixtures sont distinctes des niveaux tutoriels 1–3. Le générateur plafonne les flèches à la capacité réelle des surfaces sans chevauchement.
 
 ## e) Caméra, sol et axes écran/monde
 
@@ -253,4 +256,4 @@ godot --headless --path . --script res://tests/test_gestures.gd
 godot --headless --path . --script res://tests/test_tap_stress.gd
 ```
 
-**Étape suivante approuvée :** implémenter uniquement l'étape 1, puis exécuter et rapporter les quatre suites avant de continuer.
+**État d'implémentation :** les données, règles, solveur, générateur, scène jouable, rendu, progression séparée, contrôles, indice et orbite trackball sont implémentés. Les vérifications restantes figurent dans `docs/ARROW_HUNT_TODO.md`.

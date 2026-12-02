@@ -1,0 +1,48 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/game/arrow_hunt_mode.gd" id="1_mode"]
+[ext_resource type="Script" path="res://scripts/visuals/arrow_hunt_renderer.gd" id="2_renderer"]
+[ext_resource type="Script" path="res://scripts/ui/arrow_hunt_hud.gd" id="4_hud"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_arrow_hunt"]
+sky_top_color = Color(0.96, 0.67, 0.48, 1)
+sky_horizon_color = Color(1, 0.86, 0.73, 1)
+ground_bottom_color = Color(0.91, 0.56, 0.4, 1)
+ground_horizon_color = Color(0.98, 0.76, 0.59, 1)
+
+[sub_resource type="Sky" id="Sky_arrow_hunt"]
+sky_material = SubResource("SkyMaterial_arrow_hunt")
+
+[sub_resource type="Environment" id="Environment_arrow_hunt"]
+background_mode = 2
+sky = SubResource("Sky_arrow_hunt")
+ambient_light_source = 3
+ambient_light_color = Color(0.72, 0.82, 0.76, 1)
+ambient_light_energy = 0.9
+tonemap_mode = 3
+
+[node name="ArrowHunt" type="Node3D"]
+script = ExtResource("1_mode")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_arrow_hunt")
+
+[node name="KeyLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, -40, 0)
+light_color = Color(1, 0.9, 0.72, 1)
+light_energy = 1.25
+
+[node name="ArrowHuntRenderer" type="Node3D" parent="."]
+script = ExtResource("2_renderer")
+
+[node name="CameraRig" type="Node3D" parent="."]
+position = Vector3(0, 5.5, 0)
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+position = Vector3(0, 0, 12)
+fov = 42.0
+current = true
+keep_aspect = 0
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("4_hud")

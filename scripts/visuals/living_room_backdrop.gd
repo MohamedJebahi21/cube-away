@@ -16,6 +16,11 @@ const DARK := Color("#392F29")
 
 var _material_cache: Dictionary = {}
 var _floor_surfaces: Array[MeshInstance3D] = []
+var _arrow_hunt_geometry: Array[GeometryInstance3D] = []
+var _arrow_hunt_lights: Array[Light3D] = []
+var _arrow_hunt_light_energies: Dictionary = {}
+var _arrow_hunt_visibility_tween: Tween
+var _arrow_hunt_hidden := false
 
 
 func _ready() -> void:
@@ -25,12 +30,53 @@ func _ready() -> void:
 	_build_bookcase_wall()
 	_build_fireplace_wall()
 	_build_accents()
+	_collect_arrow_hunt_visuals(self)
 
 
 func set_multi_face_view_enabled(enabled: bool) -> void:
 	for surface in _floor_surfaces:
 		if is_instance_valid(surface):
 			surface.visible = not enabled
+
+
+func set_arrow_hunt_hidden(hidden: bool, fade_seconds: float = 0.12) -> void:
+	if hidden == _arrow_hunt_hidden:
+		return
+	_arrow_hunt_hidden = hidden
+	if _arrow_hunt_visibility_tween != null and _arrow_hunt_visibility_tween.is_valid():
+		_arrow_hunt_visibility_tween.kill()
+	_arrow_hunt_visibility_tween = create_tween().set_parallel(true)
+	for geometry in _arrow_hunt_geometry:
+		if not is_instance_valid(geometry):
+			continue
+		if hidden:
+			geometry.visible = true
+		_arrow_hunt_visibility_tween.tween_property(geometry, "transparency", 1.0 if hidden else 0.0, maxf(0.01, fade_seconds))
+	for light in _arrow_hunt_lights:
+		if not is_instance_valid(light):
+			continue
+		if not _arrow_hunt_light_energies.has(light.get_instance_id()):
+			_arrow_hunt_light_energies[light.get_instance_id()] = light.light_energy
+		light.light_energy = 0.0 if hidden else float(_arrow_hunt_light_energies[light.get_instance_id()])
+	if hidden:
+		_arrow_hunt_visibility_tween.chain().tween_callback(func() -> void:
+			for geometry in _arrow_hunt_geometry:
+				if is_instance_valid(geometry): geometry.visible = false
+		)
+	else:
+		for geometry in _arrow_hunt_geometry:
+			if is_instance_valid(geometry):
+				geometry.visible = true
+				geometry.transparency = 1.0
+
+
+func _collect_arrow_hunt_visuals(node: Node) -> void:
+	if node is GeometryInstance3D:
+		_arrow_hunt_geometry.append(node as GeometryInstance3D)
+	if node is Light3D:
+		_arrow_hunt_lights.append(node as Light3D)
+	for child in node.get_children():
+		_collect_arrow_hunt_visuals(child)
 
 
 func _build_room_shell() -> void:

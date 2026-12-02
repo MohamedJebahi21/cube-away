@@ -13,6 +13,8 @@ const TestCampaignScript = preload("res://tests/test_campaign.gd")
 const TestRemovalComboScript = preload("res://tests/test_removal_combo_tracker.gd")
 const TestMasteryRatingScript = preload("res://tests/test_mastery_rating.gd")
 const TestMultiFaceModeScript = preload("res://tests/test_multiface_mode.gd")
+const TestArrowHuntDataScript = preload("res://tests/test_arrow_hunt_data.gd")
+const TestArrowHuntGenerationScript = preload("res://tests/test_arrow_hunt_generation.gd")
 
 
 func _initialize() -> void:
@@ -23,6 +25,8 @@ func _initialize() -> void:
 	var failures: Array[String] = []
 	failures.append_array(TestPuzzleGridScript.run())
 	failures.append_array(TestMultiFaceModeScript.run())
+	failures.append_array(TestArrowHuntDataScript.run())
+	failures.append_array(TestArrowHuntGenerationScript.run())
 	failures.append_array(TestLevel01Script.run())
 	failures.append_array(TestCampaignScript.run())
 	failures.append_array(TestRemovalComboScript.run())
