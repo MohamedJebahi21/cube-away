@@ -31,3 +31,22 @@ static func nearest_face_uv_candidate(candidates: Array[Dictionary], region_id: 
 			best_distance = distance
 			selected_id = arrow_id
 	return selected_id
+
+
+static func find_hit_region(regions: Array[ArrowFaceRegion], normal: Vector3i, plane: int, local_point: Vector3) -> ArrowFaceRegion:
+	for region in regions:
+		if region.normal == normal and region.plane_coordinate == plane:
+			var cell := region.world_point_to_cell(local_point)
+			if region.contains_cell(cell):
+				return region
+
+	var fallback: ArrowFaceRegion = null
+	var best_dist := INF
+	for region in regions:
+		if region.normal == normal and region.plane_coordinate == plane:
+			for cell in region.cells_2d:
+				var dist := local_point.distance_to(region.local_cell_center(cell))
+				if dist < best_dist:
+					best_dist = dist
+					fallback = region
+	return fallback

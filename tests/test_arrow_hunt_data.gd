@@ -204,6 +204,13 @@ static func _test_screen_space_picking(failures: Array[String]) -> void:
 	var uv_pick := ArrowHuntPicking.nearest_face_uv_candidate(candidates, 4, Vector2i.ZERO, 2.0)
 	_check(failures, screen_pick == 3 and uv_pick == 8, "le picking écran suit la proximité foreshortened et ignore une autre face")
 	_check(failures, ArrowHuntPicking.nearest_screen_candidate(candidates, 99, Vector2.ZERO, 10.0) == -1, "le picking écran refuse toute face non touchée")
+	var bridge_level := ArrowHuntGenerator.build_level(15)
+	var reg0 := bridge_level.face_regions[0]
+	var reg1 := bridge_level.face_regions[1]
+	var hit0 := ArrowHuntPicking.find_hit_region(bridge_level.face_regions, reg0.normal, reg0.plane_coordinate, reg0.local_cell_center(reg0.cells_2d[0]))
+	var hit1 := ArrowHuntPicking.find_hit_region(bridge_level.face_regions, reg1.normal, reg1.plane_coordinate, reg1.local_cell_center(reg1.cells_2d[0]))
+	_check(failures, hit0 != null and hit0.region_id == reg0.region_id, "find_hit_region résout la première région coplanaire")
+	_check(failures, hit1 != null and hit1.region_id == reg1.region_id, "find_hit_region résout la seconde région coplanaire disjointe")
 
 
 static func _test_trackball_pole_crossing(failures: Array[String]) -> void:

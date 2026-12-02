@@ -71,7 +71,25 @@ func _process(delta: float) -> void:
 	_camera.position = Vector3(0.0, 0.0, _camera_distance)
 
 
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			_handle_back_request()
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			_touch_positions.clear()
+			_mouse_down = false
+			_gesture_distance = 0.0
+
+
+func _handle_back_request() -> void:
+	_return_home()
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_BACK:
+		_handle_back_request()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		_handle_screen_touch(event as InputEventScreenTouch)
 	elif event is InputEventScreenDrag:
@@ -186,11 +204,7 @@ func _select_arrow(screen_position: Vector2) -> void:
 	if normal == Vector3i.ZERO:
 		return
 	var plane := _plane_coordinate(local_position, normal)
-	var hit_region: ArrowFaceRegion
-	for region in _level.face_regions:
-		if region.normal == normal and region.plane_coordinate == plane:
-			hit_region = region
-			break
+	var hit_region: ArrowFaceRegion = PICKING_SCRIPT.find_hit_region(_level.face_regions, normal, plane, local_position)
 	if hit_region == null:
 		return
 	var candidates: Array[Dictionary] = []

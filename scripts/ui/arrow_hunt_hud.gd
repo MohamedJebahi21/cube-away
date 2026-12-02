@@ -9,6 +9,7 @@ signal next_requested
 var _level_label: Label
 var _count_label: Label
 var _hint_button: Button
+var _complete_overlay: Control
 var _complete_panel: PanelContainer
 var _next_button: Button
 var _unlocked_level := 0
@@ -16,6 +17,8 @@ var _large_text := false
 
 
 func _ready() -> void:
+	var progress := SaveManager.load_progress()
+	_large_text = bool(progress.get("large_text", false))
 	_build()
 
 
@@ -24,12 +27,14 @@ func set_level(level_index: int, total: int, remaining: int, unlocked_level: int
 	_level_label.text = "ARROW HUNT  ·  %02d" % (level_index + 1)
 	_count_label.text = "%d  /  %d arrows" % [remaining, total]
 	_complete_panel.visible = remaining <= 0
+	if _complete_overlay != null: _complete_overlay.visible = remaining <= 0
 	_next_button.visible = level_index < 19 and level_index + 1 <= unlocked_level
 
 
 func set_remaining(remaining: int, total: int) -> void:
 	_count_label.text = "%d  /  %d arrows" % [remaining, total]
 	_complete_panel.visible = remaining <= 0
+	if _complete_overlay != null: _complete_overlay.visible = remaining <= 0
 
 
 func _build() -> void:
@@ -77,6 +82,21 @@ func _build() -> void:
 	_hint_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint_button.pressed.connect(func() -> void: hint_requested.emit())
 	bottom.add_child(_hint_button)
+	_complete_overlay = Control.new()
+	_complete_overlay.name = "CompleteOverlay"
+	_complete_overlay.anchor_right = 1.0
+	_complete_overlay.anchor_bottom = 1.0
+	_complete_overlay.visible = false
+	_complete_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(_complete_overlay)
+
+	var backdrop := ColorRect.new()
+	backdrop.anchor_right = 1.0
+	backdrop.anchor_bottom = 1.0
+	backdrop.color = Color(0.0, 0.0, 0.0, 0.45)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_complete_overlay.add_child(backdrop)
+
 	_complete_panel = PanelContainer.new()
 	_complete_panel.anchor_left = 0.14
 	_complete_panel.anchor_top = 0.40
@@ -85,7 +105,7 @@ func _build() -> void:
 	_complete_panel.visible = false
 	_complete_panel.add_theme_stylebox_override("panel", _panel_style())
 	_complete_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	root.add_child(_complete_panel)
+	_complete_overlay.add_child(_complete_panel)
 	var complete_row := VBoxContainer.new()
 	complete_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	complete_row.add_theme_constant_override("separation", 12)
