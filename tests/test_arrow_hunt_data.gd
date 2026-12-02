@@ -13,6 +13,8 @@ static func run() -> Array[String]:
 	_test_level_validation(failures)
 	_test_rule_code_is_scene_independent(failures)
 	_test_arrow_hunt_grid_and_solver(failures)
+	_test_shape_immutability_on_removal(failures)
+	_test_sweep_edge_cases(failures)
 	_test_screen_space_picking(failures)
 	_test_trackball_pole_crossing(failures)
 	return failures
@@ -251,3 +253,53 @@ static func _check(failures: Array[String], condition: bool, label: String) -> v
 	else:
 		print("  FAIL ", label)
 		failures.append(label)
+
+
+static func _test_shape_immutability_on_removal(failures: Array[String]) -> void:
+	# Vérifie que le retrait de flèches ne modifie en aucun cas la forme sous-jacente.
+	var shape := ArrowHuntShape.new([Vector3i.ZERO, Vector3i.RIGHT, Vector3i.UP], "shape_immutability")
+	var initial_cells := shape.cells.duplicate()
+	var initial_dims := shape.dimensions()
+	var regions := ArrowHuntSurfaceBuilder.extract_regions(shape)
+	var level := ArrowHuntLevel.new()
+	level.shape = shape
+	level.face_regions = regions
+	var reg: ArrowFaceRegion = regions[0]
+	level.arrows = [
+		SurfaceArrow.new(1, reg.region_id, reg.cells_2d[0], Vector2i.RIGHT),
+	]
+	var grid := ArrowHuntGrid.new(level)
+	var res := grid.try_remove(1)
+	_check(failures, int(res.result) == ArrowHuntGrid.RemovalResult.REMOVED, "le retrait de flèche réussit")
+	_check(failures, shape.cells == initial_cells, "les cellules de la forme restent strictement inchangées après retrait")
+	_check(failures, shape.dimensions() == initial_dims, "les dimensions de la forme restent strictement inchangées après retrait")
+	_check(failures, shape.display_name == "shape_immutability", "le nom de la forme reste inchangé")
+
+
+static func _test_sweep_edge_cases(failures: Array[String]) -> void:
+	# Cas limites du balayage : bordure orientée vers l'extérieur, flèche longeant l'arête, diagonales
+	var shape := ArrowHuntShape.new([Vector3i.ZERO], "cube_edge_cases")
+	var region := ArrowFaceRegion.new(
+		0, Vector3i.UP, 1, Vector3i.RIGHT, Vector3i(0, 0, -1),
+		[Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
+	)
+	var level := ArrowHuntLevel.new()
+	level.shape = shape
+	level.face_regions = [region]
+	# Flèche en (1, 1) orientée vers RIGHT (hors région au pas 1)
+	# Flèche en (0, 0) orientée vers RIGHT (balaye (1, 0))
+	# Flèche en (0, 1) diagonale par rapport à (1, 0)
+	level.arrows = [
+		SurfaceArrow.new(100, 0, Vector2i(1, 1), Vector2i.RIGHT), # bordure immédiate vers l'extérieur
+		SurfaceArrow.new(101, 0, Vector2i(0, 0), Vector2i.RIGHT), # longe le bord Y=0 vers (1, 0)
+		SurfaceArrow.new(102, 0, Vector2i(1, 0), Vector2i.DOWN),  # bloque (0, 0) car en (1, 0)
+		SurfaceArrow.new(103, 0, Vector2i(0, 1), Vector2i.LEFT),  # en diagonale de 102, libre vers la gauche
+	]
+	var grid := ArrowHuntGrid.new(level)
+	# 100 est en bordure et pointe vers l'extérieur => libre immédiatement
+	_check(failures, grid.is_free(100), "flèche en bordure orientée vers l'extérieur est libre immédiatement")
+	# 101 pointe vers (1, 0) où se trouve 102 => bloquée
+	_check(failures, not grid.is_free(101), "flèche longeant une ligne est bloquée par l'obstacle devant elle")
+	_check(failures, int(grid.sweep(101).blocker_id) == 102, "l'obstacle identifié est exactement 102")
+	# 103 est en diagonale de 102 et sur sa propre ligne => libre vers UP
+	_check(failures, grid.is_free(103), "flèches en contact diagonal ne se bloquent pas")

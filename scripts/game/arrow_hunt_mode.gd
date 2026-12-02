@@ -317,7 +317,7 @@ func _next_level() -> void:
 
 
 func _return_home() -> void:
-	get_tree().change_scene_to_file("res://scenes/main.tscn")
+	get_tree().change_scene_to_file("res://scenes/home_menu.tscn")
 
 
 func _build_flying_view_pool() -> void:

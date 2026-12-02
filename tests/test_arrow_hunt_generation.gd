@@ -24,11 +24,17 @@ static func _test_tutorials_and_fixtures(failures: Array[String]) -> void:
 		_check(failures, bool(ArrowHuntSolver.solve(level).solvable), "tutoriel %d est résoluble" % (level_index + 1))
 	var fixtures := ArrowHuntGenerator.build_validation_fixtures()
 	var names: Dictionary = {}
-	for fixture in fixtures:
+	for i in fixtures.size():
+		var fixture: ArrowHuntLevel = fixtures[i]
 		names[fixture.shape.display_name] = true
 		var validation := fixture.validate()
 		_check(failures, validation.is_empty(), "la fixture %s est valide" % fixture.shape.display_name)
 		_check(failures, bool(ArrowHuntSolver.solve(fixture).solvable), "la fixture %s est résoluble" % fixture.shape.display_name)
+		var m := fixture.difficulty
+		print("  [DEMO %d] forme=%s graine=%d flèches=%d vagues=%d chaîne=%d densité=%.2f résoluble=%s" % [
+			i + 1, fixture.shape.display_name, fixture.seed, fixture.arrows.size(),
+			m.wave_count, m.chain_depth, float(m.get("density", 0.0)), str(m.solvable)
+		])
 	_check(failures, fixtures.size() == 5 and names.size() == 5, "cinq fixtures couvrent cinq formes distinctes")
 	for level_index in range(3, 20):
 		var level := ArrowHuntGenerator.build_level(level_index)
