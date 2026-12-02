@@ -21,13 +21,6 @@ var _player_blocked: AudioStreamPlayer = null
 var _player_complete: AudioStreamPlayer = null
 var _player_hint: AudioStreamPlayer = null
 
-# Pentatonic pitch-scale multipliers for combo removals (root E5 = ~659 Hz)
-# [1.0 (E5), 1.122 (F#5), 1.260 (G#5), 1.498 (B5), 1.682 (C#6), 2.0 (E6), 2.245 (F#6), 2.520 (G#6)]
-const COMBO_PITCH_SCALES := [1.0, 1.1225, 1.2599, 1.4983, 1.6818, 2.0, 2.2449, 2.5198]
-const COMBO_WINDOW_MSEC := 1250
-
-var _combo_index := 0
-var _last_remove_msec := -10000
 var _blocked_haptic_active := false
 
 
@@ -35,23 +28,23 @@ func _ready() -> void:
 	_player_remove = AudioStreamPlayer.new()
 	_player_remove.name = "PlayerRemove"
 	_player_remove.max_polyphony = 4
-	_player_remove.stream = _create_marimba_pcm(659.25, 0.14, 0.28)
+	_player_remove.stream = _audio_stream_for("remove", _create_marimba_pcm(659.25, 0.14, 0.28))
 	add_child(_player_remove)
 
 	_player_blocked = AudioStreamPlayer.new()
 	_player_blocked.name = "PlayerBlocked"
 	_player_blocked.max_polyphony = 4
-	_player_blocked.stream = _create_thud_pcm(0.09, 0.32)
+	_player_blocked.stream = _audio_stream_for("blocked", _create_thud_pcm(0.09, 0.32))
 	add_child(_player_blocked)
 
 	_player_complete = AudioStreamPlayer.new()
 	_player_complete.name = "PlayerComplete"
-	_player_complete.stream = _create_fanfare_pcm()
+	_player_complete.stream = _audio_stream_for("complete", _create_fanfare_pcm())
 	add_child(_player_complete)
 
 	_player_hint = AudioStreamPlayer.new()
 	_player_hint.name = "PlayerHint"
-	_player_hint.stream = _create_hint_pcm()
+	_player_hint.stream = _audio_stream_for("hint", _create_hint_pcm())
 	add_child(_player_hint)
 
 
@@ -66,16 +59,9 @@ func stop_all() -> void:
 		_player_hint.stop()
 
 
-func play_remove() -> void:
+func play_remove(combo_step: int = 0) -> void:
 	if sound_enabled and _player_remove != null:
-		var now := Time.get_ticks_msec()
-		if now - _last_remove_msec <= COMBO_WINDOW_MSEC:
-			_combo_index = mini(_combo_index + 1, COMBO_PITCH_SCALES.size() - 1)
-		else:
-			_combo_index = 0
-		_last_remove_msec = now
-
-		_player_remove.pitch_scale = COMBO_PITCH_SCALES[_combo_index]
+		_player_remove.pitch_scale = clampf(1.0 + float(maxi(0, combo_step)) * 0.06, 1.0, 1.3)
 		_player_remove.play()
 
 	if haptics_enabled and OS.has_feature("mobile"):
@@ -129,6 +115,17 @@ func _vibrate_complete_pattern() -> void:
 			await tree.create_timer(0.06).timeout
 			if haptics_enabled and OS.has_feature("mobile"):
 				Input.vibrate_handheld(55)
+
+
+func _audio_stream_for(cue_name: String, fallback: AudioStream) -> AudioStream:
+	for extension in ["ogg", "wav"]:
+		var path := "res://assets/audio/%s.%s" % [cue_name, extension]
+		if not ResourceLoader.exists(path):
+			continue
+		var stream := load(path) as AudioStream
+		if stream != null:
+			return stream
+	return fallback
 
 
 ## Procedurally synthesizes a warm marimba/chime tone with fundamental + subtle harmonics.

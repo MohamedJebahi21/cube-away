@@ -2,7 +2,14 @@ extends SceneTree
 ## Headless structural/load profile (render counters are unavailable without a GPU).
 ## Run with: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/performance_profile.gd
 
+const SaveFixture = preload("res://tests/test_support.gd")
+
+
 func _initialize() -> void:
+	if SaveFixture.configure("performance-profile").is_empty():
+		push_error("Could not configure isolated save profile")
+		quit(2)
+		return
 	_profile()
 
 
@@ -51,6 +58,7 @@ func _profile() -> void:
 			counts.shapes,
 		])
 	print("PROFILE NOTE renderer draw-call and frame-time monitors require a real rendering device; headless runs cannot represent Android GPU performance.")
+	SaveFixture.cleanup()
 	quit()
 
 

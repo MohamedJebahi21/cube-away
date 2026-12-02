@@ -35,7 +35,8 @@ static func get_level(index: int) -> LevelDefinition:
 		3: level = Level04.build()
 		4: level = Level05.build()
 		_: level = CampaignLevelBuilder.build(index)
-	CampaignLevelBuilder.apply_horizontal_exits(level, index)
+	if index >= 5:
+		CampaignLevelBuilder.apply_horizontal_exits(level, index)
 	_apply_metadata(level, index)
 	_level_templates[index] = _duplicate_level(level)
 	return level
@@ -51,10 +52,13 @@ static func _duplicate_level(source: LevelDefinition) -> LevelDefinition:
 	copy.difficulty_score = source.difficulty_score
 	copy.structural_metrics = source.structural_metrics.duplicate(true)
 	copy.design_note = source.design_note
+	copy.rule_mode = source.rule_mode
 	copy.bounds_min = source.bounds_min
 	copy.bounds_max = source.bounds_max
 	for cube in source.cubes:
-		copy.cubes.append(GridCube.new(cube.id, cube.cell, cube.exit_dir, cube.palette_index))
+		copy.cubes.append(
+			GridCube.new(cube.id, cube.cell, cube.exit_dir, cube.palette_index, cube.arrow_face)
+		)
 	return copy
 
 

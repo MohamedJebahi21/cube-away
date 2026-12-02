@@ -3,10 +3,10 @@ extends RefCounted
 ## Deterministic campaign recipe builder for levels 6 through 100.
 ##
 ## Levels 6–100 combine five connected polycube motifs, chapter-specific size
-## bands, and layer-specific signed X/Z potentials. LevelCatalog also applies the
-## directional recipe to the five hand-authored layouts. Each layer is acyclic
-## by construction and can be verified by the campaign solver. No runtime
-## random state or difficulty scaling is used.
+## bands, and layer-specific signed X/Z potentials. Levels 1–5 keep their
+## explicit, solver-verified directions in their own definitions. Each generated
+## layer is acyclic by construction. No runtime random state or difficulty
+## scaling is used.
 
 const CHAPTER_DIMENSIONS: Array[Vector3i] = [
 	Vector3i(4, 4, 3),
@@ -30,6 +30,11 @@ const MOTIF_NAMES: Array[String] = [
 	"Stacked towers",
 	"Open bridge",
 	"Layered core",
+	"Twin towers",
+	"Stepped terrace",
+	"Central courtyard",
+	"Diagonal ridge",
+	"Offset arch",
 ]
 const MOTIF_NOTES: Array[String] = [
 	"Three connected arms meet around a compact center.",
@@ -37,6 +42,11 @@ const MOTIF_NOTES: Array[String] = [
 	"Vertical columns grow outward from a narrow central spine.",
 	"A pair of rails and crosspieces form an open bridge structure.",
 	"A connected core expands in distinct outer layers.",
+	"Two raised columns stand apart from a low connected base.",
+	"A broad platform rises through offset steps.",
+	"A ring-like shell wraps around a connected inner route.",
+	"A sloping ridge shifts across the cube layers.",
+	"Offset rails connect through a narrow raised spine.",
 ]
 
 
@@ -48,7 +58,7 @@ static func build(level_index: int) -> LevelDefinition:
 	var recipe_index := level_index - CHAPTER_FIRST_INDEX[chapter]
 	var dimensions := CHAPTER_DIMENSIONS[chapter]
 	var cube_count := CHAPTER_FIRST_CUBE_COUNT[chapter] + recipe_index
-	var motif := recipe_index % MOTIF_NAMES.size()
+	var motif := posmod(recipe_index + chapter * 3, MOTIF_NAMES.size())
 	var variation := recipe_index / MOTIF_NAMES.size()
 	var cells := _build_shape(dimensions, cube_count, motif, variation)
 	var sign_pattern := SIGN_PATTERNS[level_index % SIGN_PATTERNS.size()]
@@ -155,8 +165,18 @@ static func _motif_score(cell: Vector3i, dimensions: Vector3i, motif: int, varia
 			return (dx + dz) * 100.0 + q.y * 10.0 + center_distance
 		3:
 			return minf(absf(q.y), minf(absf(q.z - 0.5), absf(q.x - 0.5))) * 100.0 + center_distance
-		_:
+		4:
 			return maxf(dx, maxf(dy, dz)) * 100.0 + center_distance
+		5:
+			return minf(absf(q.x - 0.25) + dz, absf(q.x - 0.75) + dz) * 100.0 + q.y * 8.0
+		6:
+			return minf(absf(q.y - q.x), absf(q.y - q.z)) * 100.0 + center_distance
+		7:
+			return (0.5 - minf(dx, dz)) * 100.0 + center_distance
+		8:
+			return absf(q.y - (q.x + q.z) * 0.5) * 100.0 + center_distance
+		_:
+			return minf(absf(q.x - 0.25), absf(q.x - 0.75)) * 100.0 + dy * 20.0 + center_distance
 
 
 static func _build_exit_directions(

@@ -10,6 +10,7 @@ signal cube_removed(cell: Vector3i, remaining: int)
 signal cleared()
 
 const CUBE_SCENE: PackedScene = preload("res://scenes/cube.tscn")
+const REMOVAL_EFFECT_POOL_SCRIPT: Script = preload("res://scripts/game/removal_effect_pool.gd")
 const CELL_SIZE := 1.0
 const CUBE_HALF_SIZE := 0.49
 const EXIT_CLEARANCE := 0.35
@@ -20,6 +21,15 @@ var _center := Vector3.ZERO
 var _hybrid_indicators_enabled := false
 var _indicator_camera: Camera3D = null
 var _indicator_refresh_elapsed := 0.0
+var _removal_effect_pool: Node = null
+var reduced_motion_enabled := false
+var high_contrast_palette_enabled := false
+
+
+func _ready() -> void:
+	_removal_effect_pool = REMOVAL_EFFECT_POOL_SCRIPT.new() as Node
+	_removal_effect_pool.name = "RemovalEffectPool"
+	add_child(_removal_effect_pool)
 
 
 func build(level: LevelDefinition) -> void:
@@ -35,6 +45,7 @@ func build(level: LevelDefinition) -> void:
 	for cube in cubes:
 		var view: CubeView = CUBE_SCENE.instantiate()
 		view.setup(cube)
+		view.set_high_contrast_palette_enabled(high_contrast_palette_enabled)
 		var world_pos := cell_to_world(cube.cell)
 		view.set_rest_position(world_pos)
 		add_child(view)
@@ -73,13 +84,15 @@ func refresh_hybrid_indicators_now() -> void:
 		return
 	var space_state := get_world_3d().direct_space_state
 	for view in _views.values():
-		(view as CubeView).refresh_hybrid_indicators(_indicator_camera, space_state)
+		var cube_view := view as CubeView
+		cube_view.refresh_hybrid_indicators(_indicator_camera, space_state)
 
 
 func hybrid_indicator_metrics() -> Dictionary:
 	var visible := 0
 	var center_selectable := 0
 	var visually_identifiable := 0
+	var cue_readable := 0
 	var fallback := 0
 	for view in _views.values():
 		var cube_view := view as CubeView
@@ -89,12 +102,15 @@ func hybrid_indicator_metrics() -> Dictionary:
 			center_selectable += 1
 		if cube_view._visually_identifiable:
 			visually_identifiable += 1
+		if cube_view._direction_cue_readable:
+			cue_readable += 1
 		if cube_view._fallback_visible:
 			fallback += 1
 	return {
 		"visible": visible,
 		"selectable": center_selectable,
 		"identifiable": visually_identifiable,
+		"cue_readable": cue_readable,
 		"fallback": fallback,
 		"total": _views.size(),
 	}
@@ -137,6 +153,34 @@ func show_hint() -> Vector3i:
 	return clear_cube.cell
 
 
+func direction_name_for_cell(cell: Vector3i) -> String:
+	if _grid == null:
+		return ""
+	var cube := _grid.get_cube(cell)
+	return Directions.name_of(cube.exit_dir) if cube != null else ""
+
+
+func arrow_face_name_for_cell(cell: Vector3i) -> String:
+	if _grid == null:
+		return ""
+	var cube := _grid.get_cube(cell)
+	return "the %s face" % Directions.face_name(cube.arrow_face) if cube != null else ""
+
+
+func is_multi_face_mode() -> bool:
+	return _grid != null and _grid._definition.rule_mode == LevelDefinition.RuleMode.MULTI_FACE
+
+
+func blocker_for_cell(cell: Vector3i) -> Vector3i:
+	return _grid.find_blocker(cell) if _grid != null else PuzzleGrid.NO_BLOCKER
+
+
+func set_high_contrast_palette_enabled(enabled: bool) -> void:
+	high_contrast_palette_enabled = enabled
+	for view_value in _views.values():
+		(view_value as CubeView).set_high_contrast_palette_enabled(enabled)
+
+
 func view_at(cell: Vector3i) -> CubeView:
 	return _views.get(cell, null) as CubeView
 
@@ -157,6 +201,8 @@ func request_remove(cell: Vector3i) -> PuzzleGrid.RemovalResult:
 	if result == PuzzleGrid.RemovalResult.OK:
 		_views.erase(cell)
 		if view != null:
+			if _removal_effect_pool != null:
+				_removal_effect_pool.call("burst", view.global_position, view.removal_color(), reduced_motion_enabled)
 			view.fly_out(cube.exit_vector(), exit_travel_distance(cell, cube.exit_vector()))
 		_refresh_face_exposure()
 		if _hybrid_indicators_enabled:
@@ -190,6 +236,10 @@ static func exit_travel_distance_for_bounds(
 		distance_to_boundary = float(bounds_max.x - cell.x) + 0.5
 	elif direction.x < 0:
 		distance_to_boundary = float(cell.x - bounds_min.x) + 0.5
+	elif direction.y > 0:
+		distance_to_boundary = float(bounds_max.y - cell.y) + 0.5
+	elif direction.y < 0:
+		distance_to_boundary = float(cell.y - bounds_min.y) + 0.5
 	elif direction.z > 0:
 		distance_to_boundary = float(bounds_max.z - cell.z) + 0.5
 	elif direction.z < 0:

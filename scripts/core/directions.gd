@@ -33,6 +33,17 @@ static func name_of(dir: Dir) -> String:
 	return NAMES[dir]
 
 
+static func face_name(dir: Dir) -> String:
+	match dir:
+		Dir.PX: return "right"
+		Dir.NX: return "left"
+		Dir.PY: return "top"
+		Dir.NY: return "bottom"
+		Dir.PZ: return "front"
+		Dir.NZ: return "back"
+	return "unknown"
+
+
 static func is_vertical(dir: Dir) -> bool:
 	return dir == Dir.PY or dir == Dir.NY
 
@@ -123,3 +134,14 @@ static func arrow_basis(dir: Dir) -> Basis:
 		Dir.NZ:
 			return Basis(Vector3.RIGHT, -PI * 0.5)
 	return Basis.IDENTITY
+
+
+static func arrow_face_basis(face: Dir, exit_dir: Dir) -> Basis:
+	if not is_valid(face) or not is_valid(exit_dir):
+		return Basis.IDENTITY
+	var normal := Vector3(vector(face))
+	var forward := Vector3(vector(exit_dir))
+	if not is_zero_approx(normal.dot(forward)):
+		return Basis.IDENTITY
+	var right := normal.cross(forward).normalized()
+	return Basis(right, normal, forward)

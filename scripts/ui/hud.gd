@@ -8,6 +8,7 @@ signal next_level_pressed
 signal reset_camera_pressed
 signal sound_toggle_pressed
 signal haptics_toggle_pressed
+signal reduced_motion_toggle_pressed
 signal level_select_pressed
 signal level_selected(level_index: int)
 signal journal_pressed
@@ -15,6 +16,16 @@ signal daily_play_pressed
 signal campaign_return_pressed
 signal indicator_mode_toggled(enabled: bool)
 signal hint_pressed
+signal accessibility_pressed
+signal high_contrast_palette_toggled(enabled: bool)
+signal large_text_toggled(enabled: bool)
+signal tutorial_completed
+signal tutorial_replay_pressed
+signal daily_share_pressed
+signal multi_face_mode_pressed
+signal multi_face_tutorial_completed
+signal multi_face_demo_selected(demo_index: int)
+signal multi_face_picker_closed
 
 const PANEL_COLOR := Color("#152328")
 const OVERLAY_PANEL_COLOR := Color("#18272B")
@@ -35,14 +46,19 @@ var _complete_root: Control = null
 var _complete_panel: PanelContainer = null
 var _complete_title: Label = null
 var _complete_body: Label = null
+var _complete_mastery_label: Label = null
 var _next_level_button: Button = null
 var _replay_button: Button = null
 var _sound_button: Button = null
 var _haptics_button: Button = null
+var _reduced_motion_button: Button = null
+var _accessibility_button: Button = null
 var _counter_tween: Tween = null
 var _progress_tween: Tween = null
 var _instruction_tween: Tween = null
 var _level_select_root: Control = null
+var _multi_face_picker_root: Control = null
+var _multi_face_picker_panel: PanelContainer = null
 var _journal_root: Control = null
 var _daily_title_label: Label = null
 var _daily_detail_label: Label = null
@@ -62,6 +78,49 @@ var _indicator_debug_root: Control = null
 var _indicator_debug_button: Button = null
 var _indicator_metrics_label: Label = null
 var _hybrid_indicator_mode := false
+var _landscape_top_row: HBoxContainer = null
+var _portrait_top_column: VBoxContainer = null
+var _top_margin: MarginContainer = null
+var _status_panel: PanelContainer = null
+var _actions_grid: GridContainer = null
+var _action_spacer: Control = null
+var _instruction_panel: PanelContainer = null
+var _level_select_panel: PanelContainer = null
+var _level_tabs: GridContainer = null
+var _levels_scroll: ScrollContainer = null
+var _journal_panel: PanelContainer = null
+var _journal_button: Button = null
+var _portrait_layout := false
+var _accessibility_root: Control = null
+var _palette_toggle_button: Button = null
+var _large_text_toggle_button: Button = null
+var _tutorial_root: Control = null
+var _tutorial_step_label: Label = null
+var _tutorial_body_label: Label = null
+var _tutorial_next_button: Button = null
+var _daily_share_button: Button = null
+var _performance_metrics_label: Label = null
+var _multi_face_mode_button: Button = null
+var _tutorial_title_label: Label = null
+var _high_contrast_palette_enabled := false
+var _large_text_enabled := false
+var _tutorial_step := 0
+var _tutorial_steps: Array[Dictionary] = []
+var _tutorial_is_multi_face := false
+var _multi_face_mode_active := false
+var _base_font_sizes: Dictionary = {}
+const TUTORIAL_STEPS: Array[Dictionary] = [
+	{"title": "Read the arrows", "body": "Each arrow shows a cube’s exit direction. Cubes only leave through the four horizontal sides."},
+	{"title": "Find a clear path", "body": "Tap a cube when its arrow has an open path to the board edge. The whole line must be empty."},
+	{"title": "Clear blockers first", "body": "A blocked cube flashes and returns to its cell. Remove the cube in its way, then try again."},
+	{"title": "Move the view", "body": "Drag anywhere on the board to orbit in every direction. Pinch to zoom. Use Hint when you want a nudge."},
+]
+const MULTI_FACE_TUTORIAL_STEPS: Array[Dictionary] = [
+	{"title": "Inspect every face", "body": "Drag to orbit freely around and beneath the pack. Tap a visible cube to select the nearest cube under your finger."},
+	{"title": "Read the face arrow", "body": "Each cube has one arrow on an exposed outer face. Its tip shows the cube’s fixed world exit direction."},
+	{"title": "The view never changes the rules", "body": "Arrows stay attached to their cubes while you orbit. A cube leaves only when the full ray in its arrow direction is clear."},
+	{"title": "Vertical exits are real exits", "body": "Some arrows point up or down. A blocked cube flashes and returns; clear the first cube in its path, then try again."},
+]
 
 
 func _ready() -> void:
@@ -69,8 +128,116 @@ func _ready() -> void:
 	_build_top_bar()
 	_build_complete_panel()
 	_build_level_select_overlay()
+	_build_multi_face_picker()
 	_build_journal_overlay()
+	_build_accessibility_overlay()
+	_build_tutorial_overlay()
 	_build_indicator_debug_control()
+	_apply_responsive_layout()
+	get_viewport().size_changed.connect(_apply_responsive_layout)
+
+
+func _apply_responsive_layout() -> void:
+	_apply_responsive_layout_for_size(get_viewport().get_visible_rect().size)
+
+
+func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
+	if _status_panel == null or _actions_grid == null:
+		return
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return
+	var use_portrait := viewport_size.y > viewport_size.x
+	_portrait_layout = use_portrait
+
+	if use_portrait:
+		if _status_panel.get_parent() == _landscape_top_row:
+			_landscape_top_row.remove_child(_status_panel)
+			_landscape_top_row.remove_child(_action_spacer)
+			_landscape_top_row.remove_child(_actions_grid)
+			_portrait_top_column.add_child(_status_panel)
+			_portrait_top_column.add_child(_actions_grid)
+		_landscape_top_row.visible = false
+		_portrait_top_column.visible = true
+		_top_margin.add_theme_constant_override("margin_left", 16)
+		_top_margin.add_theme_constant_override("margin_top", 24)
+		_top_margin.add_theme_constant_override("margin_right", 16)
+		_top_margin.add_theme_constant_override("margin_bottom", 16)
+		_status_panel.custom_minimum_size = Vector2(0.0, 92.0)
+		_actions_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_actions_grid.columns = 2
+		_level_select_button.custom_minimum_size = Vector2(74, 44)
+		_journal_button.custom_minimum_size = Vector2(74, 44)
+		_hint_button.custom_minimum_size = Vector2(64, 44)
+		_instruction_panel.position = Vector2(16, -82)
+		_instruction_panel.custom_minimum_size.x = maxf(240.0, viewport_size.x - 32.0)
+		_instruction_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var action_width := clampf((viewport_size.x - 72.0) * 0.5, 108.0, 124.0)
+		for button in [_actions_grid.get_node("RecenterButton"), _actions_grid.get_node("RestartButton"), _sound_button, _haptics_button, _reduced_motion_button, _accessibility_button]:
+			(button as Button).custom_minimum_size.x = action_width
+	else:
+		if _status_panel.get_parent() == _portrait_top_column:
+			_portrait_top_column.remove_child(_status_panel)
+			_portrait_top_column.remove_child(_actions_grid)
+			_landscape_top_row.add_child(_status_panel)
+			_landscape_top_row.add_child(_action_spacer)
+			_landscape_top_row.add_child(_actions_grid)
+		_portrait_top_column.visible = false
+		_landscape_top_row.visible = true
+		_top_margin.add_theme_constant_override("margin_left", 22)
+		_top_margin.add_theme_constant_override("margin_top", 18)
+		_top_margin.add_theme_constant_override("margin_right", 22)
+		_top_margin.add_theme_constant_override("margin_bottom", 18)
+		_status_panel.custom_minimum_size = Vector2(430, 92)
+		_actions_grid.size_flags_horizontal = Control.SIZE_SHRINK_END
+		_actions_grid.columns = 2
+		_level_select_button.custom_minimum_size = Vector2(82, 44)
+		_journal_button.custom_minimum_size = Vector2(92, 44)
+		_hint_button.custom_minimum_size = Vector2(76, 44)
+		_instruction_panel.position = Vector2(22, -72)
+		_instruction_panel.custom_minimum_size.x = 0.0
+		for button in [_actions_grid.get_node("RecenterButton"), _actions_grid.get_node("RestartButton"), _sound_button, _haptics_button, _reduced_motion_button, _accessibility_button]:
+			(button as Button).custom_minimum_size.x = 124.0
+
+	if _level_select_panel != null and _level_tabs != null and _levels_scroll != null:
+		if use_portrait:
+			_level_select_panel.custom_minimum_size = Vector2(maxf(280.0, viewport_size.x - 32.0), minf(900.0, viewport_size.y - 40.0))
+			_level_tabs.columns = 2
+			var chapter_tab_width := minf(150.0, maxf(112.0, (viewport_size.x - 88.0) * 0.5))
+			for chapter_tab in _chapter_tabs:
+				chapter_tab.custom_minimum_size.x = chapter_tab_width
+			_levels_scroll.custom_minimum_size = Vector2(0.0, maxf(200.0, _level_select_panel.custom_minimum_size.y - 330.0))
+			_level_grid.columns = 2 if viewport_size.x < 520.0 else 3
+		else:
+			_level_select_panel.custom_minimum_size = Vector2(880, 570)
+			_level_tabs.columns = LevelCatalog.get_chapter_count()
+			for chapter_tab in _chapter_tabs:
+				chapter_tab.custom_minimum_size.x = 150.0
+			_levels_scroll.custom_minimum_size = Vector2(820, 320)
+			_level_grid.columns = 5
+	if _journal_panel != null:
+		if use_portrait:
+			_journal_panel.custom_minimum_size = Vector2(maxf(280.0, viewport_size.x - 32.0), minf(540.0, viewport_size.y - 40.0))
+		else:
+			_journal_panel.custom_minimum_size = Vector2(720, 540)
+	if _complete_panel != null:
+		_complete_panel.custom_minimum_size.x = maxf(280.0, viewport_size.x - 32.0) if use_portrait else 0.0
+	if _multi_face_picker_panel != null:
+		_multi_face_picker_panel.custom_minimum_size = Vector2(
+			maxf(280.0, viewport_size.x - 32.0) if use_portrait else 420.0,
+			minf(430.0, viewport_size.y - 32.0) if use_portrait else 370.0
+		)
+	if _tutorial_root != null:
+		var tutorial_panel := _tutorial_root.find_child("TutorialPanel", true, false) as Control
+		if tutorial_panel != null:
+			tutorial_panel.custom_minimum_size.x = maxf(280.0, viewport_size.x - 40.0) if use_portrait else 560.0
+	if _accessibility_root != null:
+		var accessibility_panel := _accessibility_root.find_child("AccessibilityPanel", true, false) as Control
+		if accessibility_panel != null:
+			accessibility_panel.custom_minimum_size.x = maxf(280.0, viewport_size.x - 40.0) if use_portrait else 460.0
+	if _tutorial_root != null:
+		var tutorial_panel := _tutorial_root.find_child("TutorialPanel", true, false) as Control
+		if tutorial_panel != null:
+			tutorial_panel.custom_minimum_size.x = maxf(280.0, viewport_size.x - 40.0) if use_portrait else 560.0
 
 
 func _build_indicator_debug_control() -> void:
@@ -89,16 +256,19 @@ func _build_indicator_debug_control() -> void:
 	panel.anchor_right = 1.0
 	panel.anchor_bottom = 1.0
 	panel.offset_left = -410.0
-	panel.offset_top = -68.0
+	panel.offset_top = -86.0
 	panel.offset_right = -22.0
 	panel.offset_bottom = -18.0
 	panel.add_theme_stylebox_override("panel", _panel_style(PANEL_COLOR, 10))
 	_indicator_debug_root.add_child(panel)
 	_gameplay_input_regions.append(panel)
+	var panel_content := VBoxContainer.new()
+	panel_content.add_theme_constant_override("separation", 4)
+	panel.add_child(panel_content)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	panel.add_child(row)
+	panel_content.add_child(row)
 
 	_indicator_debug_button = Button.new()
 	_indicator_debug_button.name = "IndicatorPrototypeToggle"
@@ -116,6 +286,12 @@ func _build_indicator_debug_control() -> void:
 	_indicator_metrics_label.add_theme_color_override("font_color", MUTED_TEXT)
 	_indicator_metrics_label.add_theme_font_size_override("font_size", 11)
 	row.add_child(_indicator_metrics_label)
+	_performance_metrics_label = Label.new()
+	_performance_metrics_label.name = "PerformanceMetrics"
+	_performance_metrics_label.text = "FPS -- · CPU -- ms · nodes -- · draws -- · RAM -- MB"
+	_performance_metrics_label.add_theme_color_override("font_color", MUTED_TEXT)
+	_performance_metrics_label.add_theme_font_size_override("font_size", 10)
+	panel_content.add_child(_performance_metrics_label)
 
 
 func _toggle_indicator_debug_mode() -> void:
@@ -127,11 +303,23 @@ func _toggle_indicator_debug_mode() -> void:
 func set_indicator_debug_metrics(metrics: Dictionary) -> void:
 	if _indicator_metrics_label == null:
 		return
-	_indicator_metrics_label.text = "V %d · S %d · I %d · F %d" % [
+	_indicator_metrics_label.text = "V %d · S %d · C %d · F %d" % [
 		int(metrics.get("visible", 0)),
 		int(metrics.get("selectable", 0)),
-		int(metrics.get("identifiable", 0)),
+		int(metrics.get("cue_readable", 0)),
 		int(metrics.get("fallback", 0)),
+	]
+
+
+func set_performance_debug_metrics(metrics: Dictionary) -> void:
+	if _performance_metrics_label == null:
+		return
+	_performance_metrics_label.text = "FPS %d · CPU %0.1f ms · nodes %d · draws %d · RAM %d MB" % [
+		int(metrics.get("fps", 0)),
+		float(metrics.get("frame_ms", 0.0)),
+		int(metrics.get("nodes", 0)),
+		int(metrics.get("draws", 0)),
+		int(metrics.get("memory_mb", 0)),
 	]
 
 
@@ -166,6 +354,28 @@ func set_daily_challenge_name(date_key: String, level_name: String, level_index:
 	_active_level_index = clampi(level_index, 0, LevelCatalog.get_level_count() - 1)
 
 
+func set_multi_face_mode_active(active: bool) -> void:
+	_multi_face_mode_active = active
+	if _multi_face_mode_button != null:
+		_multi_face_mode_button.text = "CAMPAIGN" if active else "6-SIDE"
+		_multi_face_mode_button.tooltip_text = "Return to campaign" if active else "Play the multi-face 3D demonstrations"
+	if _instruction_label != null:
+		_instruction_label.text = _default_instruction_message()
+
+
+func set_multi_face_demo_title(index: int, title: String) -> void:
+	if _level_index_label != null:
+		_level_index_label.text = "MULTI-FACE · %d / %d" % [index + 1, MultiFaceDemoCatalog.get_demo_count()]
+	if _level_label != null:
+		_level_label.text = title
+
+
+func _default_instruction_message() -> String:
+	if _multi_face_mode_active:
+		return "Read the arrow on an exposed face. Drag to inspect all sides; tap a clear exit."
+	return "Follow an arrow to an open edge to clear a cube."
+
+
 func set_counts(remaining: int, total: int) -> void:
 	if _counter_label != null:
 		_counter_label.text = "%d / %d" % [remaining, total]
@@ -195,19 +405,24 @@ func update_haptics_label(enabled: bool) -> void:
 		_haptics_button.text = "Vibrate ON" if enabled else "Vibrate OFF"
 
 
-func show_blocked_feedback() -> void:
+func update_reduced_motion_label(enabled: bool) -> void:
+	if _reduced_motion_button != null:
+		_reduced_motion_button.text = "Reduce motion ON" if enabled else "Reduce motion OFF"
+
+
+func show_blocked_feedback(direction: String = "") -> void:
 	if _instruction_label == null:
 		return
 	if _instruction_tween != null and _instruction_tween.is_valid():
 		_instruction_tween.kill()
-	_instruction_label.text = "Path blocked. Clear the cube ahead first."
+	_instruction_label.text = "Path blocked toward %s. Clear the cube ahead first." % direction if not direction.is_empty() else "Path blocked. Clear the cube ahead first."
 	_instruction_label.add_theme_color_override("font_color", WARNING)
 	_instruction_label.modulate.a = 1.0
 	_instruction_tween = _instruction_label.create_tween()
 	_instruction_tween.tween_interval(1.7)
 	_instruction_tween.tween_property(_instruction_label, "modulate:a", 0.0, 0.25)
 	_instruction_tween.tween_callback(func() -> void:
-		_instruction_label.text = "Follow an arrow to an open edge to clear a cube."
+		_instruction_label.text = _default_instruction_message()
 		_instruction_label.add_theme_color_override("font_color", MUTED_TEXT)
 		_instruction_label.modulate.a = 1.0
 	)
@@ -225,25 +440,30 @@ func show_missed_tap_feedback() -> void:
 	_instruction_tween.tween_interval(1.2)
 	_instruction_tween.tween_property(_instruction_label, "modulate:a", 0.25, 0.2)
 	_instruction_tween.tween_callback(func() -> void:
-		_instruction_label.text = "Follow an arrow to an open edge to clear a cube."
+		_instruction_label.text = _default_instruction_message()
 		_instruction_label.add_theme_color_override("font_color", MUTED_TEXT)
 		_instruction_label.modulate.a = 1.0
 	)
 
 
-func show_hint_feedback() -> void:
+func show_hint_feedback(direction: String = "", face_name: String = "") -> void:
 	if _instruction_label == null:
 		return
 	if _instruction_tween != null and _instruction_tween.is_valid():
 		_instruction_tween.kill()
-	_instruction_label.text = "Hint: The golden cube is free to leave!"
+	if not direction.is_empty() and not face_name.is_empty():
+		_instruction_label.text = "Hint: the golden cube’s %s arrow exits %s through a clear path." % [face_name, direction]
+	elif not direction.is_empty():
+		_instruction_label.text = "Hint: the golden cube exits %s through a clear path." % direction
+	else:
+		_instruction_label.text = "Hint: the golden cube has a clear path to the edge."
 	_instruction_label.add_theme_color_override("font_color", ACCENT)
 	_instruction_label.modulate.a = 1.0
 	_instruction_tween = _instruction_label.create_tween()
 	_instruction_tween.tween_interval(2.5)
 	_instruction_tween.tween_property(_instruction_label, "modulate:a", 0.0, 0.3)
 	_instruction_tween.tween_callback(func() -> void:
-		_instruction_label.text = "Follow an arrow to an open edge to clear a cube."
+		_instruction_label.text = _default_instruction_message()
 		_instruction_label.add_theme_color_override("font_color", MUTED_TEXT)
 		_instruction_label.modulate.a = 1.0
 	)
@@ -261,7 +481,7 @@ func show_no_hint_feedback() -> void:
 	_instruction_tween.tween_interval(2.0)
 	_instruction_tween.tween_property(_instruction_label, "modulate:a", 0.0, 0.3)
 	_instruction_tween.tween_callback(func() -> void:
-		_instruction_label.text = "Follow an arrow to an open edge to clear a cube."
+		_instruction_label.text = _default_instruction_message()
 		_instruction_label.add_theme_color_override("font_color", MUTED_TEXT)
 		_instruction_label.modulate.a = 1.0
 	)
@@ -275,7 +495,7 @@ func is_complete_visible() -> bool:
 ## Modal roots own the whole viewport; outside modals, only the top-bar controls
 ## block board gestures, leaving the instruction area and open board available.
 func blocks_gameplay_input_at(screen_position: Vector2) -> bool:
-	for overlay in [_complete_root, _level_select_root, _journal_root]:
+	for overlay in [_complete_root, _level_select_root, _multi_face_picker_root, _journal_root, _accessibility_root, _tutorial_root]:
 		if overlay != null and overlay.visible:
 			return true
 	for region in _gameplay_input_regions:
@@ -292,6 +512,21 @@ func close_level_select() -> void:
 	_close_level_select()
 
 
+func is_multi_face_picker_visible() -> bool:
+	return _multi_face_picker_root != null and _multi_face_picker_root.visible
+
+
+func show_multi_face_picker() -> void:
+	if _multi_face_picker_root != null:
+		_multi_face_picker_root.visible = true
+
+
+func close_multi_face_picker() -> void:
+	if _multi_face_picker_root != null and _multi_face_picker_root.visible:
+		_multi_face_picker_root.visible = false
+		multi_face_picker_closed.emit()
+
+
 func is_journal_visible() -> bool:
 	return _journal_root != null and _journal_root.visible
 
@@ -301,21 +536,49 @@ func hide_journal() -> void:
 		_journal_root.visible = false
 
 
+func is_accessibility_visible() -> bool:
+	return _accessibility_root != null and _accessibility_root.visible
+
+
+func hide_accessibility() -> void:
+	if _accessibility_root != null:
+		_accessibility_root.visible = false
+
+
+func is_tutorial_visible() -> bool:
+	return _tutorial_root != null and _tutorial_root.visible
+
+
 func show_complete(
 	value: bool,
 	has_next: bool = false,
 	chapter_complete: bool = false,
 	daily_challenge: bool = false,
-	new_achievements: Array[String] = []
+	new_achievements: Array[String] = [],
+	mastery_stars: int = -1,
+	blocked_tap_count: int = 0,
+	multi_face_demo: bool = false
 ) -> void:
 	if _complete_root == null:
 		return
 	_complete_root.visible = value
+	if _complete_mastery_label != null:
+		_complete_mastery_label.visible = value and mastery_stars >= 1
 	if not value:
 		return
+	if _complete_mastery_label != null and mastery_stars >= 1:
+		var star_text := "★".repeat(clampi(mastery_stars, 1, 3))
+		var tap_word := "tap" if blocked_tap_count == 1 else "taps"
+		_complete_mastery_label.text = "%s  ·  %d blocked %s" % [star_text, maxi(0, blocked_tap_count), tap_word]
 
 	_complete_daily = daily_challenge
-	if daily_challenge:
+	if multi_face_demo:
+		_complete_title.text = "Demo Complete"
+		_complete_body.text = "All cubes cleared. Continue to the next multi-face view."
+		_next_level_button.text = "Next Demo"
+		_next_level_button.visible = has_next
+		_replay_button.text = "Replay Demo"
+	elif daily_challenge:
 		_complete_title.text = "Daily Puzzle Complete"
 		_complete_body.text = "A calm little win for today."
 		_next_level_button.text = "Back to Campaign"
@@ -389,19 +652,30 @@ func _build_top_bar() -> void:
 	margin.add_theme_constant_override("margin_right", 22)
 	margin.add_theme_constant_override("margin_bottom", 18)
 	root.add_child(margin)
+	_top_margin = margin
 
 	var row := HBoxContainer.new()
 	row.name = "TopRow"
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 12)
 	margin.add_child(row)
+	_landscape_top_row = row
+
+	_portrait_top_column = VBoxContainer.new()
+	_portrait_top_column.name = "PortraitTopColumn"
+	_portrait_top_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_portrait_top_column.add_theme_constant_override("separation", 8)
+	_portrait_top_column.visible = false
+	margin.add_child(_portrait_top_column)
 
 	var status := PanelContainer.new()
 	status.name = "LevelStatus"
 	status.custom_minimum_size = Vector2(430, 92)
 	status.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	status.size_flags_horizontal = Control.SIZE_FILL
 	status.add_theme_stylebox_override("panel", _panel_style(PANEL_COLOR, 14))
 	row.add_child(status)
+	_status_panel = status
 	_gameplay_input_regions.append(status)
 
 	var status_column := VBoxContainer.new()
@@ -418,6 +692,7 @@ func _build_top_bar() -> void:
 	_level_index_label.add_theme_color_override("font_color", ACCENT)
 	_level_index_label.add_theme_font_size_override("font_size", 12)
 	_level_index_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_level_index_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	status_header.add_child(_level_index_label)
 
 	_level_select_button = Button.new()
@@ -430,12 +705,23 @@ func _build_top_bar() -> void:
 	_level_select_button.custom_minimum_size = Vector2(82, 44)
 	_level_select_button.pressed.connect(func() -> void: level_select_pressed.emit())
 	status_header.add_child(_level_select_button)
+	_multi_face_mode_button = Button.new()
+	_multi_face_mode_button.name = "MultiFaceModeButton"
+	_multi_face_mode_button.text = "6-SIDE"
+	_multi_face_mode_button.tooltip_text = "Play the multi-face 3D demonstrations"
+	_multi_face_mode_button.focus_mode = Control.FOCUS_NONE
+	_multi_face_mode_button.custom_minimum_size = Vector2(68, 44)
+	_style_button(_multi_face_mode_button, Color(0.83, 0.90, 0.84, 0.075), ACCENT)
+	_multi_face_mode_button.add_theme_font_size_override("font_size", 11)
+	_multi_face_mode_button.pressed.connect(func() -> void: multi_face_mode_pressed.emit())
+	status_header.add_child(_multi_face_mode_button)
 
 	var journal_button := Button.new()
 	journal_button.name = "JournalButton"
 	journal_button.text = "JOURNAL"
 	journal_button.focus_mode = Control.FOCUS_NONE
 	journal_button.custom_minimum_size = Vector2(92, 44)
+	_journal_button = journal_button
 	_style_button(journal_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
 	journal_button.add_theme_font_size_override("font_size", 12)
 	journal_button.pressed.connect(func() -> void: journal_pressed.emit())
@@ -483,8 +769,10 @@ func _build_top_bar() -> void:
 	status_column.add_child(_progress)
 
 	var spacer := Control.new()
+	spacer.name = "ActionSpacer"
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
+	_action_spacer = spacer
 
 	var actions := GridContainer.new()
 	actions.name = "Actions"
@@ -493,6 +781,7 @@ func _build_top_bar() -> void:
 	actions.add_theme_constant_override("v_separation", 8)
 	actions.size_flags_horizontal = Control.SIZE_SHRINK_END
 	row.add_child(actions)
+	_actions_grid = actions
 	_gameplay_input_regions.append(actions)
 
 	var recenter := Button.new()
@@ -532,19 +821,53 @@ func _build_top_bar() -> void:
 	_haptics_button.pressed.connect(func() -> void: haptics_toggle_pressed.emit())
 	actions.add_child(_haptics_button)
 
+	_reduced_motion_button = Button.new()
+	_reduced_motion_button.name = "ReducedMotionButton"
+	_reduced_motion_button.text = "Reduce motion OFF"
+	_reduced_motion_button.focus_mode = Control.FOCUS_NONE
+	_reduced_motion_button.custom_minimum_size = Vector2(124, 52)
+	_reduced_motion_button.tooltip_text = "Reduce camera nudges and particle effects"
+	_style_button(_reduced_motion_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
+	_reduced_motion_button.pressed.connect(func() -> void: reduced_motion_toggle_pressed.emit())
+	actions.add_child(_reduced_motion_button)
+
+	_accessibility_button = Button.new()
+	_accessibility_button.name = "AccessibilityButton"
+	_accessibility_button.text = "Accessibility"
+	_accessibility_button.focus_mode = Control.FOCUS_NONE
+	_accessibility_button.custom_minimum_size = Vector2(124, 52)
+	_accessibility_button.tooltip_text = "Accessibility options"
+	_style_button(_accessibility_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
+	_accessibility_button.pressed.connect(func() -> void: accessibility_pressed.emit())
+	actions.add_child(_accessibility_button)
+
 	var instruction_panel := PanelContainer.new()
 	instruction_panel.name = "Instruction"
 	instruction_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	instruction_panel.position = Vector2(22, -54)
+	instruction_panel.position = Vector2(22, -72)
 	instruction_panel.add_theme_stylebox_override("panel", _panel_style(Color("#17262A"), 10))
 	instruction_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(instruction_panel)
+	_instruction_panel = instruction_panel
+
+	var instruction_column := VBoxContainer.new()
+	instruction_column.add_theme_constant_override("separation", 3)
+	instruction_panel.add_child(instruction_column)
+	var orbit_hint := Label.new()
+	orbit_hint.name = "OrbitHint"
+	orbit_hint.text = "Swipe horizontally or vertically to orbit · pinch to zoom"
+	orbit_hint.add_theme_color_override("font_color", MUTED_TEXT)
+	orbit_hint.add_theme_font_size_override("font_size", 11)
+	orbit_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	orbit_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	instruction_column.add_child(orbit_hint)
 
 	_instruction_label = Label.new()
 	_instruction_label.text = "Follow an arrow to an open edge to clear a cube."
 	_instruction_label.add_theme_color_override("font_color", MUTED_TEXT)
-	_instruction_label.add_theme_font_size_override("font_size", 14)
-	instruction_panel.add_child(_instruction_label)
+	_instruction_label.add_theme_font_size_override("font_size", 12)
+	_instruction_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	instruction_column.add_child(_instruction_label)
 
 
 func _build_complete_panel() -> void:
@@ -592,6 +915,14 @@ func _build_complete_panel() -> void:
 	_complete_body.add_theme_color_override("font_color", MUTED_TEXT)
 	_complete_body.add_theme_font_size_override("font_size", 17)
 	box.add_child(_complete_body)
+
+	_complete_mastery_label = Label.new()
+	_complete_mastery_label.name = "CompletionMastery"
+	_complete_mastery_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_complete_mastery_label.add_theme_color_override("font_color", ACCENT)
+	_complete_mastery_label.add_theme_font_size_override("font_size", 20)
+	_complete_mastery_label.visible = false
+	box.add_child(_complete_mastery_label)
 
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 12)
@@ -646,6 +977,7 @@ func _build_journal_overlay() -> void:
 	panel.custom_minimum_size = Vector2(720, 540)
 	panel.add_theme_stylebox_override("panel", _panel_style(OVERLAY_PANEL_COLOR, 20))
 	center.add_child(panel)
+	_journal_panel = panel
 
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 12)
@@ -698,6 +1030,15 @@ func _build_journal_overlay() -> void:
 		daily_play_pressed.emit()
 	)
 	daily_box.add_child(_daily_play_button)
+	_daily_share_button = Button.new()
+	_daily_share_button.name = "ShareDailyResultButton"
+	_daily_share_button.text = "Copy Daily Result"
+	_daily_share_button.custom_minimum_size = Vector2(210, 44)
+	_daily_share_button.focus_mode = Control.FOCUS_NONE
+	_daily_share_button.visible = false
+	_style_button(_daily_share_button, Color(0.83, 0.90, 0.84, 0.09), TEXT_COLOR)
+	_daily_share_button.pressed.connect(func() -> void: daily_share_pressed.emit())
+	daily_box.add_child(_daily_share_button)
 
 	var stats_heading := Label.new()
 	stats_heading.text = "YOUR RECORD"
@@ -724,6 +1065,217 @@ func _build_journal_overlay() -> void:
 	scroll.add_child(_journal_achievements)
 
 
+func _build_accessibility_overlay() -> void:
+	_accessibility_root = Control.new()
+	_accessibility_root.name = "AccessibilityOptions"
+	_accessibility_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_accessibility_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_accessibility_root.visible = false
+	add_child(_accessibility_root)
+	var dim := ColorRect.new()
+	dim.color = Color(0.025, 0.045, 0.05, 0.92)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_accessibility_root.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_accessibility_root.add_child(center)
+	var panel := PanelContainer.new()
+	panel.name = "AccessibilityPanel"
+	panel.custom_minimum_size = Vector2(460, 300)
+	panel.add_theme_stylebox_override("panel", _panel_style(OVERLAY_PANEL_COLOR, 18))
+	center.add_child(panel)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 12)
+	panel.add_child(content)
+	var heading := Label.new()
+	heading.text = "ACCESSIBILITY"
+	heading.add_theme_color_override("font_color", ACCENT)
+	heading.add_theme_font_size_override("font_size", 24)
+	content.add_child(heading)
+	_palette_toggle_button = Button.new()
+	_palette_toggle_button.name = "HighContrastPaletteButton"
+	_palette_toggle_button.custom_minimum_size.y = 48
+	_palette_toggle_button.focus_mode = Control.FOCUS_NONE
+	_style_button(_palette_toggle_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
+	_palette_toggle_button.pressed.connect(func() -> void:
+		_high_contrast_palette_enabled = not _high_contrast_palette_enabled
+		_update_accessibility_labels()
+		high_contrast_palette_toggled.emit(_high_contrast_palette_enabled)
+	)
+	content.add_child(_palette_toggle_button)
+	_large_text_toggle_button = Button.new()
+	_large_text_toggle_button.name = "LargeTextButton"
+	_large_text_toggle_button.custom_minimum_size.y = 48
+	_large_text_toggle_button.focus_mode = Control.FOCUS_NONE
+	_style_button(_large_text_toggle_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
+	_large_text_toggle_button.pressed.connect(func() -> void:
+		_large_text_enabled = not _large_text_enabled
+		set_large_text_enabled(_large_text_enabled)
+		_update_accessibility_labels()
+		large_text_toggled.emit(_large_text_enabled)
+	)
+	content.add_child(_large_text_toggle_button)
+	var replay_tutorial := Button.new()
+	replay_tutorial.name = "ReplayTutorialButton"
+	replay_tutorial.text = "Replay the controls tutorial"
+	replay_tutorial.custom_minimum_size.y = 46
+	replay_tutorial.focus_mode = Control.FOCUS_NONE
+	_style_button(replay_tutorial, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
+	replay_tutorial.pressed.connect(func() -> void:
+		_accessibility_root.visible = false
+		tutorial_replay_pressed.emit()
+	)
+	content.add_child(replay_tutorial)
+	var close := Button.new()
+	close.name = "CloseAccessibility"
+	close.text = "Close"
+	close.custom_minimum_size.y = 44
+	close.focus_mode = Control.FOCUS_NONE
+	_style_button(close, Color(0.83, 0.90, 0.84, 0.09), TEXT_COLOR)
+	close.pressed.connect(func() -> void: _accessibility_root.visible = false)
+	content.add_child(close)
+	_update_accessibility_labels()
+
+
+func show_accessibility(high_contrast_enabled: bool, large_text_enabled: bool) -> void:
+	_high_contrast_palette_enabled = high_contrast_enabled
+	_large_text_enabled = large_text_enabled
+	_update_accessibility_labels()
+	_accessibility_root.visible = true
+	_apply_large_text_overrides(_accessibility_root)
+
+
+func _update_accessibility_labels() -> void:
+	if _palette_toggle_button != null:
+		_palette_toggle_button.text = "Color-blind friendly palette: %s" % ("ON" if _high_contrast_palette_enabled else "OFF")
+	if _large_text_toggle_button != null:
+		_large_text_toggle_button.text = "Larger text: %s" % ("ON" if _large_text_enabled else "OFF")
+
+
+func set_large_text_enabled(enabled: bool) -> void:
+	_large_text_enabled = enabled
+	_apply_large_text_overrides(self)
+
+
+func _apply_large_text_overrides(node: Node) -> void:
+	if node is Control:
+		var control := node as Control
+		var key := str(control.get_instance_id())
+		if not _base_font_sizes.has(key):
+			var inherited_size := control.get_theme_font_size("font_size")
+			_base_font_sizes[key] = maxi(10, inherited_size - (3 if _large_text_enabled else 0))
+		var base_size := int(_base_font_sizes[key])
+		control.add_theme_font_size_override("font_size", base_size + (3 if _large_text_enabled else 0))
+	for child in node.get_children():
+		_apply_large_text_overrides(child)
+
+
+func _build_tutorial_overlay() -> void:
+	_tutorial_root = Control.new()
+	_tutorial_root.name = "FirstRunTutorial"
+	_tutorial_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tutorial_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_tutorial_root.visible = false
+	add_child(_tutorial_root)
+	var dim := ColorRect.new()
+	dim.color = Color(0.025, 0.045, 0.05, 0.88)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tutorial_root.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tutorial_root.add_child(center)
+	var panel := PanelContainer.new()
+	panel.name = "TutorialPanel"
+	panel.custom_minimum_size = Vector2(560, 330)
+	panel.add_theme_stylebox_override("panel", _panel_style(OVERLAY_PANEL_COLOR, 20))
+	center.add_child(panel)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 16)
+	panel.add_child(content)
+	var title := Label.new()
+	title.text = "WELCOME TO CUBE AWAY"
+	title.add_theme_color_override("font_color", ACCENT)
+	title.add_theme_font_size_override("font_size", 13)
+	content.add_child(title)
+	_tutorial_title_label = title
+	_tutorial_step_label = Label.new()
+	_tutorial_step_label.name = "TutorialStepTitle"
+	_tutorial_step_label.add_theme_color_override("font_color", TEXT_COLOR)
+	_tutorial_step_label.add_theme_font_size_override("font_size", 26)
+	content.add_child(_tutorial_step_label)
+	_tutorial_body_label = Label.new()
+	_tutorial_body_label.name = "TutorialStepBody"
+	_tutorial_body_label.custom_minimum_size.y = 90
+	_tutorial_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tutorial_body_label.add_theme_color_override("font_color", MUTED_TEXT)
+	_tutorial_body_label.add_theme_font_size_override("font_size", 17)
+	content.add_child(_tutorial_body_label)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 10)
+	content.add_child(buttons)
+	var skip := Button.new()
+	skip.name = "SkipTutorialButton"
+	skip.text = "Skip"
+	skip.custom_minimum_size = Vector2(100, 48)
+	skip.focus_mode = Control.FOCUS_NONE
+	_style_button(skip, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
+	skip.pressed.connect(complete_tutorial)
+	buttons.add_child(skip)
+	_tutorial_next_button = Button.new()
+	_tutorial_next_button.name = "NextTutorialButton"
+	_tutorial_next_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tutorial_next_button.custom_minimum_size.y = 48
+	_tutorial_next_button.focus_mode = Control.FOCUS_NONE
+	_style_button(_tutorial_next_button, ACCENT, Color("#172322"))
+	_tutorial_next_button.pressed.connect(_advance_tutorial)
+	buttons.add_child(_tutorial_next_button)
+
+
+func show_tutorial(multi_face_mode: bool = false) -> void:
+	_tutorial_is_multi_face = multi_face_mode
+	_tutorial_steps = MULTI_FACE_TUTORIAL_STEPS if multi_face_mode else TUTORIAL_STEPS
+	_tutorial_title_label.text = "MULTI-FACE MODE" if multi_face_mode else "WELCOME TO CUBE AWAY"
+	_tutorial_step = 0
+	_render_tutorial_step()
+	_tutorial_root.visible = true
+	_apply_large_text_overrides(_tutorial_root)
+
+
+func _advance_tutorial() -> void:
+	if _tutorial_step + 1 >= _tutorial_steps.size():
+		complete_tutorial()
+		return
+	_tutorial_step += 1
+	_render_tutorial_step()
+
+
+func _render_tutorial_step() -> void:
+	var step: Dictionary = _tutorial_steps[_tutorial_step]
+	_tutorial_step_label.text = str(step.title)
+	_tutorial_body_label.text = str(step.body)
+	_tutorial_next_button.text = "Start playing" if _tutorial_step == _tutorial_steps.size() - 1 else "Next"
+
+
+func complete_tutorial() -> void:
+	if _tutorial_root == null or not _tutorial_root.visible:
+		return
+	_tutorial_root.visible = false
+	if _tutorial_is_multi_face:
+		multi_face_tutorial_completed.emit()
+	else:
+		tutorial_completed.emit()
+	_tutorial_is_multi_face = false
+
+
+func show_share_feedback(copied: bool) -> void:
+	if _daily_detail_label != null:
+		_daily_detail_label.text += "\nResult copied. Paste it into any chat to share." if copied else "\nCould not copy the result on this device."
+
+
 func show_journal(daily_level_index: int, stats: Dictionary, today_complete: bool) -> void:
 	if _journal_root == null:
 		return
@@ -737,6 +1289,7 @@ func show_journal(daily_level_index: int, stats: Dictionary, today_complete: boo
 		"\nAlready completed today. Replay any time." if today_complete else "\nNo timer, streak, or penalty. Play whenever you like.",
 	]
 	_daily_play_button.text = "Replay Today’s Puzzle" if today_complete else "Play Today’s Puzzle"
+	_daily_share_button.visible = today_complete
 	_journal_stats_label.text = "%d / %d campaign levels   ·   %d daily puzzles\n%d cubes cleared   ·   %d total clears" % [
 		int(stats.get("unique_campaign_clears", 0)),
 		LevelCatalog.get_level_count(),
@@ -765,6 +1318,7 @@ func show_journal(daily_level_index: int, stats: Dictionary, today_complete: boo
 		row.add_child(description)
 		_journal_achievements.add_child(row)
 	_journal_root.visible = true
+	_apply_large_text_overrides(_journal_root)
 
 
 func _build_level_select_overlay() -> void:
@@ -791,6 +1345,7 @@ func _build_level_select_overlay() -> void:
 	panel.custom_minimum_size = Vector2(880, 570)
 	panel.add_theme_stylebox_override("panel", _panel_style(OVERLAY_PANEL_COLOR, 18))
 	center.add_child(panel)
+	_level_select_panel = panel
 
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 10)
@@ -822,9 +1377,11 @@ func _build_level_select_overlay() -> void:
 	content.add_child(_chapter_header)
 
 	var tabs := GridContainer.new()
+	tabs.name = "ChapterTabs"
 	tabs.columns = LevelCatalog.get_chapter_count()
 	tabs.add_theme_constant_override("h_separation", 8)
 	content.add_child(tabs)
+	_level_tabs = tabs
 	for chapter_index in LevelCatalog.get_chapter_count():
 		var chapter_button := Button.new()
 		chapter_button.text = "%02d  %s" % [chapter_index + 1, LevelCatalog.get_chapter_name(chapter_index)]
@@ -841,6 +1398,7 @@ func _build_level_select_overlay() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.custom_minimum_size = Vector2(820, 320)
 	content.add_child(scroll)
+	_levels_scroll = scroll
 
 	_level_grid = GridContainer.new()
 	_level_grid.name = "LevelGrid"
@@ -854,6 +1412,75 @@ func _build_level_select_overlay() -> void:
 	_chapter_progress_label.add_theme_color_override("font_color", MUTED_TEXT)
 	_chapter_progress_label.add_theme_font_size_override("font_size", 13)
 	content.add_child(_chapter_progress_label)
+
+
+func _build_multi_face_picker() -> void:
+	_multi_face_picker_root = Control.new()
+	_multi_face_picker_root.name = "MultiFacePickerOverlay"
+	_multi_face_picker_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_multi_face_picker_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_multi_face_picker_root.visible = false
+	add_child(_multi_face_picker_root)
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.025, 0.045, 0.05, 0.93)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_multi_face_picker_root.add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_multi_face_picker_root.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.name = "MultiFacePickerPanel"
+	panel.custom_minimum_size = Vector2(420.0, 370.0)
+	panel.add_theme_stylebox_override("panel", _panel_style(OVERLAY_PANEL_COLOR, 18))
+	center.add_child(panel)
+	_multi_face_picker_panel = panel
+
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 12)
+	panel.add_child(content)
+	var title := Label.new()
+	title.text = "CHOOSE A 6-SIDE DEMO"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color", TEXT_COLOR)
+	title.add_theme_font_size_override("font_size", 22)
+	content.add_child(title)
+	var description := Label.new()
+	description.text = "Explore the pack from every side. Campaign progress stays separate."
+	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.add_theme_color_override("font_color", MUTED_TEXT)
+	description.add_theme_font_size_override("font_size", 13)
+	content.add_child(description)
+
+	for demo_index in MultiFaceDemoCatalog.get_demo_count():
+		var demo_button := Button.new()
+		demo_button.name = "MultiFaceDemo%dButton" % (demo_index + 1)
+		demo_button.text = "%02d  %s" % [demo_index + 1, MultiFaceDemoCatalog.DEMO_NAMES[demo_index]]
+		demo_button.custom_minimum_size = Vector2(0.0, 48.0)
+		demo_button.focus_mode = Control.FOCUS_NONE
+		_style_button(demo_button, Color(0.83, 0.90, 0.84, 0.09), TEXT_COLOR)
+		demo_button.pressed.connect(_select_multi_face_demo.bind(demo_index))
+		content.add_child(demo_button)
+
+	var close := Button.new()
+	close.name = "CloseMultiFacePicker"
+	close.text = "CLOSE"
+	close.custom_minimum_size = Vector2(0.0, 42.0)
+	close.focus_mode = Control.FOCUS_NONE
+	_style_button(close, Color(0.83, 0.90, 0.84, 0.05), MUTED_TEXT)
+	close.pressed.connect(close_multi_face_picker)
+	content.add_child(close)
+
+
+func _select_multi_face_demo(demo_index: int) -> void:
+	if _multi_face_picker_root != null:
+		_multi_face_picker_root.visible = false
+	multi_face_demo_selected.emit(demo_index)
 
 
 func show_level_select(highest_unlocked: int, current_level: int) -> void:
@@ -890,7 +1517,11 @@ func _refresh_level_select() -> void:
 			continue
 		var level_button := Button.new()
 		level_button.name = "Level%03d" % (level_index + 1)
-		level_button.custom_minimum_size = Vector2(148, 62)
+		var tile_width := 148.0
+		if _portrait_layout:
+			var columns := maxi(1, _level_grid.columns)
+			tile_width = maxf(100.0, (_level_select_panel.custom_minimum_size.x - 64.0 - float(columns - 1) * 8.0) / float(columns))
+		level_button.custom_minimum_size = Vector2(tile_width, 62)
 		level_button.focus_mode = Control.FOCUS_NONE
 		level_button.add_theme_font_size_override("font_size", 13)
 		var short_difficulty := _difficulty_abbreviation(definition.difficulty_name)

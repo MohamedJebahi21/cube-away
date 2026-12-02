@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/game/game_manager.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/game/board.gd" id="2_board"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/input/tap_orbit_input.gd" id="4_input"]
 [ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="5_hud"]
 [ext_resource type="Shader" path="res://shaders/orbit_sky.gdshader" id="6_sky"]
+[ext_resource type="Script" path="res://scripts/visuals/living_room_backdrop.gd" id="7_room"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("6_sky")
@@ -49,6 +50,9 @@ rotation_degrees = Vector3(-18, 138, 0)
 light_color = Color(0.48, 0.69, 0.69, 1)
 light_energy = 0.42
 shadow_enabled = false
+
+[node name="LivingRoomBackdrop" type="Node3D" parent="."]
+script = ExtResource("7_room")
 
 [node name="Board" type="Node3D" parent="."]
 script = ExtResource("2_board")

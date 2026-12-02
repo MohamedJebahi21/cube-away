@@ -54,5 +54,6 @@ func _show_interstitial() -> void:
 
 
 func _show_rewarded() -> void:
-	# Plugin hook placeholder
-	rewarded_hint_completed.emit()
+	# A provider must emit completion only from its verified reward callback.
+	# Keep this inert until a real rewarded-ad plugin is connected.
+	return

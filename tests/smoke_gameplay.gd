@@ -25,6 +25,13 @@ func _run() -> void:
 		print("RESULT: could not configure isolated test storage")
 		quit(2)
 		return
+	SaveManager.save_setting(SaveManager.KEY_TUTORIAL_COMPLETED, false)
+	_check(int(ProjectSettings.get_setting("display/window/handheld/orientation")) == 1, "Android defaults to portrait orientation")
+	_check(
+		int(ProjectSettings.get_setting("display/window/size/viewport_width")) == 720
+			and int(ProjectSettings.get_setting("display/window/size/viewport_height")) == 1280,
+		"base viewport uses portrait 720 by 1280 dimensions"
+	)
 	var packed: PackedScene = load("res://scenes/main.tscn")
 	var main := packed.instantiate()
 	root.add_child(main)
@@ -33,12 +40,15 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	await process_frame
+	_test_tutorial(main.get_node("HUD") as HUD)
 
 	var board: Board = main.get_node("Board")
 	var hud: HUD = main.get_node("HUD")
 	_choose_move_fixtures(board)
 	_test_level_selector(hud)
-	_test_hud_input_ownership(main, hud, board)
+	await _test_hud_input_ownership(main, hud, board)
+	await _test_multi_face_mode_flow(main, hud, board)
+	_test_removal_audio_pitch(main)
 	await _test_player_journal(main, hud, board)
 
 	_check(board.has_grid(), "board built a puzzle grid")
@@ -56,9 +66,20 @@ func _run() -> void:
 		"blocked cube stays on the board and only reacts with feedback"
 	)
 
+	var removed_view := board.view_at(_free_cell)
+	var collider := removed_view.get_node("Body/CollisionShape3D") as CollisionShape3D
+	var view_position := removed_view.position
+	var view_scale := removed_view.scale
+	var collider_transform := collider.transform
 	var removed_result := board.request_remove(_free_cell)
 	_check(removed_result == PuzzleGrid.RemovalResult.OK, "free cube is removed")
 	_check(board.remaining_count() == 9, "counter drops to 9 after removal")
+	_check(
+		removed_view.position == view_position
+			and removed_view.scale == view_scale
+			and collider.transform == collider_transform,
+		"removal presentation leaves the cube and collider transforms unchanged"
+	)
 
 	# Give the fly-out tween time to finish and free its node.
 	await create_timer(0.8).timeout
@@ -77,6 +98,11 @@ func _run() -> void:
 				progress = true
 	_check(board.remaining_count() == 0, "greedy clear empties the board (%d cubes removed)" % removed_total)
 	_check(hud.is_complete_visible(), "level-complete overlay is shown when the board is empty")
+	var mastery_label := hud.find_child("CompletionMastery", true, false) as Label
+	_check(
+		mastery_label != null and mastery_label.visible and mastery_label.text.contains("★★★"),
+		"completion overlay displays the non-blocking mastery rating"
+	)
 
 	await process_frame
 	# Let the short procedural completion cue finish so the headless runner exits
@@ -111,6 +137,13 @@ func _test_player_journal(main: Node3D, hud: HUD, board: Board) -> void:
 	_check(journal_close != null and hud.blocks_gameplay_input_at(journal_close.get_global_rect().get_center()), "journal close control owns input")
 	_check(daily_play != null and hud.blocks_gameplay_input_at(daily_play.get_global_rect().get_center()), "journal daily-play control owns input")
 	_check(daily_index >= 0 and daily_index <= unlocked, "daily puzzle respects current unlock progress")
+	var share_text := PlayerRecords.daily_share_text(PlayerRecords.current_date_key(), daily_index + 1)
+	_check(share_text.contains("Daily Challenge") and share_text.contains("Level %d" % (daily_index + 1)), "daily result generates a spoiler-free share message")
+	SaveManager.record_completion(daily_index, LevelCatalog.get_level(daily_index).cubes.size(), true, PlayerRecords.current_date_key())
+	hud.show_journal(daily_index, SaveManager.player_stats(), true)
+	var share_button := hud.find_child("ShareDailyResultButton", true, false) as Button
+	_check(share_button != null and share_button.visible, "completed daily puzzle exposes the copy-result action")
+	_check(share_button != null and hud.blocks_gameplay_input_at(share_button.get_global_rect().get_center()), "share-result action owns its touch area")
 	hud.hide_journal()
 	main.call("_on_daily_play_pressed")
 	_check(bool(main.get("_is_daily_challenge")), "daily puzzle starts as a separate play mode")
@@ -147,8 +180,10 @@ func _test_level_selector(hud: HUD) -> void:
 func _test_hud_input_ownership(main: Node3D, hud: HUD, board: Board) -> void:
 	await process_frame
 	var control_names: Array[String] = [
-		"LevelSelectButton", "JournalButton", "RecenterButton", "RestartButton", "HintButton", "SoundButton", "HapticsButton",
+		"LevelSelectButton", "JournalButton", "RecenterButton", "RestartButton", "HintButton", "SoundButton", "HapticsButton", "ReducedMotionButton", "AccessibilityButton",
 	]
+	var mode_button := hud.find_child("MultiFaceModeButton", true, false) as Control
+	_check(mode_button != null and hud.blocks_gameplay_input_at(mode_button.get_global_rect().get_center()), "MultiFaceModeButton region blocks board gestures")
 	for control_name in control_names:
 		var control := hud.find_child(control_name, true, false) as Control
 		if control == null:
@@ -163,7 +198,7 @@ func _test_hud_input_ownership(main: Node3D, hud: HUD, board: Board) -> void:
 	var tap_count := [0]
 	var tap_handler := func(_position: Vector2) -> void: tap_count[0] += 1
 	pointer.tap_requested.connect(tap_handler)
-	var yaw_before := (main.get_node("CameraRig") as OrbitCamera)._yaw_target
+	var orientation_before := (main.get_node("CameraRig") as OrbitCamera).get_target_orientation()
 	for control_name in control_names:
 		var control := hud.find_child(control_name, true, false) as Control
 		if control == null:
@@ -172,7 +207,71 @@ func _test_hud_input_ownership(main: Node3D, hud: HUD, board: Board) -> void:
 		root.push_input(_touch(0, point, true), true)
 		root.push_input(_touch(0, point, false), true)
 	_check(tap_count[0] == 0, "taps on major HUD controls never emit cube taps")
-	_check(is_equal_approx((main.get_node("CameraRig") as OrbitCamera)._yaw_target, yaw_before), "HUD touches never rotate camera")
+	_check((main.get_node("CameraRig") as OrbitCamera).get_target_orientation().is_equal_approx(orientation_before), "HUD touches never rotate camera")
+	var reduced_motion_button := hud.find_child("ReducedMotionButton", true, false) as Button
+	var camera_rig := main.get_node("CameraRig") as OrbitCamera
+	if reduced_motion_button != null:
+		reduced_motion_button.emit_signal("pressed")
+	_check(
+		reduced_motion_button != null
+			and board.reduced_motion_enabled
+			and camera_rig.reduced_motion_enabled
+			and bool(SaveManager.load_progress().get("reduced_motion_enabled", false)),
+		"Reduce motion control updates the game and persists its setting"
+	)
+	if reduced_motion_button != null:
+		reduced_motion_button.emit_signal("pressed")
+	_check(not board.reduced_motion_enabled and not camera_rig.reduced_motion_enabled, "Reduce motion can be turned off again")
+	var accessibility_button := hud.find_child("AccessibilityButton", true, false) as Button
+	if accessibility_button != null:
+		accessibility_button.emit_signal("pressed")
+	var accessibility := hud.find_child("AccessibilityOptions", true, false) as Control
+	_check(accessibility != null and accessibility.visible, "accessibility options open as an input-blocking modal")
+	var palette_button := hud.find_child("HighContrastPaletteButton", true, false) as Button
+	var large_text_button := hud.find_child("LargeTextButton", true, false) as Button
+	var palette_cell := board.cells_in_play()[0]
+	var original_color := (board.view_at(palette_cell) as CubeView).removal_color()
+	if palette_button != null:
+		palette_button.emit_signal("pressed")
+	_check(
+		palette_button != null
+			and (board.view_at(palette_cell) as CubeView).removal_color() != original_color
+			and bool(SaveManager.load_progress().get("high_contrast_palette_enabled", false)),
+		"color-blind friendly palette changes cube colors and persists"
+	)
+	if large_text_button != null:
+		large_text_button.emit_signal("pressed")
+	_check(
+		large_text_button != null
+			and bool(hud.get("_large_text_enabled"))
+			and bool(SaveManager.load_progress().get("large_text_enabled", false)),
+		"larger text applies across the HUD and persists"
+	)
+	var accessibility_close := hud.find_child("CloseAccessibility", true, false) as Button
+	if accessibility_close != null:
+		accessibility_close.emit_signal("pressed")
+	hud.call("_apply_responsive_layout_for_size", Vector2(360, 800))
+	_check(
+		(hud.get("_status_panel") as Control).get_parent() == hud.get("_portrait_top_column")
+			and (hud.get("_level_grid") as GridContainer).columns == 2
+			and (hud.get("_level_tabs") as GridContainer).columns == 2,
+		"portrait layout stacks controls and adapts the level selector grids"
+	)
+	_check(
+		(hud.get("_level_select_panel") as Control).custom_minimum_size.x < 360,
+		"portrait modal fits within a narrow phone viewport"
+	)
+	var multi_face_picker_panel := hud.find_child("MultiFacePickerPanel", true, false) as Control
+	_check(
+		multi_face_picker_panel != null and multi_face_picker_panel.custom_minimum_size.x <= 328.0,
+		"multi-face picker adapts to a narrow phone viewport"
+	)
+	hud.call("_apply_responsive_layout_for_size", Vector2(1280, 720))
+	_check(
+		(hud.get("_status_panel") as Control).get_parent() == hud.get("_landscape_top_row")
+			and (hud.get("_level_grid") as GridContainer).columns == 5,
+		"landscape layout restores the wide control and level-grid arrangement"
+	)
 	hud.show_journal(SaveManager.daily_challenge_level(int(main.get("_highest_unlocked"))), SaveManager.player_stats(), false)
 	root.push_input(_touch(0, target, true), true)
 	root.push_input(_touch(0, target, false), true)
@@ -194,6 +293,108 @@ func _test_hud_input_ownership(main: Node3D, hud: HUD, board: Board) -> void:
 	_check(free_cubes.size() > 0, "Level 1 has free cubes to hint")
 	var hinted_view := board.view_at(free_cubes[0].cell)
 	_check(hinted_view != null and hinted_view.is_hint_active(), "HintButton activates gold hint state on free cube")
+	_check(
+		(hud.get("_instruction_label") as Label).text.contains(Directions.name_of(board._grid.get_cube(free_cubes[0].cell).exit_dir)),
+		"hint explains the cube’s clear exit direction"
+	)
+
+
+func _test_tutorial(hud: HUD) -> void:
+	var tutorial := hud.find_child("FirstRunTutorial", true, false) as Control
+	_check(tutorial != null and tutorial.visible, "first launch opens the controls tutorial")
+	_check(hud.blocks_gameplay_input_at(Vector2(640.0, 360.0)), "tutorial modal owns gameplay input")
+	var next_button := hud.find_child("NextTutorialButton", true, false) as Button
+	for step in 3:
+		if next_button != null:
+			next_button.emit_signal("pressed")
+	_check(
+		next_button != null and next_button.text == "Start playing",
+		"tutorial presents four navigable learning steps"
+	)
+	if next_button != null:
+		next_button.emit_signal("pressed")
+	_check(tutorial != null and not tutorial.visible, "tutorial closes after the player finishes")
+	_check(bool(SaveManager.load_progress().get("tutorial_completed", false)), "tutorial completion persists for next launch")
+
+
+func _test_multi_face_mode_flow(main: Node3D, hud: HUD, board: Board) -> void:
+	var manager := main
+	var original_progress := SaveManager.load_progress()
+	hud.close_level_select()
+	var mode_button := hud.find_child("MultiFaceModeButton", true, false) as Button
+	_check(mode_button != null, "multi-face demo entry is present in the HUD")
+	if mode_button == null:
+		return
+	mode_button.emit_signal("pressed")
+	await process_frame
+	_check(hud.is_multi_face_picker_visible(), "multi-face entry opens a dedicated demo picker")
+	_check(hud.blocks_gameplay_input_at(Vector2(640.0, 360.0)), "multi-face picker owns board input")
+	var first_demo_button := hud.find_child("MultiFaceDemo1Button", true, false) as Button
+	if first_demo_button != null:
+		first_demo_button.emit_signal("pressed")
+	await process_frame
+	await physics_frame
+	_check(board.is_multi_face_mode(), "demo entry loads a separate multi-face level")
+	_check(board.total_count() == MultiFaceDemoCatalog.get_level(0).cubes.size(), "demo board uses its hand-authored level data")
+	_check(hud.is_tutorial_visible(), "first entry opens the multi-face tutorial")
+	_check(hud._tutorial_step_label.text.contains("face"), "multi-face tutorial explains outer-face arrows")
+	hud.complete_tutorial()
+	var demo_definition := MultiFaceDemoCatalog.get_level(0)
+	var arrow_matches := true
+	for cube in demo_definition.cubes:
+		var view := board.view_at(cube.cell)
+		var badge := view.get_node("Visual/ExitBadge") as Node3D if view != null else null
+		if badge == null or not badge.global_basis.z.normalized().is_equal_approx(Vector3(cube.exit_vector())) or not badge.global_basis.y.normalized().is_equal_approx(Vector3(Directions.vector(cube.arrow_face))):
+			arrow_matches = false
+	_check(arrow_matches, "each demo arrow sits on its authored face and points in world space")
+	var backdrop := main.get_node("LivingRoomBackdrop") as Node3D
+	var floor_surface := backdrop.find_child("Warm oak floor", true, false) as MeshInstance3D
+	_check(floor_surface != null and not floor_surface.visible, "living-room floor hides while underside views are enabled")
+
+	await _clear_current_board(board)
+	_check(board.remaining_count() == 0 and hud.is_complete_visible(), "solving the demo shows its completion panel without campaign progress")
+	for expected_demo_index in [1, 2]:
+		var next_demo := hud.find_child("NextLevelButton", true, false) as Button
+		if next_demo != null and next_demo.visible:
+			next_demo.emit_signal("pressed")
+			await process_frame
+		_check(int(manager.get("_active_demo_index")) == expected_demo_index and board.is_multi_face_mode(), "completion advances to demo %d" % (expected_demo_index + 1))
+		await _clear_current_board(board)
+	_check(board.remaining_count() == 0 and hud.is_complete_visible(), "all three hand-authored demos remain fully clearable")
+	manager.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await process_frame
+	_check(not board.is_multi_face_mode(), "back from the final demo returns to the campaign")
+	_check(floor_surface != null and floor_surface.visible, "campaign view restores the living-room floor")
+	var restored_progress := SaveManager.load_progress()
+	_check(
+		int(restored_progress.get("current_level", -1)) == int(original_progress.get("current_level", -2))
+			and int(restored_progress.get("highest_unlocked", -1)) == int(original_progress.get("highest_unlocked", -2)),
+		"multi-face demos do not advance or replace campaign save progress"
+	)
+
+
+func _clear_current_board(board: Board) -> void:
+	var made_progress := true
+	while made_progress and board.remaining_count() > 0:
+		made_progress = false
+		for cell in board.cells_in_play():
+			if board.request_remove(cell) == PuzzleGrid.RemovalResult.OK:
+				made_progress = true
+		await create_timer(0.55).timeout
+
+
+func _test_removal_audio_pitch(main: Node3D) -> void:
+	var audio := main.get("_audio") as AudioManager
+	var player := audio.get("_player_remove") as AudioStreamPlayer
+	_check(player != null, "remove audio player is initialized")
+	if player == null:
+		return
+	audio.play_remove(0)
+	_check(is_equal_approx(player.pitch_scale, 1.0), "first combo removal keeps the base pitch")
+	audio.play_remove(2)
+	_check(is_equal_approx(player.pitch_scale, 1.12), "combo step raises the remove pitch")
+	audio.play_remove(20)
+	_check(is_equal_approx(player.pitch_scale, 1.3), "remove pitch stays within its cap")
 
 
 func _touch(index: int, position: Vector2, pressed: bool) -> InputEventScreenTouch:

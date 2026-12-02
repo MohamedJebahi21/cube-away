@@ -111,9 +111,7 @@ func _run() -> void:
 ## cube centers still select the corresponding 3D collider.
 func _probe_bottom_raycast() -> void:
 	var rig := _main.get_node("CameraRig") as OrbitCamera
-	rig._pitch = deg_to_rad(75.0)
-	rig._pitch_target = rig._pitch
-	rig._apply()
+	rig.set_view_orientation(Basis.from_euler(Vector3(deg_to_rad(75.0), 0.0, 0.0)).get_rotation_quaternion(), true)
 	await physics_frame
 	await physics_frame
 
@@ -128,11 +126,7 @@ func _probe_bottom_raycast() -> void:
 			break
 	_check(found_bottom_hit, "bottom-row cube is ray-pickable from underneath")
 
-	rig._yaw = deg_to_rad(OrbitCamera.DEFAULT_YAW_DEG)
-	rig._yaw_target = rig._yaw
-	rig._pitch = deg_to_rad(OrbitCamera.DEFAULT_PITCH_DEG)
-	rig._pitch_target = rig._pitch
-	rig._apply()
+	rig.reset_view()
 	await physics_frame
 
 
@@ -157,9 +151,7 @@ func _probe_path() -> void:
 ## camera is below the board, then checks safe contact, lockout, and exact reset.
 func _probe_blocked_feedback_underneath() -> void:
 	var rig := _main.get_node("CameraRig") as OrbitCamera
-	rig._pitch = deg_to_rad(75.0)
-	rig._pitch_target = rig._pitch
-	rig._apply()
+	rig.set_view_orientation(Basis.from_euler(Vector3(deg_to_rad(75.0), 0.0, 0.0)).get_rotation_quaternion(), true)
 	await physics_frame
 	await physics_frame
 
