@@ -15,6 +15,7 @@ const TestMasteryRatingScript = preload("res://tests/test_mastery_rating.gd")
 const TestMultiFaceModeScript = preload("res://tests/test_multiface_mode.gd")
 const TestArrowHuntDataScript = preload("res://tests/test_arrow_hunt_data.gd")
 const TestArrowHuntGenerationScript = preload("res://tests/test_arrow_hunt_generation.gd")
+const TestPlayerRecordsScript = preload("res://tests/test_player_records.gd")
 
 
 func _initialize() -> void:
@@ -31,7 +32,7 @@ func _initialize() -> void:
 	failures.append_array(TestCampaignScript.run())
 	failures.append_array(TestRemovalComboScript.run())
 	failures.append_array(TestMasteryRatingScript.run())
-	failures.append_array(TestPlayerRecords.run())
+	failures.append_array(TestPlayerRecordsScript.run())
 
 	print("")
 	if failures.is_empty():

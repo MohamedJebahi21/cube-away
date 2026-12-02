@@ -102,6 +102,7 @@ var _tutorial_next_button: Button = null
 var _daily_share_button: Button = null
 var _performance_metrics_label: Label = null
 var _multi_face_mode_button: Button = null
+var _arrow_hunt_mode_button: Button = null
 var _tutorial_title_label: Label = null
 var _high_contrast_palette_enabled := false
 var _large_text_enabled := false
@@ -166,9 +167,13 @@ func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
 		_status_panel.custom_minimum_size = Vector2(0.0, 92.0)
 		_actions_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_actions_grid.columns = 2
-		_level_select_button.custom_minimum_size = Vector2(74, 44)
-		_journal_button.custom_minimum_size = Vector2(74, 44)
-		_hint_button.custom_minimum_size = Vector2(64, 44)
+		_level_select_button.custom_minimum_size = Vector2(66, 42)
+		_journal_button.custom_minimum_size = Vector2(66, 42)
+		_hint_button.custom_minimum_size = Vector2(58, 42)
+		if _multi_face_mode_button != null:
+			_multi_face_mode_button.custom_minimum_size = Vector2(56, 42)
+		if _arrow_hunt_mode_button != null:
+			_arrow_hunt_mode_button.custom_minimum_size = Vector2(58, 42)
 		_instruction_panel.position = Vector2(16, -82)
 		_instruction_panel.custom_minimum_size.x = maxf(240.0, viewport_size.x - 32.0)
 		_instruction_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -194,6 +199,10 @@ func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
 		_level_select_button.custom_minimum_size = Vector2(82, 44)
 		_journal_button.custom_minimum_size = Vector2(92, 44)
 		_hint_button.custom_minimum_size = Vector2(76, 44)
+		if _multi_face_mode_button != null:
+			_multi_face_mode_button.custom_minimum_size = Vector2(68, 44)
+		if _arrow_hunt_mode_button != null:
+			_arrow_hunt_mode_button.custom_minimum_size = Vector2(74, 44)
 		_instruction_panel.position = Vector2(22, -72)
 		_instruction_panel.custom_minimum_size.x = 0.0
 		for button in [_actions_grid.get_node("RecenterButton"), _actions_grid.get_node("RestartButton"), _sound_button, _haptics_button, _reduced_motion_button, _accessibility_button]:
@@ -717,6 +726,7 @@ func _build_top_bar() -> void:
 	_multi_face_mode_button.pressed.connect(func() -> void: multi_face_mode_pressed.emit())
 	status_header.add_child(_multi_face_mode_button)
 	var arrow_hunt_button := Button.new()
+	_arrow_hunt_mode_button = arrow_hunt_button
 	arrow_hunt_button.name = "ArrowHuntModeButton"
 	arrow_hunt_button.text = "ARROWS"
 	arrow_hunt_button.tooltip_text = "Play the new surface-arrow puzzle mode"

@@ -41,7 +41,7 @@ func setup(p_level: ArrowHuntLevel, p_grid: ArrowHuntGrid) -> void:
 	_stamp_slots_by_arrow.clear()
 	var center := (Vector3(level.shape.bounds_min) + Vector3(level.shape.bounds_max + Vector3i.ONE)) * 0.5
 	position = Vector3(-center.x, 5.5 - center.y, -center.z)
-	_body_material = _material(BODY_COLOR, true)
+	_body_material = _material(BODY_COLOR, false)
 	_arrow_material = _material(ARROW_COLOR, true)
 	_accent_arrow_material = _material(ACCENT_ARROW_COLOR, true)
 	_stamp_material = _material(STAMP_COLOR, true)
@@ -340,9 +340,9 @@ func _material(color: Color, unshaded: bool = false) -> StandardMaterial3D:
 		return _material_cache[cache_key] as StandardMaterial3D
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 1.0
+	material.roughness = 0.85 if not unshaded else 1.0
 	material.metallic = 0.0
-	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	material.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX if not unshaded else BaseMaterial3D.SPECULAR_DISABLED
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if unshaded else BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	if unshaded:
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
