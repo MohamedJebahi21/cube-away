@@ -27,8 +27,8 @@ const KEY_ARROW_HUNT_UNLOCKED_LEVEL := "arrow_hunt_unlocked_level"
 const SECTION_ARROW_HUNT := "arrow_hunt"
 const KEY_ARROW_HUNT_ZEN := "arrow_hunt_zen_mode"
 const KEY_ARROW_HUNT_SKIN := "arrow_hunt_skin"
-const ARROW_HUNT_LEVEL_COUNT := 26
-const ARROW_HUNT_SKIN_UNLOCKS: Array[int] = [0, 5, 15, 30]
+const ARROW_HUNT_LEVEL_COUNT := 36
+const ARROW_HUNT_SKIN_UNLOCKS: Array[int] = [0, 5, 20, 45]
 
 
 static func save_progress(current_level: int, highest_unlocked: int) -> void:

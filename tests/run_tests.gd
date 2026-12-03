@@ -15,6 +15,7 @@ const TestMasteryRatingScript = preload("res://tests/test_mastery_rating.gd")
 const TestMultiFaceModeScript = preload("res://tests/test_multiface_mode.gd")
 const TestArrowHuntDataScript = preload("res://tests/test_arrow_hunt_data.gd")
 const TestArrowHuntGenerationScript = preload("res://tests/test_arrow_hunt_generation.gd")
+const TestFacetedShapesScript = preload("res://tests/test_faceted_shapes.gd")
 const TestPlayerRecordsScript = preload("res://tests/test_player_records.gd")
 
 
@@ -28,6 +29,7 @@ func _initialize() -> void:
 	failures.append_array(TestMultiFaceModeScript.run())
 	failures.append_array(TestArrowHuntDataScript.run())
 	failures.append_array(TestArrowHuntGenerationScript.run())
+	failures.append_array(TestFacetedShapesScript.run())
 	failures.append_array(TestLevel01Script.run())
 	failures.append_array(TestCampaignScript.run())
 	failures.append_array(TestRemovalComboScript.run())
@@ -36,7 +38,7 @@ func _initialize() -> void:
 
 	print("")
 	if failures.is_empty():
-		print("RESULT: all puzzle, campaign, combo, mastery-rating, and player-record tests passed")
+		print("RESULT: all puzzle, campaign, combo, mastery-rating, player-record, and faceted-shapes tests passed")
 		SaveFixture.cleanup()
 		quit(0)
 		return

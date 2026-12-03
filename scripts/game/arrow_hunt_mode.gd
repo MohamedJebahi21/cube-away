@@ -215,12 +215,16 @@ func _select_arrow(screen_position: Vector2) -> void:
 	if hit.is_empty():
 		return
 	var local_position := _renderer.to_local(hit.position)
-	var local_normal: Vector3 = _renderer.global_basis.inverse() * hit.normal
-	var normal := _nearest_cardinal(local_normal)
-	if normal == Vector3i.ZERO:
-		return
-	var plane := _plane_coordinate(local_position, normal)
-	var hit_region: ArrowFaceRegion = PICKING_SCRIPT.find_hit_region(_level.face_regions, normal, plane, local_position)
+	var local_normal: Vector3 = (_renderer.global_basis.inverse() * hit.normal).normalized()
+	var hit_region: ArrowFaceRegion = null
+	if _level.shape.is_faceted:
+		hit_region = PICKING_SCRIPT.find_hit_region_3d(_level.face_regions, local_normal, local_position)
+	else:
+		var normal := _nearest_cardinal(local_normal)
+		if normal == Vector3i.ZERO:
+			return
+		var plane := _plane_coordinate(local_position, normal)
+		hit_region = PICKING_SCRIPT.find_hit_region(_level.face_regions, normal, plane, local_position)
 	if hit_region == null:
 		return
 	var candidates: Array[Dictionary] = []
@@ -263,9 +267,12 @@ func _try_remove(arrow_id: int) -> void:
 	_renderer.refresh_arrows()
 	var flight := _acquire_flying_view(arrow, Color("#10285D"))
 	var region := _renderer.region(arrow.region_id)
-	var direction := Vector3(region.local_u) * arrow.direction_2d.x + Vector3(region.local_v) * arrow.direction_2d.y
+	var u_vec := region.local_u_3d if region.is_faceted else Vector3(region.local_u)
+	var v_vec := region.local_v_3d if region.is_faceted else Vector3(region.local_v)
+	var direction := u_vec * float(arrow.direction_2d.x) + v_vec * float(arrow.direction_2d.y)
+	var spacing := region.cell_spacing if region.is_faceted else 1.0
 	var path_steps := int(outcome.sweep.steps)
-	var end_position := flight.position + direction * (float(path_steps) + 0.85)
+	var end_position := flight.position + direction * (float(path_steps) * spacing + 0.85)
 	if _reduced_motion:
 		flight.visible = false
 	else:
@@ -295,8 +302,11 @@ func _play_blocked_bounce(arrow: SurfaceArrow, sweep: Dictionary) -> void:
 	var region := _renderer.region(arrow.region_id)
 	var view := _acquire_flying_view(arrow, Color("#D86255"))
 	var start := view.position
-	var direction := Vector3(region.local_u) * arrow.direction_2d.x + Vector3(region.local_v) * arrow.direction_2d.y
-	var contact := start + direction * maxf(0.12, float(sweep.steps) - 0.18)
+	var u_vec := region.local_u_3d if region.is_faceted else Vector3(region.local_u)
+	var v_vec := region.local_v_3d if region.is_faceted else Vector3(region.local_v)
+	var direction := u_vec * float(arrow.direction_2d.x) + v_vec * float(arrow.direction_2d.y)
+	var spacing := region.cell_spacing if region.is_faceted else 1.0
+	var contact := start + direction * maxf(0.12, (float(sweep.steps) - 0.18) * spacing)
 	var tween := create_tween()
 	tween.tween_property(view, "position", contact, 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.tween_property(view, "position", start, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -312,7 +322,7 @@ func _on_hint_requested() -> void:
 		return
 	var arrow := _grid.arrow_for_id(free_ids[0])
 	var region := _renderer.region(arrow.region_id)
-	var face_normal := Vector3(region.normal)
+	var face_normal := region.normal_3d if region.is_faceted else Vector3(region.normal)
 	var up := Vector3.UP if absf(face_normal.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
 	_orientation_target = Basis.looking_at(-face_normal, up).get_rotation_quaternion()
 	_audio.play_hint()
@@ -350,7 +360,9 @@ func _set_skin(skin_index: int) -> void:
 
 func _arrow_world_direction(arrow: SurfaceArrow) -> Vector3:
 	var face_region := _renderer.region(arrow.region_id)
-	return (Vector3(face_region.local_u) * arrow.direction_2d.x + Vector3(face_region.local_v) * arrow.direction_2d.y).normalized()
+	var u_vec := face_region.local_u_3d if face_region.is_faceted else Vector3(face_region.local_u)
+	var v_vec := face_region.local_v_3d if face_region.is_faceted else Vector3(face_region.local_v)
+	return (u_vec * float(arrow.direction_2d.x) + v_vec * float(arrow.direction_2d.y)).normalized()
 
 
 func _next_level() -> void:
