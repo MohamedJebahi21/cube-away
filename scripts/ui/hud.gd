@@ -3,6 +3,9 @@ extends CanvasLayer
 ## Production HUD: level title, counter, progress, reset camera, sound toggle,
 ## and complete overlay with level progression.
 
+const UI_PALETTE := preload("res://scripts/ui/ui_palette.gd")
+const TOUCH_METRICS := preload("res://scripts/input/touch_metrics.gd")
+
 signal restart_pressed
 signal next_level_pressed
 signal reset_camera_pressed
@@ -17,6 +20,7 @@ signal campaign_return_pressed
 signal indicator_mode_toggled(enabled: bool)
 signal hint_pressed
 signal accessibility_pressed
+signal accessible_clear_move_pressed
 signal high_contrast_palette_toggled(enabled: bool)
 signal large_text_toggled(enabled: bool)
 signal tutorial_completed
@@ -29,12 +33,14 @@ signal multi_face_tutorial_completed
 signal multi_face_demo_selected(demo_index: int)
 signal multi_face_picker_closed
 
-const PANEL_COLOR := Color("#152328")
-const OVERLAY_PANEL_COLOR := Color("#18272B")
-const TEXT_COLOR := Color("#F3F0E7")
-const MUTED_TEXT := Color("#B5C2B8")
-const ACCENT := Color("#D9AE67")
-const WARNING := Color("#E87965")
+const PANEL_COLOR := UI_PALETTE.SURFACE
+const OVERLAY_PANEL_COLOR := UI_PALETTE.SURFACE_RAISED
+const TEXT_COLOR := UI_PALETTE.TEXT_PRIMARY
+const MUTED_TEXT := UI_PALETTE.TEXT_SECONDARY
+const ACCENT := UI_PALETTE.ACCENT
+const WARNING := UI_PALETTE.WARNING
+const OVERLAY_DIM := Color("#17265F")
+const SOFT_BUTTON := Color(1.0, 1.0, 1.0, 0.14)
 
 var _level_label: Label = null
 var _level_index_label: Label = null
@@ -61,6 +67,7 @@ var _instruction_tween: Tween = null
 var _level_select_root: Control = null
 var _multi_face_picker_root: Control = null
 var _multi_face_picker_panel: PanelContainer = null
+var _multi_face_demo_buttons: Array[Button] = []
 var _journal_root: Control = null
 var _daily_title_label: Label = null
 var _daily_detail_label: Label = null
@@ -84,6 +91,7 @@ var _landscape_top_row: HBoxContainer = null
 var _portrait_top_column: VBoxContainer = null
 var _top_margin: MarginContainer = null
 var _status_panel: PanelContainer = null
+var _status_header: GridContainer = null
 var _actions_grid: GridContainer = null
 var _action_spacer: Control = null
 var _instruction_panel: PanelContainer = null
@@ -96,6 +104,7 @@ var _portrait_layout := false
 var _accessibility_root: Control = null
 var _palette_toggle_button: Button = null
 var _large_text_toggle_button: Button = null
+var _accessible_clear_move_button: Button = null
 var _tutorial_root: Control = null
 var _tutorial_step_label: Label = null
 var _tutorial_body_label: Label = null
@@ -127,7 +136,6 @@ const MULTI_FACE_TUTORIAL_STEPS: Array[Dictionary] = [
 
 
 func _ready() -> void:
-	_build_vignette()
 	_build_top_bar()
 	_build_complete_panel()
 	_build_level_select_overlay()
@@ -151,6 +159,20 @@ func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
 		return
 	var use_portrait := viewport_size.y > viewport_size.x
 	_portrait_layout = use_portrait
+	var safe_insets := TOUCH_METRICS.safe_area_insets(get_viewport())
+	var target_button_height := TOUCH_METRICS.viewport_units_for_dp(get_viewport(), 48.0, 48.0)
+	var overlay_margin := Vector2(safe_insets.x + safe_insets.z, safe_insets.y + safe_insets.w)
+	var overlay_width := maxf(0.0, viewport_size.x - overlay_margin.x)
+	var overlay_height := maxf(0.0, viewport_size.y - overlay_margin.y)
+	# Modal overlays are full-rect; inset them so centered panels never sit under
+	# a notch, camera cutout or system gesture bar.
+	for overlay in [_complete_root, _level_select_root, _multi_face_picker_root, _journal_root, _accessibility_root, _tutorial_root]:
+		if overlay == null:
+			continue
+		overlay.offset_left = safe_insets.x
+		overlay.offset_top = safe_insets.y
+		overlay.offset_right = -safe_insets.z
+		overlay.offset_bottom = -safe_insets.w
 
 	if use_portrait:
 		if _status_panel.get_parent() == _landscape_top_row:
@@ -161,26 +183,29 @@ func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
 			_portrait_top_column.add_child(_actions_grid)
 		_landscape_top_row.visible = false
 		_portrait_top_column.visible = true
-		_top_margin.add_theme_constant_override("margin_left", 16)
-		_top_margin.add_theme_constant_override("margin_top", 24)
-		_top_margin.add_theme_constant_override("margin_right", 16)
-		_top_margin.add_theme_constant_override("margin_bottom", 16)
-		_status_panel.custom_minimum_size = Vector2(0.0, 92.0)
+		_top_margin.add_theme_constant_override("margin_left", int(maxf(16.0, safe_insets.x)))
+		_top_margin.add_theme_constant_override("margin_top", int(maxf(24.0, safe_insets.y)))
+		_top_margin.add_theme_constant_override("margin_right", int(maxf(16.0, safe_insets.z)))
+		_top_margin.add_theme_constant_override("margin_bottom", int(maxf(16.0, safe_insets.w)))
+		_status_panel.custom_minimum_size = Vector2(0.0, 196.0)
 		_actions_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_actions_grid.columns = 2
-		_level_select_button.custom_minimum_size = Vector2(66, 42)
-		_journal_button.custom_minimum_size = Vector2(66, 42)
-		_hint_button.custom_minimum_size = Vector2(58, 42)
+		if _status_header != null:
+			_status_header.columns = 3
+		_level_select_button.custom_minimum_size = Vector2(74, target_button_height)
+		_journal_button.custom_minimum_size = Vector2(74, target_button_height)
+		_hint_button.custom_minimum_size = Vector2(62, target_button_height)
 		if _multi_face_mode_button != null:
-			_multi_face_mode_button.custom_minimum_size = Vector2(56, 42)
+			_multi_face_mode_button.custom_minimum_size = Vector2(64, target_button_height)
 		if _arrow_hunt_mode_button != null:
-			_arrow_hunt_mode_button.custom_minimum_size = Vector2(58, 42)
+			_arrow_hunt_mode_button.custom_minimum_size = Vector2(64, target_button_height)
 		_instruction_panel.position = Vector2(16, -82)
-		_instruction_panel.custom_minimum_size.x = maxf(240.0, viewport_size.x - 32.0)
+		_instruction_panel.custom_minimum_size.x = maxf(0.0, viewport_size.x - 32.0)
 		_instruction_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var action_width := clampf((viewport_size.x - 72.0) * 0.5, 108.0, 124.0)
 		for button in [_actions_grid.get_node("RecenterButton"), _actions_grid.get_node("RestartButton"), _sound_button, _haptics_button, _reduced_motion_button, _accessibility_button]:
 			(button as Button).custom_minimum_size.x = action_width
+			(button as Button).custom_minimum_size.y = target_button_height
 	else:
 		if _status_panel.get_parent() == _portrait_top_column:
 			_portrait_top_column.remove_child(_status_panel)
@@ -190,13 +215,18 @@ func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
 			_landscape_top_row.add_child(_actions_grid)
 		_portrait_top_column.visible = false
 		_landscape_top_row.visible = true
-		_top_margin.add_theme_constant_override("margin_left", 22)
-		_top_margin.add_theme_constant_override("margin_top", 18)
-		_top_margin.add_theme_constant_override("margin_right", 22)
-		_top_margin.add_theme_constant_override("margin_bottom", 18)
-		_status_panel.custom_minimum_size = Vector2(430, 92)
+		_top_margin.add_theme_constant_override("margin_left", int(maxf(22.0, safe_insets.x)))
+		_top_margin.add_theme_constant_override("margin_top", int(maxf(18.0, safe_insets.y)))
+		_top_margin.add_theme_constant_override("margin_right", int(maxf(22.0, safe_insets.z)))
+		_top_margin.add_theme_constant_override("margin_bottom", int(maxf(18.0, safe_insets.w)))
+		_status_panel.custom_minimum_size = Vector2(
+			_fit_overlay_dimension(430.0, overlay_width, 0.0),
+			_fit_overlay_dimension(138.0, overlay_height, 0.0)
+		)
 		_actions_grid.size_flags_horizontal = Control.SIZE_SHRINK_END
 		_actions_grid.columns = 2
+		if _status_header != null:
+			_status_header.columns = 4
 		_level_select_button.custom_minimum_size = Vector2(82, 44)
 		_journal_button.custom_minimum_size = Vector2(92, 44)
 		_hint_button.custom_minimum_size = Vector2(76, 44)
@@ -204,51 +234,60 @@ func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
 			_multi_face_mode_button.custom_minimum_size = Vector2(68, 44)
 		if _arrow_hunt_mode_button != null:
 			_arrow_hunt_mode_button.custom_minimum_size = Vector2(74, 44)
+		for button in [_level_select_button, _journal_button, _hint_button, _multi_face_mode_button, _arrow_hunt_mode_button]:
+			if button != null:
+				button.custom_minimum_size.y = target_button_height
 		_instruction_panel.position = Vector2(22, -72)
 		_instruction_panel.custom_minimum_size.x = 0.0
 		for button in [_actions_grid.get_node("RecenterButton"), _actions_grid.get_node("RestartButton"), _sound_button, _haptics_button, _reduced_motion_button, _accessibility_button]:
 			(button as Button).custom_minimum_size.x = 124.0
+			(button as Button).custom_minimum_size.y = target_button_height
 
 	if _level_select_panel != null and _level_tabs != null and _levels_scroll != null:
 		if use_portrait:
-			_level_select_panel.custom_minimum_size = Vector2(maxf(280.0, viewport_size.x - 32.0), minf(900.0, viewport_size.y - 40.0))
+			_level_select_panel.custom_minimum_size = Vector2(_fit_overlay_dimension(880.0, overlay_width, 32.0), _fit_overlay_dimension(900.0, overlay_height, 40.0))
 			_level_tabs.columns = 2
-			var chapter_tab_width := minf(150.0, maxf(112.0, (viewport_size.x - 88.0) * 0.5))
+			var chapter_tab_width := minf(150.0, maxf(0.0, (_level_select_panel.custom_minimum_size.x - 56.0) * 0.5))
 			for chapter_tab in _chapter_tabs:
 				chapter_tab.custom_minimum_size.x = chapter_tab_width
-			_levels_scroll.custom_minimum_size = Vector2(0.0, maxf(200.0, _level_select_panel.custom_minimum_size.y - 330.0))
+			_levels_scroll.custom_minimum_size = Vector2(0.0, minf(320.0, maxf(80.0, _level_select_panel.custom_minimum_size.y - 330.0)))
 			_level_grid.columns = 2 if viewport_size.x < 520.0 else 3
 		else:
-			_level_select_panel.custom_minimum_size = Vector2(880, 570)
+			_level_select_panel.custom_minimum_size = Vector2(_fit_overlay_dimension(880.0, overlay_width, 32.0), _fit_overlay_dimension(570.0, overlay_height, 32.0))
 			_level_tabs.columns = LevelCatalog.get_chapter_count()
 			for chapter_tab in _chapter_tabs:
-				chapter_tab.custom_minimum_size.x = 150.0
-			_levels_scroll.custom_minimum_size = Vector2(820, 320)
+				var tab_gap_total := 8.0 * float(maxi(0, _chapter_tabs.size() - 1))
+				chapter_tab.custom_minimum_size.x = minf(150.0, maxf(0.0, (_level_select_panel.custom_minimum_size.x - 36.0 - tab_gap_total) / float(maxi(1, _chapter_tabs.size()))))
+			_levels_scroll.custom_minimum_size = Vector2(0.0, minf(320.0, maxf(80.0, _level_select_panel.custom_minimum_size.y - 250.0)))
 			_level_grid.columns = 5
 	if _journal_panel != null:
 		if use_portrait:
-			_journal_panel.custom_minimum_size = Vector2(maxf(280.0, viewport_size.x - 32.0), minf(540.0, viewport_size.y - 40.0))
+			_journal_panel.custom_minimum_size = Vector2(_fit_overlay_dimension(720.0, overlay_width, 32.0), _fit_overlay_dimension(540.0, overlay_height, 40.0))
 		else:
-			_journal_panel.custom_minimum_size = Vector2(720, 540)
+			_journal_panel.custom_minimum_size = Vector2(_fit_overlay_dimension(720.0, overlay_width, 32.0), _fit_overlay_dimension(540.0, overlay_height, 32.0))
 	if _complete_panel != null:
-		_complete_panel.custom_minimum_size.x = maxf(280.0, viewport_size.x - 32.0) if use_portrait else 0.0
+		_complete_panel.custom_minimum_size.x = _fit_overlay_dimension(560.0, overlay_width, 32.0)
 	if _multi_face_picker_panel != null:
 		_multi_face_picker_panel.custom_minimum_size = Vector2(
-			maxf(280.0, viewport_size.x - 32.0) if use_portrait else 420.0,
-			minf(430.0, viewport_size.y - 32.0) if use_portrait else 370.0
+			_fit_overlay_dimension(520.0 if use_portrait else 420.0, overlay_width, 32.0),
+			_fit_overlay_dimension(430.0 if use_portrait else 370.0, overlay_height, 32.0)
 		)
 	if _tutorial_root != null:
 		var tutorial_panel := _tutorial_root.find_child("TutorialPanel", true, false) as Control
 		if tutorial_panel != null:
-			tutorial_panel.custom_minimum_size.x = maxf(280.0, viewport_size.x - 40.0) if use_portrait else 560.0
+			tutorial_panel.custom_minimum_size = Vector2(_fit_overlay_dimension(560.0, overlay_width, 40.0), _fit_overlay_dimension(330.0, overlay_height, 32.0))
 	if _accessibility_root != null:
 		var accessibility_panel := _accessibility_root.find_child("AccessibilityPanel", true, false) as Control
 		if accessibility_panel != null:
-			accessibility_panel.custom_minimum_size.x = maxf(280.0, viewport_size.x - 40.0) if use_portrait else 460.0
+			accessibility_panel.custom_minimum_size = Vector2(_fit_overlay_dimension(460.0, overlay_width, 40.0), _fit_overlay_dimension(400.0, overlay_height, 32.0))
 	if _tutorial_root != null:
 		var tutorial_panel := _tutorial_root.find_child("TutorialPanel", true, false) as Control
 		if tutorial_panel != null:
-			tutorial_panel.custom_minimum_size.x = maxf(280.0, viewport_size.x - 40.0) if use_portrait else 560.0
+			tutorial_panel.custom_minimum_size = Vector2(_fit_overlay_dimension(560.0, overlay_width, 40.0), _fit_overlay_dimension(330.0, overlay_height, 32.0))
+
+
+func _fit_overlay_dimension(preferred: float, available: float, margin: float) -> float:
+	return maxf(0.0, minf(preferred, available - margin))
 
 
 func _build_indicator_debug_control() -> void:
@@ -284,7 +323,7 @@ func _build_indicator_debug_control() -> void:
 	_indicator_debug_button = Button.new()
 	_indicator_debug_button.name = "IndicatorPrototypeToggle"
 	_indicator_debug_button.text = "CUES: BASELINE"
-	_indicator_debug_button.focus_mode = Control.FOCUS_NONE
+	_indicator_debug_button.focus_mode = Control.FOCUS_ALL
 	_indicator_debug_button.custom_minimum_size = Vector2(144, 42)
 	_indicator_debug_button.add_theme_font_size_override("font_size", 11)
 	_style_button(_indicator_debug_button, Color(0.83, 0.90, 0.84, 0.10), TEXT_COLOR)
@@ -332,17 +371,6 @@ func set_performance_debug_metrics(metrics: Dictionary) -> void:
 		int(metrics.get("draws", 0)),
 		int(metrics.get("memory_mb", 0)),
 	]
-
-
-func _build_vignette() -> void:
-	var vignette := ColorRect.new()
-	vignette.name = "Vignette"
-	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var material := ShaderMaterial.new()
-	material.shader = load("res://shaders/vignette.gdshader")
-	vignette.material = material
-	add_child(vignette)
 
 
 func set_level_name(text: String) -> void:
@@ -409,16 +437,19 @@ func set_counts(remaining: int, total: int) -> void:
 func update_sound_label(enabled: bool) -> void:
 	if _sound_button != null:
 		_sound_button.text = "Sound  ON" if enabled else "Sound  OFF"
+		_sound_button.accessibility_name = _sound_button.text
 
 
 func update_haptics_label(enabled: bool) -> void:
 	if _haptics_button != null:
 		_haptics_button.text = "Vibrate ON" if enabled else "Vibrate OFF"
+		_haptics_button.accessibility_name = _haptics_button.text
 
 
 func update_reduced_motion_label(enabled: bool) -> void:
 	if _reduced_motion_button != null:
 		_reduced_motion_button.text = "Reduce motion ON" if enabled else "Reduce motion OFF"
+		_reduced_motion_button.accessibility_name = _reduced_motion_button.text
 
 
 func show_blocked_feedback(direction: String = "") -> void:
@@ -530,11 +561,15 @@ func is_multi_face_picker_visible() -> bool:
 func show_multi_face_picker() -> void:
 	if _multi_face_picker_root != null:
 		_multi_face_picker_root.visible = true
+		if not _multi_face_demo_buttons.is_empty():
+			_multi_face_demo_buttons[0].grab_focus()
 
 
 func close_multi_face_picker() -> void:
 	if _multi_face_picker_root != null and _multi_face_picker_root.visible:
 		_multi_face_picker_root.visible = false
+		if _multi_face_mode_button != null:
+			_multi_face_mode_button.grab_focus()
 		multi_face_picker_closed.emit()
 
 
@@ -545,6 +580,8 @@ func is_journal_visible() -> bool:
 func hide_journal() -> void:
 	if _journal_root != null:
 		_journal_root.visible = false
+	if _journal_button != null:
+		_journal_button.grab_focus()
 
 
 func is_accessibility_visible() -> bool:
@@ -554,6 +591,8 @@ func is_accessibility_visible() -> bool:
 func hide_accessibility() -> void:
 	if _accessibility_root != null:
 		_accessibility_root.visible = false
+	if _accessibility_button != null:
+		_accessibility_button.grab_focus()
 
 
 func is_tutorial_visible() -> bool:
@@ -636,6 +675,10 @@ func show_complete(
 				earned_titles.append(str(achievement.title))
 		if not earned_titles.is_empty():
 			_complete_body.text += "\nMilestone unlocked: " + ", ".join(earned_titles)
+	if _next_level_button != null and _next_level_button.visible:
+		_next_level_button.grab_focus()
+	elif _replay_button != null:
+		_replay_button.grab_focus()
 	_complete_root.modulate = Color(1, 1, 1, 0)
 	var fade := _complete_root.create_tween()
 	fade.tween_property(_complete_root, "modulate", Color(1, 1, 1, 1), 0.22)
@@ -693,8 +736,11 @@ func _build_top_bar() -> void:
 	status_column.add_theme_constant_override("separation", 5)
 	status.add_child(status_column)
 
-	var status_header := HBoxContainer.new()
+	var status_header := GridContainer.new()
+	status_header.name = "StatusActions"
+	status_header.columns = 4
 	status_header.add_theme_constant_override("separation", 8)
+	_status_header = status_header
 	status_column.add_child(status_header)
 
 	_level_index_label = Label.new()
@@ -709,7 +755,7 @@ func _build_top_bar() -> void:
 	_level_select_button = Button.new()
 	_level_select_button.name = "LevelSelectButton"
 	_level_select_button.text = "LEVELS"
-	_level_select_button.focus_mode = Control.FOCUS_NONE
+	_level_select_button.focus_mode = Control.FOCUS_ALL
 	_level_select_button.custom_minimum_size = Vector2(88, 44)
 	_style_button(_level_select_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
 	_level_select_button.add_theme_font_size_override("font_size", 12)
@@ -720,7 +766,7 @@ func _build_top_bar() -> void:
 	_multi_face_mode_button.name = "MultiFaceModeButton"
 	_multi_face_mode_button.text = "6-SIDE"
 	_multi_face_mode_button.tooltip_text = "Play the multi-face 3D demonstrations"
-	_multi_face_mode_button.focus_mode = Control.FOCUS_NONE
+	_multi_face_mode_button.focus_mode = Control.FOCUS_ALL
 	_multi_face_mode_button.custom_minimum_size = Vector2(68, 44)
 	_style_button(_multi_face_mode_button, Color(0.83, 0.90, 0.84, 0.075), ACCENT)
 	_multi_face_mode_button.add_theme_font_size_override("font_size", 11)
@@ -731,9 +777,9 @@ func _build_top_bar() -> void:
 	arrow_hunt_button.name = "ArrowHuntModeButton"
 	arrow_hunt_button.text = "ARROWS"
 	arrow_hunt_button.tooltip_text = "Play the new surface-arrow puzzle mode"
-	arrow_hunt_button.focus_mode = Control.FOCUS_NONE
+	arrow_hunt_button.focus_mode = Control.FOCUS_ALL
 	arrow_hunt_button.custom_minimum_size = Vector2(74, 44)
-	_style_button(arrow_hunt_button, Color("#35534A"), Color("#E9D0A3"))
+	_style_button(arrow_hunt_button, Color("#3157D8"), Color.WHITE)
 	arrow_hunt_button.add_theme_font_size_override("font_size", 11)
 	arrow_hunt_button.pressed.connect(func() -> void: arrow_hunt_pressed.emit())
 	status_header.add_child(arrow_hunt_button)
@@ -742,7 +788,7 @@ func _build_top_bar() -> void:
 	home_button.name = "HomeMenuButton"
 	home_button.text = "MENU"
 	home_button.tooltip_text = "Return to Main Menu"
-	home_button.focus_mode = Control.FOCUS_NONE
+	home_button.focus_mode = Control.FOCUS_ALL
 	home_button.custom_minimum_size = Vector2(68, 44)
 	_style_button(home_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
 	home_button.add_theme_font_size_override("font_size", 11)
@@ -752,7 +798,7 @@ func _build_top_bar() -> void:
 	var journal_button := Button.new()
 	journal_button.name = "JournalButton"
 	journal_button.text = "JOURNAL"
-	journal_button.focus_mode = Control.FOCUS_NONE
+	journal_button.focus_mode = Control.FOCUS_ALL
 	journal_button.custom_minimum_size = Vector2(92, 44)
 	_journal_button = journal_button
 	_style_button(journal_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
@@ -763,7 +809,7 @@ func _build_top_bar() -> void:
 	_hint_button = Button.new()
 	_hint_button.name = "HintButton"
 	_hint_button.text = "HINT"
-	_hint_button.focus_mode = Control.FOCUS_NONE
+	_hint_button.focus_mode = Control.FOCUS_ALL
 	_hint_button.custom_minimum_size = Vector2(76, 44)
 	_style_button(_hint_button, Color(0.83, 0.90, 0.84, 0.075), ACCENT)
 	_hint_button.add_theme_font_size_override("font_size", 12)
@@ -820,7 +866,7 @@ func _build_top_bar() -> void:
 	var recenter := Button.new()
 	recenter.name = "RecenterButton"
 	recenter.text = "Recenter view"
-	recenter.focus_mode = Control.FOCUS_NONE
+	recenter.focus_mode = Control.FOCUS_ALL
 	recenter.custom_minimum_size = Vector2(124, 52)
 	_style_button(recenter, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
 	recenter.pressed.connect(func() -> void: reset_camera_pressed.emit())
@@ -829,7 +875,7 @@ func _build_top_bar() -> void:
 	var restart := Button.new()
 	restart.name = "RestartButton"
 	restart.text = "Restart"
-	restart.focus_mode = Control.FOCUS_NONE
+	restart.focus_mode = Control.FOCUS_ALL
 	restart.custom_minimum_size = Vector2(124, 52)
 	_style_button(restart, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
 	restart.pressed.connect(func() -> void: restart_pressed.emit())
@@ -838,7 +884,7 @@ func _build_top_bar() -> void:
 	_sound_button = Button.new()
 	_sound_button.name = "SoundButton"
 	_sound_button.text = "Sound  ON"
-	_sound_button.focus_mode = Control.FOCUS_NONE
+	_sound_button.focus_mode = Control.FOCUS_ALL
 	_sound_button.custom_minimum_size = Vector2(124, 52)
 	_style_button(_sound_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
 	_sound_button.pressed.connect(func() -> void: sound_toggle_pressed.emit())
@@ -847,7 +893,7 @@ func _build_top_bar() -> void:
 	_haptics_button = Button.new()
 	_haptics_button.name = "HapticsButton"
 	_haptics_button.text = "Vibrate ON"
-	_haptics_button.focus_mode = Control.FOCUS_NONE
+	_haptics_button.focus_mode = Control.FOCUS_ALL
 	_haptics_button.custom_minimum_size = Vector2(124, 52)
 	_haptics_button.tooltip_text = "Toggle vibration feedback"
 	_style_button(_haptics_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
@@ -857,7 +903,7 @@ func _build_top_bar() -> void:
 	_reduced_motion_button = Button.new()
 	_reduced_motion_button.name = "ReducedMotionButton"
 	_reduced_motion_button.text = "Reduce motion OFF"
-	_reduced_motion_button.focus_mode = Control.FOCUS_NONE
+	_reduced_motion_button.focus_mode = Control.FOCUS_ALL
 	_reduced_motion_button.custom_minimum_size = Vector2(124, 52)
 	_reduced_motion_button.tooltip_text = "Reduce camera nudges and particle effects"
 	_style_button(_reduced_motion_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
@@ -867,7 +913,7 @@ func _build_top_bar() -> void:
 	_accessibility_button = Button.new()
 	_accessibility_button.name = "AccessibilityButton"
 	_accessibility_button.text = "Accessibility"
-	_accessibility_button.focus_mode = Control.FOCUS_NONE
+	_accessibility_button.focus_mode = Control.FOCUS_ALL
 	_accessibility_button.custom_minimum_size = Vector2(124, 52)
 	_accessibility_button.tooltip_text = "Accessibility options"
 	_style_button(_accessibility_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
@@ -878,7 +924,7 @@ func _build_top_bar() -> void:
 	instruction_panel.name = "Instruction"
 	instruction_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	instruction_panel.position = Vector2(22, -72)
-	instruction_panel.add_theme_stylebox_override("panel", _panel_style(Color("#17262A"), 10))
+	instruction_panel.add_theme_stylebox_override("panel", _panel_style(Color("#3148C6"), 10))
 	instruction_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(instruction_panel)
 	_instruction_panel = instruction_panel
@@ -965,7 +1011,7 @@ func _build_complete_panel() -> void:
 	_next_level_button = Button.new()
 	_next_level_button.name = "NextLevelButton"
 	_next_level_button.text = "Next Level"
-	_next_level_button.focus_mode = Control.FOCUS_NONE
+	_next_level_button.focus_mode = Control.FOCUS_ALL
 	_next_level_button.custom_minimum_size = Vector2(130, 46)
 	_style_button(_next_level_button, ACCENT, Color(0.03, 0.06, 0.07))
 	_next_level_button.pressed.connect(func() -> void:
@@ -979,7 +1025,7 @@ func _build_complete_panel() -> void:
 	_replay_button = Button.new()
 	_replay_button.name = "PlayAgainButton"
 	_replay_button.text = "Replay"
-	_replay_button.focus_mode = Control.FOCUS_NONE
+	_replay_button.focus_mode = Control.FOCUS_ALL
 	_replay_button.custom_minimum_size = Vector2(110, 46)
 	_style_button(_replay_button, Color(1, 1, 1, 0.12), TEXT_COLOR)
 	_replay_button.pressed.connect(func() -> void: restart_pressed.emit())
@@ -988,7 +1034,7 @@ func _build_complete_panel() -> void:
 	var menu_button := Button.new()
 	menu_button.name = "CompleteMenuButton"
 	menu_button.text = "Menu"
-	menu_button.focus_mode = Control.FOCUS_NONE
+	menu_button.focus_mode = Control.FOCUS_ALL
 	menu_button.custom_minimum_size = Vector2(90, 46)
 	_style_button(menu_button, Color(1, 1, 1, 0.08), MUTED_TEXT)
 	menu_button.pressed.connect(func() -> void: home_menu_pressed.emit())
@@ -1004,7 +1050,7 @@ func _build_journal_overlay() -> void:
 	add_child(_journal_root)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.025, 0.045, 0.05, 0.92)
+	dim.color = Color(OVERLAY_DIM, 0.92)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_journal_root.add_child(dim)
@@ -1037,13 +1083,13 @@ func _build_journal_overlay() -> void:
 	close.name = "CloseJournal"
 	close.text = "Close"
 	close.custom_minimum_size = Vector2(84, 44)
-	close.focus_mode = Control.FOCUS_NONE
+	close.focus_mode = Control.FOCUS_ALL
 	_style_button(close, Color(0.83, 0.90, 0.84, 0.09), TEXT_COLOR)
 	close.pressed.connect(func() -> void: _journal_root.visible = false)
 	header.add_child(close)
 
 	var daily_panel := PanelContainer.new()
-	daily_panel.add_theme_stylebox_override("panel", _panel_style(Color("#203339"), 14))
+	daily_panel.add_theme_stylebox_override("panel", _panel_style(Color("#344CC8"), 14))
 	content.add_child(daily_panel)
 	var daily_box := VBoxContainer.new()
 	daily_box.add_theme_constant_override("separation", 6)
@@ -1065,8 +1111,8 @@ func _build_journal_overlay() -> void:
 	_daily_play_button.name = "DailyPlayButton"
 	_daily_play_button.text = "Play Today’s Puzzle"
 	_daily_play_button.custom_minimum_size = Vector2(210, 46)
-	_daily_play_button.focus_mode = Control.FOCUS_NONE
-	_style_button(_daily_play_button, ACCENT, Color("#172322"))
+	_daily_play_button.focus_mode = Control.FOCUS_ALL
+	_style_button(_daily_play_button, ACCENT, UI_PALETTE.INK)
 	_daily_play_button.pressed.connect(func() -> void:
 		_journal_root.visible = false
 		daily_play_pressed.emit()
@@ -1076,7 +1122,7 @@ func _build_journal_overlay() -> void:
 	_daily_share_button.name = "ShareDailyResultButton"
 	_daily_share_button.text = "Copy Daily Result"
 	_daily_share_button.custom_minimum_size = Vector2(210, 44)
-	_daily_share_button.focus_mode = Control.FOCUS_NONE
+	_daily_share_button.focus_mode = Control.FOCUS_ALL
 	_daily_share_button.visible = false
 	_style_button(_daily_share_button, Color(0.83, 0.90, 0.84, 0.09), TEXT_COLOR)
 	_daily_share_button.pressed.connect(func() -> void: daily_share_pressed.emit())
@@ -1115,7 +1161,7 @@ func _build_accessibility_overlay() -> void:
 	_accessibility_root.visible = false
 	add_child(_accessibility_root)
 	var dim := ColorRect.new()
-	dim.color = Color(0.025, 0.045, 0.05, 0.92)
+	dim.color = Color(OVERLAY_DIM, 0.92)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_accessibility_root.add_child(dim)
@@ -1139,7 +1185,7 @@ func _build_accessibility_overlay() -> void:
 	_palette_toggle_button = Button.new()
 	_palette_toggle_button.name = "HighContrastPaletteButton"
 	_palette_toggle_button.custom_minimum_size.y = 48
-	_palette_toggle_button.focus_mode = Control.FOCUS_NONE
+	_palette_toggle_button.focus_mode = Control.FOCUS_ALL
 	_style_button(_palette_toggle_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
 	_palette_toggle_button.pressed.connect(func() -> void:
 		_high_contrast_palette_enabled = not _high_contrast_palette_enabled
@@ -1150,7 +1196,7 @@ func _build_accessibility_overlay() -> void:
 	_large_text_toggle_button = Button.new()
 	_large_text_toggle_button.name = "LargeTextButton"
 	_large_text_toggle_button.custom_minimum_size.y = 48
-	_large_text_toggle_button.focus_mode = Control.FOCUS_NONE
+	_large_text_toggle_button.focus_mode = Control.FOCUS_ALL
 	_style_button(_large_text_toggle_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
 	_large_text_toggle_button.pressed.connect(func() -> void:
 		_large_text_enabled = not _large_text_enabled
@@ -1159,11 +1205,19 @@ func _build_accessibility_overlay() -> void:
 		large_text_toggled.emit(_large_text_enabled)
 	)
 	content.add_child(_large_text_toggle_button)
+	_accessible_clear_move_button = Button.new()
+	_accessible_clear_move_button.name = "AccessibleClearMoveButton"
+	_accessible_clear_move_button.text = "Remove a clear-path cube"
+	_accessible_clear_move_button.accessibility_description = "Removes one available cube without requiring you to aim at the 3D board. You can repeat this action."
+	_accessible_clear_move_button.custom_minimum_size.y = 48
+	_style_button(_accessible_clear_move_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
+	_accessible_clear_move_button.pressed.connect(func() -> void: accessible_clear_move_pressed.emit())
+	content.add_child(_accessible_clear_move_button)
 	var replay_tutorial := Button.new()
 	replay_tutorial.name = "ReplayTutorialButton"
 	replay_tutorial.text = "Replay the controls tutorial"
 	replay_tutorial.custom_minimum_size.y = 46
-	replay_tutorial.focus_mode = Control.FOCUS_NONE
+	replay_tutorial.focus_mode = Control.FOCUS_ALL
 	_style_button(replay_tutorial, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
 	replay_tutorial.pressed.connect(func() -> void:
 		_accessibility_root.visible = false
@@ -1174,7 +1228,7 @@ func _build_accessibility_overlay() -> void:
 	close.name = "CloseAccessibility"
 	close.text = "Close"
 	close.custom_minimum_size.y = 44
-	close.focus_mode = Control.FOCUS_NONE
+	close.focus_mode = Control.FOCUS_ALL
 	_style_button(close, Color(0.83, 0.90, 0.84, 0.09), TEXT_COLOR)
 	close.pressed.connect(func() -> void: _accessibility_root.visible = false)
 	content.add_child(close)
@@ -1187,13 +1241,17 @@ func show_accessibility(high_contrast_enabled: bool, large_text_enabled: bool) -
 	_update_accessibility_labels()
 	_accessibility_root.visible = true
 	_apply_large_text_overrides(_accessibility_root)
+	if _accessible_clear_move_button != null:
+		_accessible_clear_move_button.grab_focus()
 
 
 func _update_accessibility_labels() -> void:
 	if _palette_toggle_button != null:
 		_palette_toggle_button.text = "Color-blind friendly palette: %s" % ("ON" if _high_contrast_palette_enabled else "OFF")
+		_palette_toggle_button.accessibility_name = _palette_toggle_button.text
 	if _large_text_toggle_button != null:
 		_large_text_toggle_button.text = "Larger text: %s" % ("ON" if _large_text_enabled else "OFF")
+		_large_text_toggle_button.accessibility_name = _large_text_toggle_button.text
 
 
 func set_large_text_enabled(enabled: bool) -> void:
@@ -1207,7 +1265,7 @@ func _apply_large_text_overrides(node: Node) -> void:
 		var key := str(control.get_instance_id())
 		if not _base_font_sizes.has(key):
 			var inherited_size := control.get_theme_font_size("font_size")
-			_base_font_sizes[key] = maxi(10, inherited_size - (3 if _large_text_enabled else 0))
+			_base_font_sizes[key] = maxi(10, inherited_size)
 		var base_size := int(_base_font_sizes[key])
 		control.add_theme_font_size_override("font_size", base_size + (3 if _large_text_enabled else 0))
 	for child in node.get_children():
@@ -1222,7 +1280,7 @@ func _build_tutorial_overlay() -> void:
 	_tutorial_root.visible = false
 	add_child(_tutorial_root)
 	var dim := ColorRect.new()
-	dim.color = Color(0.025, 0.045, 0.05, 0.88)
+	dim.color = Color(OVERLAY_DIM, 0.88)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tutorial_root.add_child(dim)
@@ -1263,7 +1321,7 @@ func _build_tutorial_overlay() -> void:
 	skip.name = "SkipTutorialButton"
 	skip.text = "Skip"
 	skip.custom_minimum_size = Vector2(100, 48)
-	skip.focus_mode = Control.FOCUS_NONE
+	skip.focus_mode = Control.FOCUS_ALL
 	_style_button(skip, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
 	skip.pressed.connect(complete_tutorial)
 	buttons.add_child(skip)
@@ -1271,8 +1329,8 @@ func _build_tutorial_overlay() -> void:
 	_tutorial_next_button.name = "NextTutorialButton"
 	_tutorial_next_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tutorial_next_button.custom_minimum_size.y = 48
-	_tutorial_next_button.focus_mode = Control.FOCUS_NONE
-	_style_button(_tutorial_next_button, ACCENT, Color("#172322"))
+	_tutorial_next_button.focus_mode = Control.FOCUS_ALL
+	_style_button(_tutorial_next_button, ACCENT, UI_PALETTE.INK)
 	_tutorial_next_button.pressed.connect(_advance_tutorial)
 	buttons.add_child(_tutorial_next_button)
 
@@ -1285,6 +1343,7 @@ func show_tutorial(multi_face_mode: bool = false) -> void:
 	_render_tutorial_step()
 	_tutorial_root.visible = true
 	_apply_large_text_overrides(_tutorial_root)
+	_tutorial_next_button.grab_focus()
 
 
 func _advance_tutorial() -> void:
@@ -1311,6 +1370,8 @@ func complete_tutorial() -> void:
 	else:
 		tutorial_completed.emit()
 	_tutorial_is_multi_face = false
+	if _accessibility_button != null:
+		_accessibility_button.grab_focus()
 
 
 func show_share_feedback(copied: bool) -> void:
@@ -1361,6 +1422,7 @@ func show_journal(daily_level_index: int, stats: Dictionary, today_complete: boo
 		_journal_achievements.add_child(row)
 	_journal_root.visible = true
 	_apply_large_text_overrides(_journal_root)
+	_daily_play_button.grab_focus()
 
 
 func _build_level_select_overlay() -> void:
@@ -1372,7 +1434,7 @@ func _build_level_select_overlay() -> void:
 	add_child(_level_select_root)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.025, 0.045, 0.05, 0.92)
+	dim.color = Color(OVERLAY_DIM, 0.92)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_level_select_root.add_child(dim)
@@ -1407,7 +1469,7 @@ func _build_level_select_overlay() -> void:
 	var close := Button.new()
 	close.name = "CloseLevelSelect"
 	close.text = "Close"
-	close.focus_mode = Control.FOCUS_NONE
+	close.focus_mode = Control.FOCUS_ALL
 	close.custom_minimum_size = Vector2(84, 44)
 	_style_button(close, Color(0.83, 0.90, 0.84, 0.09), TEXT_COLOR)
 	close.pressed.connect(_close_level_select)
@@ -1427,7 +1489,7 @@ func _build_level_select_overlay() -> void:
 	for chapter_index in LevelCatalog.get_chapter_count():
 		var chapter_button := Button.new()
 		chapter_button.text = "%02d  %s" % [chapter_index + 1, LevelCatalog.get_chapter_name(chapter_index)]
-		chapter_button.focus_mode = Control.FOCUS_NONE
+		chapter_button.focus_mode = Control.FOCUS_ALL
 		chapter_button.custom_minimum_size = Vector2(150, 44)
 		chapter_button.add_theme_font_size_override("font_size", 12)
 		_style_button(chapter_button, Color(0.83, 0.90, 0.84, 0.065), MUTED_TEXT)
@@ -1465,7 +1527,7 @@ func _build_multi_face_picker() -> void:
 	add_child(_multi_face_picker_root)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.025, 0.045, 0.05, 0.93)
+	dim.color = Color(OVERLAY_DIM, 0.93)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_multi_face_picker_root.add_child(dim)
@@ -1504,16 +1566,17 @@ func _build_multi_face_picker() -> void:
 		demo_button.name = "MultiFaceDemo%dButton" % (demo_index + 1)
 		demo_button.text = "%02d  %s" % [demo_index + 1, MultiFaceDemoCatalog.DEMO_NAMES[demo_index]]
 		demo_button.custom_minimum_size = Vector2(0.0, 48.0)
-		demo_button.focus_mode = Control.FOCUS_NONE
+		demo_button.focus_mode = Control.FOCUS_ALL
 		_style_button(demo_button, Color(0.83, 0.90, 0.84, 0.09), TEXT_COLOR)
 		demo_button.pressed.connect(_select_multi_face_demo.bind(demo_index))
 		content.add_child(demo_button)
+		_multi_face_demo_buttons.append(demo_button)
 
 	var close := Button.new()
 	close.name = "CloseMultiFacePicker"
 	close.text = "CLOSE"
 	close.custom_minimum_size = Vector2(0.0, 42.0)
-	close.focus_mode = Control.FOCUS_NONE
+	close.focus_mode = Control.FOCUS_ALL
 	_style_button(close, Color(0.83, 0.90, 0.84, 0.05), MUTED_TEXT)
 	close.pressed.connect(close_multi_face_picker)
 	content.add_child(close)
@@ -1534,6 +1597,9 @@ func show_level_select(highest_unlocked: int, current_level: int) -> void:
 	_selected_chapter = LevelCatalog.get_chapter_index(_level_select_current)
 	_refresh_level_select()
 	_level_select_root.visible = true
+	var current_button := _level_grid.get_node_or_null("Level%03d" % (_level_select_current + 1)) as Button
+	if current_button != null:
+		current_button.grab_focus()
 
 
 func _select_chapter(chapter_index: int) -> void:
@@ -1559,12 +1625,10 @@ func _refresh_level_select() -> void:
 			continue
 		var level_button := Button.new()
 		level_button.name = "Level%03d" % (level_index + 1)
-		var tile_width := 148.0
-		if _portrait_layout:
-			var columns := maxi(1, _level_grid.columns)
-			tile_width = maxf(100.0, (_level_select_panel.custom_minimum_size.x - 64.0 - float(columns - 1) * 8.0) / float(columns))
+		var columns := maxi(1, _level_grid.columns)
+		var tile_width := maxf(44.0, (_level_select_panel.custom_minimum_size.x - 64.0 - float(columns - 1) * 8.0) / float(columns))
 		level_button.custom_minimum_size = Vector2(tile_width, 62)
-		level_button.focus_mode = Control.FOCUS_NONE
+		level_button.focus_mode = Control.FOCUS_ALL
 		level_button.add_theme_font_size_override("font_size", 13)
 		var short_difficulty := _difficulty_abbreviation(definition.difficulty_name)
 		var locked := level_index > _level_select_highest
@@ -1581,13 +1645,13 @@ func _refresh_level_select() -> void:
 		if current:
 			_style_button(level_button, ACCENT, Color(0.03, 0.06, 0.07))
 		elif completed:
-			_style_button(level_button, Color("#3B6155"), TEXT_COLOR)
+			_style_button(level_button, Color("#3157D8"), TEXT_COLOR)
 		else:
-			_style_button(level_button, Color(0.83, 0.90, 0.84, 0.075), MUTED_TEXT)
+			_style_button(level_button, SOFT_BUTTON, MUTED_TEXT)
 		if locked:
 			level_button.disabled = true
-			level_button.add_theme_stylebox_override("disabled", _panel_style(Color(0.09, 0.10, 0.14, 0.95), 10))
-			level_button.add_theme_color_override("font_disabled_color", Color(0.50, 0.52, 0.59))
+			level_button.add_theme_stylebox_override("disabled", _panel_style(Color("#283A91"), 10))
+			level_button.add_theme_color_override("font_disabled_color", MUTED_TEXT)
 		else:
 			level_button.pressed.connect(_choose_level.bind(level_index))
 		_level_grid.add_child(level_button)
@@ -1607,6 +1671,8 @@ func _choose_level(level_index: int) -> void:
 
 func _close_level_select() -> void:
 	_level_select_root.visible = false
+	if _level_select_button != null:
+		_level_select_button.grab_focus()
 
 
 static func _difficulty_abbreviation(difficulty: String) -> String:
@@ -1627,8 +1693,8 @@ static func _style_button(button: Button, fill: Color, text_color: Color) -> voi
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = fill
 	normal.set_corner_radius_all(10)
-	normal.content_margin_left = 16
-	normal.content_margin_right = 16
+	normal.content_margin_left = 8
+	normal.content_margin_right = 8
 	normal.content_margin_top = 8
 	normal.content_margin_bottom = 8
 
@@ -1642,13 +1708,14 @@ static func _style_button(button: Button, fill: Color, text_color: Color) -> voi
 	button.add_theme_stylebox_override("pressed", pressed)
 	var focus := normal.duplicate() as StyleBoxFlat
 	focus.bg_color = fill.lightened(0.10)
-	focus.set_border_width_all(1)
+	focus.set_border_width_all(3)
 	focus.border_color = ACCENT
 	button.add_theme_stylebox_override("focus", focus)
 	button.add_theme_color_override("font_color", text_color)
 	button.add_theme_color_override("font_hover_color", text_color)
 	button.add_theme_color_override("font_pressed_color", text_color)
 	button.add_theme_font_size_override("font_size", 16)
+	button.accessibility_name = button.text
 
 
 static func _panel_style(color: Color, radius: int) -> StyleBoxFlat:

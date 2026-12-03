@@ -1,5 +1,7 @@
 # Liste de travail — Arrow Hunt
 
+> **Note de statut (2026-12-03) :** Liste de suivi de conception, susceptible d’être en retard sur le code. Vérifier l’implémentation dans `scripts/core/`, `scripts/game/arrow_hunt_mode.gd`, `scripts/visuals/arrow_hunt_renderer.gd` et [le guide d’architecture IA](AI_TOOL_GUIDE.md) avant de traiter une case comme une tâche encore ouverte.
+
 Cette liste suit la conception de `ARROW_HUNT_DESIGN.md`. La campagne classique reste isolée ; les règles de résolution d'Arrow Hunt ne dépendent jamais de la caméra.
 
 ## Mode Arrow Hunt — fondations

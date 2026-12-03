@@ -14,6 +14,9 @@
 | Sound/haptics/reduced-motion preferences | `AudioManager`, `Board`, `OrbitCamera`, and `SaveManager` | Loaded at startup and persisted on toggle |
 | Completion overlay and HUD counters | `HUD` | Derived from the live board; reset when a level starts |
 | Current difficulty sky colors | `WorldEnvironment` `ShaderMaterial` | Applied from level metadata at start; not saved |
+| Arrow Hunt occupancy and removals | `ArrowHuntGrid` | Authoritative during a run; rebuilt from deterministic generated level |
+| Arrow Hunt orientation, camera distance, gesture positions | `ArrowHuntMode` | Transient in memory; not saved |
+| Arrow Hunt unlocked level, stars, Zen preference, selected style | `SaveManager` | Saved locally in `user://progress.cfg` |
 
 ## Tap-to-resolution trace
 
@@ -69,3 +72,9 @@ At startup `GameManager._ready()` constructs `AudioManager` and `AdManager`, con
 When the last successful request leaves `remaining_count() == 0`, `Board.cleared` fires after `cube_removed`. `GameManager._on_board_cleared()` raises the highest unlocked index by one if another level exists, saves current/highest values, plays completion sound/haptics, detects whether the just-finished index ends a 20-level chapter, displays the appropriate HUD overlay, and calls the ad adapter. The adapter returns immediately while ads are disabled.
 
 The current index remains the completed level until Next is pressed. Next increments and saves current/highest. On app reopen, the saved current level is reconstructed from scratch; there is no per-cube completion persistence.
+
+## Arrow Hunt flow
+
+`ArrowHuntMode._load_level()` asks `ArrowHuntGenerator` for deterministic level content, creates a new `ArrowHuntGrid`, updates the instanced renderer, resets the move/combo state, and sends progress to `ArrowHuntHUD`. A screen tap is resolved to an arrow id by `ArrowHuntPicking`; `ArrowHuntGrid.try_remove()` decides whether the arrow path is clear. On success the model changes first, then the renderer updates and a pooled view animates out. On a blocked selection the grid returns the first blocking sweep and the coordinator plays a bounce/feedback response. The clear-move accessibility action chooses from `ArrowHuntGrid.free_arrows_sorted()` and follows the same `_try_remove()` path.
+
+Arrow Hunt progression, Zen/challenge preference, and cosmetic style selection share `SaveManager`'s local configuration file but remain under Arrow Hunt-specific keys. The logical campaign level index is not reused as Arrow Hunt progression.

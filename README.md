@@ -15,6 +15,8 @@ along any of the six world axes. The camera can orbit freely around the pack.
 
 - **100-Level Campaign**: Five chapters with progressive difficulty, a level selector,
   completion states, unlocks, and deterministic structural motifs.
+- **Arrow Hunt**: A separate 36-level 3D surface-arrow mode with generated connected voxel
+  shapes, Zen and challenge play, stars, unlocks, and cosmetic arrow styles.
 - **Save & Persistence**: Progress and settings automatically persist to
   `user://progress.cfg` via `SaveManager`, with graceful fallback for missing or corrupted data.
 - **Audio & Haptic Feedback**: Procedural synthesized audio cues (`AudioManager`)
@@ -32,8 +34,8 @@ along any of the six world axes. The camera can orbit freely around the pack.
 - **Debug performance monitor**: Debug builds show live FPS, CPU frame time, scene-node count,
   draw calls, and memory so Android performance can be checked on-device.
 - **Android Export Presets**: Android AAB and debug APK presets target SDK 36, min SDK 24,
-  and use application ID `com.cubeaway.game`. Signing and launcher artwork still need configuration.
-- **Monetization**: No ads or rewarded hint flow are active. The existing `AdManager` is a stub
+  and use application ID `com.cubeaway.game`. Signing credentials and store/privacy setup remain outstanding.
+- **Monetization**: No ads or rewarded hint flow are active. The existing `AdManager` is a disabled stub
   and is not a shippable ad integration.
 
 ## Opening Levels
@@ -63,10 +65,14 @@ constructed acyclically and the campaign test solver checks every level. See
 | Recenter view | Recenter button | Recenter button |
 | Select a level | Levels button | Levels button |
 | Open 6-SIDE demos | 6-SIDE button | 6-SIDE button |
+| Clear one legal move without aiming | Keyboard/controller focus to “Remove a clear-path cube” | Accessibility overlay action |
 
 A mouse press counts as a tap within an 8 px movement threshold and 700 ms. A touch
-uses a 12 px threshold and 1200 ms. Once a gesture becomes an orbit drag, it cannot
-also select a cube. A second finger always cancels a pending tap.
+uses an 8 dp target converted to Godot viewport units using device DPI and viewport
+dimensions (12 viewport units is the fallback); the campaign touch tap window is
+1200 ms. Once a gesture becomes an orbit drag, it cannot also select a cube. A second
+finger cancels a pending campaign tap. Arrow Hunt has its own touch gesture handler.
+Both game modes provide a “clear move” action for keyboard/controller users.
 
 ## Tests
 
@@ -92,6 +98,9 @@ Covered suites:
   raycast, board, and puzzle rules, with removal-count and HUD consistency checks.
 - **`TestMultiFaceMode`**: Six-axis clear/block checks, exposed/perpendicular arrow faces,
   solver validation for all three demos, arrow orientation bases, and frozen legacy campaign signatures.
+- **Arrow Hunt tests**: `test_arrow_hunt_data.gd`, `test_arrow_hunt_generation.gd`,
+  `test_faceted_shapes.gd`, `test_removal_combo_tracker.gd`, and `test_mastery_rating.gd`
+  cover generated data, geometry, scoring and progression logic.
 
 ## Android Export & Google Play
 
@@ -101,9 +110,9 @@ Export presets are defined in `export_presets.cfg`:
   configured for `package/unique_name="com.cubeaway.game"`, `target_sdk="36"`, and `min_sdk="24"`.
 - **Preset 1: `Android APK (Debug)`**: Generates debug APK for direct sideloading and ADB testing.
 
-To build the release bundle after configuring Godot's Android export environment, a Gradle build, and a release keystore:
+To build a signed release bundle after installing Godot's Android export template and SDK, creating an upload keystore, and supplying its path, alias, and password to the temporary-project exporter:
 ```bash
-godot --headless --path . --export-release "Android AAB (Release)" build/cube-away-release.aab
+python scripts/release/export_release.py
 ```
 
 To build the debug APK:
@@ -112,9 +121,10 @@ godot --headless --path . --export-debug "Android APK (Debug)" build/cube-away-d
 ```
 
 The presets are configuration only; this repository is not yet release-ready. Configure a non-debug
-keystore outside version control, provide production launcher icons, verify the generated AAB, and
-complete Play Console declarations and testing before publication. See `docs/CODEBASE_AUDIT.md` for
-the full audit and prioritized release gaps.
+keystore outside version control, set `application/config/privacy_policy_url` to the published HTTPS
+policy, verify the generated AAB, and complete Play Console declarations and testing before
+publication. To export without persisting signing secrets in the tracked preset, run
+`python scripts/release/export_release.py`. See `docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md` for launch gaps.
 
 ## Structure
 
@@ -124,9 +134,13 @@ the full audit and prioritized release gaps.
 | `scripts/game/` | `Board`, `CubeView`, `CubeMesh`, `GameManager`, `AudioManager` |
 | `scripts/camera/` | `OrbitCamera` damped rig |
 | `scripts/input/` | `TapOrbitInput` gesture classification |
-| `scripts/ui/` | `HUD` responsive overlay and top bar |
-| `scripts/monetization/` | `AdManager` policy-compliant monetization adapter |
+| `scripts/ui/` | `HUD`, `HomeMenu`, `ArrowHuntHUD`, shared semantic palette |
+| `scripts/visuals/` | Arrow Hunt instanced renderer and generated arrow-path geometry |
+| `scripts/monetization/` | Disabled `AdManager` stub; no provider integration |
 | `shaders/` | Screen-space vignette drawn behind the HUD |
-| `scenes/` | `main.tscn`, `cube.tscn`, `hud.tscn` |
+| `scenes/` | Home, campaign, Arrow Hunt, cube and HUD scenes |
 | `tests/` | Headless unit, integration, gesture, and stress tests |
 | `docs/PUZZLE_RULES.md` | Authoritative puzzle and campaign specification |
+
+For the current system map, module boundaries, AI-agent instructions, and documentation
+index, start with [AGENTS.md](AGENTS.md) and [docs/AI_TOOL_GUIDE.md](docs/AI_TOOL_GUIDE.md).

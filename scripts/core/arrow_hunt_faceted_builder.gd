@@ -1,7 +1,7 @@
 class_name ArrowHuntFacetedBuilder
 extends RefCounted
-## Constructeur géométrique des formes polyédriques facettées (Phase 2).
-## Génère des solides à faces planes inclinées (aucun arrondi) avec leurs régions tangentes.
+## Geometric builder for faceted polyhedra (Phase 2).
+## Builds solids with inclined flat faces and their tangent regions.
 
 
 static func build_faceted_shape(recipe_index: int, _size: int = 3) -> ArrowHuntShape:
@@ -23,7 +23,7 @@ static func build_wedge() -> ArrowHuntShape:
 	var p_back := PackedVector3Array([Vector3(w, 0, 0), Vector3(0, 0, 0), Vector3(0, h, 0), Vector3(w, h, 0)])
 	var p_left := PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 0, d), Vector3(0, h, 0)])
 	var p_right := PackedVector3Array([Vector3(w, 0, 0), Vector3(w, h, 0), Vector3(w, 0, d)])
-	return _create_shape_from_faces("coin", [p_slope, p_bottom, p_back, p_left, p_right], 0.72)
+	return _create_shape_from_faces("wedge", [p_slope, p_bottom, p_back, p_left, p_right], 0.72)
 
 
 static func build_pyramid() -> ArrowHuntShape:
@@ -36,7 +36,7 @@ static func build_pyramid() -> ArrowHuntShape:
 	var p_east := PackedVector3Array([Vector3(hb, 0, hb), Vector3(hb, 0, -hb), apex])
 	var p_north := PackedVector3Array([Vector3(hb, 0, -hb), Vector3(-hb, 0, -hb), apex])
 	var p_west := PackedVector3Array([Vector3(-hb, 0, -hb), Vector3(-hb, 0, hb), apex])
-	return _create_shape_from_faces("pyramide", [p_base, p_south, p_east, p_north, p_west], 0.65)
+	return _create_shape_from_faces("pyramid", [p_base, p_south, p_east, p_north, p_west], 0.65)
 
 
 static func build_triangular_prism() -> ArrowHuntShape:
@@ -53,7 +53,7 @@ static func build_triangular_prism() -> ArrowHuntShape:
 	var p_back := PackedVector3Array([v1, v0, t0, t1])
 	var p_right := PackedVector3Array([v2, v1, t1, t2])
 	var p_left := PackedVector3Array([v0, v2, t2, t0])
-	return _create_shape_from_faces("prisme_triangulaire", [p_bot, p_top, p_back, p_right, p_left], 0.68)
+	return _create_shape_from_faces("triangular_prism", [p_bot, p_top, p_back, p_right, p_left], 0.68)
 
 
 static func build_gem() -> ArrowHuntShape:
@@ -73,7 +73,7 @@ static func build_gem() -> ArrowHuntShape:
 	var f5 := PackedVector3Array([e2, e1, bot])
 	var f6 := PackedVector3Array([e3, e2, bot])
 	var f7 := PackedVector3Array([e0, e3, bot])
-	return _create_shape_from_faces("gemme", [f0, f1, f2, f3, f4, f5, f6, f7], 0.62)
+	return _create_shape_from_faces("gem", [f0, f1, f2, f3, f4, f5, f6, f7], 0.62)
 
 
 static func build_hexagonal_prism() -> ArrowHuntShape:
@@ -88,13 +88,13 @@ static func build_hexagonal_prism() -> ArrowHuntShape:
 		bot_pts.append(Vector3(x, 0, z))
 		top_pts.append(Vector3(x, h, z))
 	var faces: Array[PackedVector3Array] = []
-	# Base inférieure (inversée pour pointer vers le bas)
+	# Reverse the bottom face so its normal points down.
 	var rev_bot := bot_pts.duplicate()
 	rev_bot.reverse()
 	faces.append(rev_bot)
-	# Base supérieure
+	# Top face.
 	faces.append(top_pts)
-	# 6 faces latérales rectangulaires
+	# Six rectangular side faces.
 	for i in 6:
 		var next := (i + 1) % 6
 		faces.append(PackedVector3Array([
@@ -103,7 +103,7 @@ static func build_hexagonal_prism() -> ArrowHuntShape:
 			top_pts[i],
 			top_pts[next]
 		]))
-	return _create_shape_from_faces("prisme_hexagonal", faces, 0.66)
+	return _create_shape_from_faces("hexagonal_prism", faces, 0.66)
 
 
 static func _create_shape_from_faces(display_name: String, face_polygons: Array[PackedVector3Array], cell_step: float) -> ArrowHuntShape:
@@ -133,13 +133,13 @@ static func _create_shape_from_faces(display_name: String, face_polygons: Array[
 		if poly.size() < 3:
 			continue
 		var fixed_poly := _orient_polygon_outward(poly, center)
-		# Triangulation simple en éventail pour le maillage
+		# Simple fan triangulation for the mesh.
 		for i in range(1, fixed_poly.size() - 1):
 			mesh_triangles.append(fixed_poly[0])
 			mesh_triangles.append(fixed_poly[i])
 			mesh_triangles.append(fixed_poly[i + 1])
 
-		# Construction de la région plane correspondante
+		# Build the matching planar region.
 		var region := _build_region_from_polygon(region_id, fixed_poly, cell_step)
 		if region != null and not region.cells_2d.is_empty():
 			regions.append(region)
@@ -174,7 +174,7 @@ static func _build_region_from_polygon(region_id: int, poly: PackedVector3Array,
 	var n := (p1 - p0).cross(p2 - p0).normalized()
 	var v := n.cross(u).normalized()
 
-	# Coordonnées 2D des sommets dans le plan (u, v)
+	# Project the vertices into the (u, v) plane.
 	var poly_2d: Array[Vector2] = []
 	for p in poly:
 		var rel := p - p0
@@ -207,7 +207,7 @@ static func _build_region_from_polygon(region_id: int, poly: PackedVector3Array,
 				and _point_in_polygon_2d(Vector2(pt.x, pt.y - margin), poly_2d):
 				cells.append(Vector2i(x, y))
 
-	# Si aucune cellule n'est trouvée (face trop petite), on tente avec une marge réduite
+	# If a face is too small for a cell, retry with a smaller margin.
 	if cells.is_empty():
 		for x in nx:
 			for y in ny:

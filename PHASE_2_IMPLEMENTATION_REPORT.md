@@ -1,5 +1,7 @@
 # Cube Away — Phase 2 Implementation Report
 
+> **Historical implementation snapshot:** This report describes the state and decisions from its original phase. Its touch thresholds and camera constraints were later changed. For current behavior use [`docs/game-documentation/GAMEPLAY_MECHANICS.md`](docs/game-documentation/GAMEPLAY_MECHANICS.md); for current architecture use [`docs/AI_TOOL_GUIDE.md`](docs/AI_TOOL_GUIDE.md). Do not treat the old values below as current configuration.
+
 ## Summary
 
 Phase 2 improves the three confirmed interaction problems: native touch ownership, delayed camera drags, and arrow readability at extreme camera pitches. Gameplay rules, cube exit directions, campaign generation, progression, advertising, and Android signing settings were not changed for this phase.

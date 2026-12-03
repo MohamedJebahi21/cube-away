@@ -46,8 +46,8 @@ This is a reference to the important runtime and algorithm functions verified in
 | `CubeView.setup(cube)` / `cell()` | `scripts/game/cube_view.gd` | Attach `GridCube` data to a view and expose its cell. |
 | `_build_meshes()`, `_build_body()`, `_build_exit_badge()`, `_build_flat_arrow()` | same | Create body and top badge; set opaque materials and fixed horizontal badge yaw. |
 | `CubeView.play_intro(delay)` / `set_hovered(value)` | same | Staggered scale-in and hover color/scale/lift. Hover affects `Visual`, not the collider root. |
-| `CubeView.play_blocked(blocker_position, direction)` | same | Calculates safe travel as blocker separation minus body size, slides, flashes red, returns to saved root position, restores color. A per-view guard prevents duplication. |
-| `_set_blocked_red()`, `_restore_blocked_material()`, `_finish_blocked_feedback()` | same | Temporary red state, restore normal/hover material, release animation guard. |
+| `CubeView.play_blocked(blocker_position, direction)` | same | Calculates safe travel as blocker separation minus body size, slides, swaps the direction arrow to red, returns to saved root position, restores the arrow. A per-view guard prevents duplication. |
+| `_set_blocked_red()`, `_restore_blocked_material()`, `_finish_blocked_feedback()` | same | Temporary red arrow material, restore the idle arrow, release the animation guard. |
 | `CubeView.fly_out(direction, travel_distance)` | same | Disables collider, moves beyond the direction-specific board edge at a bounded flight duration, scales/rotates, then frees node. Called only after grid removal. |
 | `OrbitCamera.orbit_pixels(delta)` | `scripts/camera/orbit_camera.gd` | Updates continuous horizontal yaw and pitch clamped to -82°…-8° from screen drag. |
 | `zoom_by(ratio)` / `zoom_steps(steps)` | same | Updates clamped distance; used by pinch and mouse wheel. |
@@ -61,7 +61,7 @@ This is a reference to the important runtime and algorithm functions verified in
 |---|---|---|
 | `GameManager._ready()` / `_setup_subsystems()` | `scripts/game/game_manager.gd` | Create AudioManager/AdManager, connect all signals, load saved data, start level. |
 | `_load_saved_progression()` / `_start_level()` | same | Load preferences/progress; validate catalog level, build board, frame camera, set background, labels/counts, reset gestures. |
-| `_apply_difficulty_background(difficulty)` | same | Writes four sky shader parameters in one of three difficulty color families. |
+| `_apply_level_background()` | same | Writes the four sky shader parameters to the single fixed palette. |
 | `_on_tap_requested(screen_position)` / `_cell_at_screen(screen_position)` | same | Raycast from camera against layer 1 and submit the resulting `Vector3i` to Board; no hit gives HUD missed-tap copy. |
 | `_on_cube_removed()` / `_on_board_cleared()` | same | Update HUD/audio; unlock and save next level, play completion response, show overlay. |
 | `_restart_level()`, `_on_next_level()`, `_on_level_selected()`, `_on_reset_camera()` | same | Restart, advance, load an unlocked level, or reset camera. |
@@ -72,6 +72,21 @@ This is a reference to the important runtime and algorithm functions verified in
 | `AudioManager.play_remove()`, `play_blocked()`, `play_complete()` | `scripts/game/audio_manager.gd` | Play generated PCM cues and optionally invoke `Input.vibrate_handheld()` on mobile. |
 | `_create_sine_pcm()`, `_create_fanfare_pcm()` | same | Generate mono 16-bit 22,050 Hz `AudioStreamWAV` data at runtime. |
 | `AdManager.on_level_completed()`, `request_rewarded_hint()` | `scripts/monetization/ad_manager.gd` | Ads default to disabled. Disabled ads grant hints directly; enabled rewarded requests remain pending until a real provider reports a verified reward. |
+
+## Current accessibility, touch, and Arrow Hunt additions
+
+| Function | File | Purpose and limits |
+|---|---|---|
+| `TouchMetrics.drag_threshold(viewport, fallback_viewport_units)` | `scripts/input/touch_metrics.gd` | Converts an 8 dp touch-slop target into viewport coordinates using Android DPI and screen/viewport dimensions; falls back to the supplied viewport-unit value if metrics are unavailable or platform is not mobile. |
+| `TapOrbitInput._touch_drag_threshold()` | `scripts/input/tap_orbit_input.gd` | Uses shared touch metrics for campaign native touch classification. Mouse threshold remains separately configurable. |
+| `ArrowHuntMode._touch_tap_threshold()` | `scripts/game/arrow_hunt_mode.gd` | Uses the same device-aware touch target for Arrow Hunt's separate gesture handler. |
+| `GameManager._on_accessible_clear_move_pressed()` / `_attempt_cell(cell)` | `scripts/game/game_manager.gd` | Chooses a legal clear campaign cube, then routes it through the same authoritative Board request path as a selected cube. |
+| `ArrowHuntMode._on_accessible_clear_move_requested()` | `scripts/game/arrow_hunt_mode.gd` | Selects a free arrow from `ArrowHuntGrid` and submits it through `_try_remove()`. |
+| `ArrowHuntGrid.free_arrows_sorted()` / `try_remove(arrow_id)` | `scripts/core/arrow_hunt_grid.gd` | Returns clear arrow IDs in stable order and applies authoritative Arrow Hunt removal rules. |
+| `_show_style_overlay()` / `_on_style_pressed(index)` | `scripts/ui/arrow_hunt_hud.gd` | Opens the Arrow Hunt cosmetics dialog, refreshes unlocks, and manages focus/selection; cosmetic state is not part of puzzle legality. |
+| `HomeMenu._open_privacy_policy()` | `scripts/ui/home_menu.gd` | Opens the configured HTTPS privacy URL; the button stays disabled until a URL is configured in Project Settings. |
+
+`scripts/ui/ui_palette.gd` is a constants-only `RefCounted` script with no `class_name`; `HomeMenu`, `HUD`, and `ArrowHuntHUD` use an explicit `preload()` alias named `UI_PALETTE` to avoid stale global class cache errors.
 
 ## Key algorithm in sequence
 

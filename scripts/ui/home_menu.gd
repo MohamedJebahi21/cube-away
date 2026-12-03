@@ -3,6 +3,11 @@ extends Control
 ## Main launch screen for Cube Away:
 ## Choose between Classic Campaign, Arrow Hunt 3D, and the Daily Challenge.
 
+const UI_PALETTE := preload("res://scripts/ui/ui_palette.gd")
+const TOUCH_METRICS := preload("res://scripts/input/touch_metrics.gd")
+const MENU_TEXT := Color("#243A75")
+const MENU_OVERLAY := Color("#16275F")
+
 var _classic_progress_label: Label
 var _classic_progress_bar: ProgressBar
 var _arrow_progress_label: Label
@@ -11,14 +16,23 @@ var _daily_status_label: Label
 var _stats_summary_label: Label
 var _sound_button: Button
 var _haptics_button: Button
+var _privacy_button: Button
 var _rules_overlay: Control = null
+var _rules_trigger_button: Button
+var _rules_close_button: Button
 
 var _scroll_container: ScrollContainer
 var _content_vbox: VBoxContainer
+var _menu_margin: MarginContainer
+var _bottom_controls: GridContainer
+var _base_font_sizes: Dictionary = {}
+var _large_text_enabled := false
 
 
 func _ready() -> void:
+	_large_text_enabled = bool(SaveManager.load_progress().get("large_text_enabled", false))
 	_build_ui()
+	_apply_large_text(self)
 	_update_labels()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	_on_viewport_size_changed()
@@ -28,7 +42,7 @@ func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			if _rules_overlay != null and _rules_overlay.visible:
-				_rules_overlay.visible = false
+				_close_rules()
 				return
 			get_tree().quit()
 
@@ -36,7 +50,7 @@ func _notification(what: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_BACK:
 		if _rules_overlay != null and _rules_overlay.visible:
-			_rules_overlay.visible = false
+			_close_rules()
 			get_viewport().set_input_as_handled()
 			return
 		get_tree().quit()
@@ -47,10 +61,10 @@ func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	# Deep, elegant ambient backdrop
+	# Open sky backdrop matching the 3D board scenes.
 	var background := ColorRect.new()
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	background.color = Color("#0D161D")
+	background.color = UI_PALETTE.BACKGROUND
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 
@@ -62,6 +76,7 @@ func _build_ui() -> void:
 	margin.add_theme_constant_override("margin_bottom", 24)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(margin)
+	_menu_margin = margin
 
 	_scroll_container = ScrollContainer.new()
 	_scroll_container.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -85,14 +100,14 @@ func _build_ui() -> void:
 	var title := Label.new()
 	title.text = "CUBE AWAY"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", Color("#FAF7F2"))
+	title.add_theme_color_override("font_color", MENU_TEXT)
 	title.add_theme_font_size_override("font_size", 36)
 	header.add_child(title)
 
 	var subtitle := Label.new()
 	subtitle.text = "3D PUZZLE COLLECTION"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_color_override("font_color", Color("#4ADE80"))
+	subtitle.add_theme_color_override("font_color", Color("#3156CF"))
 	subtitle.add_theme_font_size_override("font_size", 13)
 	header.add_child(subtitle)
 
@@ -100,7 +115,7 @@ func _build_ui() -> void:
 	var stats_panel := PanelContainer.new()
 	stats_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var stats_style := StyleBoxFlat.new()
-	stats_style.bg_color = Color(0.12, 0.20, 0.25, 0.75)
+	stats_style.bg_color = Color("#273B89")
 	stats_style.set_corner_radius_all(14)
 	stats_style.content_margin_left = 16
 	stats_style.content_margin_right = 16
@@ -112,7 +127,7 @@ func _build_ui() -> void:
 	_stats_summary_label = Label.new()
 	_stats_summary_label.text = "Loading..."
 	_stats_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_stats_summary_label.add_theme_color_override("font_color", Color("#C8D9D2"))
+	_stats_summary_label.add_theme_color_override("font_color", UI_PALETTE.TEXT_SECONDARY)
 	_stats_summary_label.add_theme_font_size_override("font_size", 12)
 	stats_panel.add_child(_stats_summary_label)
 
@@ -121,9 +136,9 @@ func _build_ui() -> void:
 		"CLASSIC CAMPAIGN",
 		"100 hand-crafted 3D puzzles. Rotate freely and dismantle cubes one by one.",
 		"100 LEVELS",
-		Color("#17332C"),
-		Color("#4ADE80"),
-		Color("#D8AE6D"),
+		UI_PALETTE.SURFACE,
+		UI_PALETTE.SUCCESS,
+		UI_PALETTE.ACCENT,
 		Callable(self, "_on_classic_pressed"),
 		true
 	)
@@ -136,9 +151,9 @@ func _build_ui() -> void:
 		"ARROW HUNT 3D",
 		"Faceted geometric polyhedrons with directional arrow sweeps & star challenges.",
 		"NEW · 36 SHAPES",
-		Color("#162838"),
-		Color("#60A5FA"),
-		Color("#93C5FD"),
+		UI_PALETTE.SURFACE_RAISED,
+		UI_PALETTE.ACCENT,
+		UI_PALETTE.TEXT_PRIMARY,
 		Callable(self, "_on_arrow_hunt_pressed"),
 		false
 	)
@@ -151,10 +166,12 @@ func _build_ui() -> void:
 	_content_vbox.add_child(daily_card)
 
 	# --- BOTTOM CONTROLS ---
-	var bottom_row := HBoxContainer.new()
-	bottom_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var bottom_row := GridContainer.new()
+	bottom_row.columns = 2
+	bottom_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	bottom_row.add_theme_constant_override("separation", 12)
 	_content_vbox.add_child(bottom_row)
+	_bottom_controls = bottom_row
 
 	_sound_button = _build_small_button("SOUND: ON", Callable(self, "_toggle_sound"))
 	bottom_row.add_child(_sound_button)
@@ -163,7 +180,15 @@ func _build_ui() -> void:
 	bottom_row.add_child(_haptics_button)
 
 	var rules_btn := _build_small_button("HOW TO PLAY", Callable(self, "_toggle_rules"))
+	_rules_trigger_button = rules_btn
 	bottom_row.add_child(rules_btn)
+
+	_privacy_button = _build_small_button("PRIVACY POLICY", Callable(self, "_open_privacy_policy"))
+	_privacy_button.accessibility_description = "Opens Cube Away's privacy policy in your browser."
+	var privacy_url := str(ProjectSettings.get_setting("application/config/privacy_policy_url", "")).strip_edges()
+	_privacy_button.disabled = not privacy_url.begins_with("https://")
+	_privacy_button.tooltip_text = "Configure a public HTTPS privacy policy URL before release." if _privacy_button.disabled else "Read the Cube Away privacy policy"
+	bottom_row.add_child(_privacy_button)
 
 	_build_rules_overlay()
 
@@ -205,14 +230,14 @@ func _build_mode_card(
 	var lbl_title := Label.new()
 	lbl_title.text = title_text
 	lbl_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl_title.add_theme_color_override("font_color", Color("#FFFFFF"))
+	lbl_title.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
 	lbl_title.add_theme_font_size_override("font_size", 18)
 	top_row.add_child(lbl_title)
 
 	if not badge_text.is_empty():
 		var badge := Label.new()
 		badge.text = " " + badge_text + " "
-		badge.add_theme_color_override("font_color", Color("#0A141A"))
+		badge.add_theme_color_override("font_color", UI_PALETTE.INK)
 		badge.add_theme_font_size_override("font_size", 11)
 		var badge_style := StyleBoxFlat.new()
 		badge_style.bg_color = badge_color
@@ -228,7 +253,7 @@ func _build_mode_card(
 	var lbl_desc := Label.new()
 	lbl_desc.text = desc_text
 	lbl_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl_desc.add_theme_color_override("font_color", Color("#B6CBC3"))
+	lbl_desc.add_theme_color_override("font_color", UI_PALETTE.TEXT_SECONDARY)
 	lbl_desc.add_theme_font_size_override("font_size", 13)
 	inner.add_child(lbl_desc)
 
@@ -245,7 +270,7 @@ func _build_mode_card(
 	pbar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	var bg_bar := StyleBoxFlat.new()
-	bg_bar.bg_color = Color(0.0, 0.0, 0.0, 0.35)
+	bg_bar.bg_color = Color(UI_PALETTE.BACKGROUND, 0.55)
 	bg_bar.set_corner_radius_all(4)
 	pbar.add_theme_stylebox_override("background", bg_bar)
 
@@ -276,7 +301,15 @@ func _build_mode_card(
 	# Full-card click button
 	var click_button := Button.new()
 	click_button.set_anchors_preset(Control.PRESET_FULL_RECT)
-	click_button.focus_mode = Control.FOCUS_NONE
+	click_button.focus_mode = Control.FOCUS_ALL
+	click_button.accessibility_name = title_text
+	click_button.accessibility_description = desc_text
+	var card_focus := StyleBoxFlat.new()
+	card_focus.bg_color = Color(0, 0, 0, 0)
+	card_focus.set_border_width_all(3)
+	card_focus.border_color = UI_PALETTE.ACCENT
+	card_focus.set_corner_radius_all(14)
+	click_button.add_theme_stylebox_override("focus", card_focus)
 	click_button.flat = true
 	click_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	click_button.pressed.connect(on_press)
@@ -291,10 +324,10 @@ func _build_daily_card() -> PanelContainer:
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#1D252E")
+	style.bg_color = UI_PALETTE.SURFACE_RAISED
 	style.set_corner_radius_all(14)
 	style.set_border_width_all(1)
-	style.border_color = Color("#3B4F5E")
+	style.border_color = UI_PALETTE.TEXT_SECONDARY.darkened(0.58)
 	style.content_margin_left = 18
 	style.content_margin_right = 18
 	style.content_margin_top = 12
@@ -312,25 +345,33 @@ func _build_daily_card() -> PanelContainer:
 
 	var title := Label.new()
 	title.text = "TODAY'S DAILY PUZZLE"
-	title.add_theme_color_override("font_color", Color("#FAF7F2"))
+	title.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
 	title.add_theme_font_size_override("font_size", 14)
 	text_col.add_child(title)
 
 	_daily_status_label = Label.new()
 	_daily_status_label.text = "A calm daily challenge"
-	_daily_status_label.add_theme_color_override("font_color", Color("#94A3B8"))
+	_daily_status_label.add_theme_color_override("font_color", UI_PALETTE.TEXT_SECONDARY)
 	_daily_status_label.add_theme_font_size_override("font_size", 12)
 	text_col.add_child(_daily_status_label)
 
 	var play_label := Label.new()
 	play_label.text = "PLAY  ➔"
-	play_label.add_theme_color_override("font_color", Color("#F59E0B"))
+	play_label.add_theme_color_override("font_color", UI_PALETTE.ACCENT)
 	play_label.add_theme_font_size_override("font_size", 12)
 	row.add_child(play_label)
 
 	var click := Button.new()
 	click.set_anchors_preset(Control.PRESET_FULL_RECT)
-	click.focus_mode = Control.FOCUS_NONE
+	click.focus_mode = Control.FOCUS_ALL
+	click.accessibility_name = "Today's daily puzzle"
+	click.accessibility_description = "Opens today's daily puzzle."
+	var daily_focus := StyleBoxFlat.new()
+	daily_focus.bg_color = Color(0, 0, 0, 0)
+	daily_focus.set_border_width_all(3)
+	daily_focus.border_color = UI_PALETTE.ACCENT
+	daily_focus.set_corner_radius_all(14)
+	click.add_theme_stylebox_override("focus", daily_focus)
 	click.flat = true
 	click.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	click.pressed.connect(Callable(self, "_on_daily_pressed"))
@@ -342,25 +383,30 @@ func _build_daily_card() -> PanelContainer:
 func _build_small_button(label_text: String, on_press: Callable) -> Button:
 	var btn := Button.new()
 	btn.text = label_text
-	btn.custom_minimum_size = Vector2(104, 44)
-	btn.focus_mode = Control.FOCUS_NONE
+	btn.custom_minimum_size = Vector2(104, TOUCH_METRICS.viewport_units_for_dp(get_viewport(), 48.0, 48.0))
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.accessibility_name = label_text
 	btn.add_theme_font_size_override("font_size", 12)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#17242C")
+	style.bg_color = UI_PALETTE.SURFACE_RAISED
 	style.set_corner_radius_all(10)
 	style.set_border_width_all(1)
-	style.border_color = Color("#2F4856")
+	style.border_color = UI_PALETTE.ACCENT.darkened(0.5)
 	style.content_margin_left = 10
 	style.content_margin_right = 10
 	btn.add_theme_stylebox_override("normal", style)
 
 	var hover := style.duplicate() as StyleBoxFlat
-	hover.bg_color = Color("#233642")
-	hover.border_color = Color("#45677A")
+	hover.bg_color = UI_PALETTE.SURFACE.lightened(0.12)
+	hover.border_color = UI_PALETTE.ACCENT
 	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_color_override("font_color", Color("#E2E8F0"))
+	var focus := style.duplicate() as StyleBoxFlat
+	focus.set_border_width_all(3)
+	focus.border_color = UI_PALETTE.ACCENT
+	btn.add_theme_stylebox_override("focus", focus)
+	btn.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
 
 	btn.pressed.connect(on_press)
 	return btn
@@ -375,7 +421,7 @@ func _build_rules_overlay() -> void:
 
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.0, 0.0, 0.0, 0.72)
+	dim.color = Color(MENU_OVERLAY, 0.82)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rules_overlay.add_child(dim)
 
@@ -386,10 +432,10 @@ func _build_rules_overlay() -> void:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(340, 420)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#111D25")
+	style.bg_color = UI_PALETTE.SURFACE
 	style.set_corner_radius_all(18)
 	style.set_border_width_all(2)
-	style.border_color = Color("#3A5B6E")
+	style.border_color = UI_PALETTE.ACCENT.darkened(0.42)
 	style.content_margin_left = 22
 	style.content_margin_right = 22
 	style.content_margin_top = 22
@@ -404,33 +450,49 @@ func _build_rules_overlay() -> void:
 	var title := Label.new()
 	title.text = "HOW TO PLAY"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", Color("#FAF7F2"))
+	title.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
 	title.add_theme_font_size_override("font_size", 20)
 	col.add_child(title)
 
 	var rules_text := Label.new()
 	rules_text.text = "• ROTATE: Drag with one finger to inspect the 3D board from any angle.\n\n• TAP: Tap a cube or arrow to slide it in its exit direction.\n\n• BLOCKED: If another piece blocks the path, the piece will bounce back safely.\n\n• FREE: If the path is clear to the boundary, the piece escapes and is removed.\n\n• WIN: Clear all pieces to solve the level!"
 	rules_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rules_text.add_theme_color_override("font_color", Color("#CBD5E1"))
+	rules_text.add_theme_color_override("font_color", UI_PALETTE.TEXT_SECONDARY)
 	rules_text.add_theme_font_size_override("font_size", 13)
 	col.add_child(rules_text)
 
 	var close_btn := Button.new()
+	_rules_close_button = close_btn
 	close_btn.text = "GOT IT"
 	close_btn.custom_minimum_size = Vector2(0, 44)
-	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.focus_mode = Control.FOCUS_ALL
 	var btn_style := StyleBoxFlat.new()
-	btn_style.bg_color = Color("#D8AE6D")
+	btn_style.bg_color = UI_PALETTE.ACCENT
 	btn_style.set_corner_radius_all(10)
 	close_btn.add_theme_stylebox_override("normal", btn_style)
-	close_btn.add_theme_color_override("font_color", Color("#0A141A"))
-	close_btn.pressed.connect(func() -> void: _rules_overlay.visible = false)
+	var close_focus := btn_style.duplicate() as StyleBoxFlat
+	close_focus.set_border_width_all(3)
+	close_focus.border_color = UI_PALETTE.INK
+	close_btn.add_theme_stylebox_override("focus", close_focus)
+	close_btn.add_theme_color_override("font_color", UI_PALETTE.INK)
+	close_btn.pressed.connect(_close_rules)
 	col.add_child(close_btn)
 
 
 func _toggle_rules() -> void:
 	if _rules_overlay != null:
 		_rules_overlay.visible = not _rules_overlay.visible
+		if _rules_overlay.visible and _rules_close_button != null:
+			_rules_close_button.grab_focus()
+		elif _rules_trigger_button != null:
+			_rules_trigger_button.grab_focus()
+
+
+func _close_rules() -> void:
+	if _rules_overlay != null:
+		_rules_overlay.visible = false
+	if _rules_trigger_button != null:
+		_rules_trigger_button.grab_focus()
 
 
 func _update_labels() -> void:
@@ -474,15 +536,17 @@ func _update_labels() -> void:
 	if _daily_status_label != null:
 		if daily_done:
 			_daily_status_label.text = "Completed Today ✓"
-			_daily_status_label.add_theme_color_override("font_color", Color("#4ADE80"))
+			_daily_status_label.add_theme_color_override("font_color", UI_PALETTE.SUCCESS)
 		else:
 			_daily_status_label.text = "Ready to play · Tap to start"
-			_daily_status_label.add_theme_color_override("font_color", Color("#F59E0B"))
+			_daily_status_label.add_theme_color_override("font_color", UI_PALETTE.ACCENT)
 
 	if _sound_button != null:
 		_sound_button.text = "SOUND: %s" % ("ON" if sound_enabled else "OFF")
+		_sound_button.accessibility_name = _sound_button.text
 	if _haptics_button != null:
 		_haptics_button.text = "HAPTICS: %s" % ("ON" if haptics_enabled else "OFF")
+		_haptics_button.accessibility_name = _haptics_button.text
 
 
 func _toggle_sound() -> void:
@@ -497,6 +561,12 @@ func _toggle_haptics() -> void:
 	var new_val := not bool(progress.get("haptics_enabled", true))
 	SaveManager.save_setting(SaveManager.KEY_HAPTICS, new_val)
 	_update_labels()
+
+
+func _open_privacy_policy() -> void:
+	var policy_url := str(ProjectSettings.get_setting("application/config/privacy_policy_url", "")).strip_edges()
+	if policy_url.begins_with("https://"):
+		OS.shell_open(policy_url)
 
 
 func _on_classic_pressed() -> void:
@@ -519,7 +589,34 @@ func _on_viewport_size_changed() -> void:
 		return
 	if _scroll_container != null:
 		var is_landscape := vp_size.x > vp_size.y
+		var safe_insets := TOUCH_METRICS.safe_area_insets(get_viewport())
+		var side_margin := maxf(minf(20.0, vp_size.x * 0.05), maxf(safe_insets.x, safe_insets.z))
+		var vertical_margin := maxf(minf(32.0, vp_size.y * 0.05), maxf(safe_insets.y, safe_insets.w))
+		if _menu_margin != null:
+			_menu_margin.add_theme_constant_override("margin_left", int(side_margin))
+			_menu_margin.add_theme_constant_override("margin_right", int(side_margin))
+			_menu_margin.add_theme_constant_override("margin_top", int(vertical_margin))
+			_menu_margin.add_theme_constant_override("margin_bottom", int(vertical_margin))
+		if _bottom_controls != null:
+			_bottom_controls.columns = 4 if is_landscape and vp_size.x >= 640.0 else 2
+			var column_count := _bottom_controls.columns
+			var button_width := maxf(44.0, minf(104.0, (vp_size.x - side_margin * 2.0 - 12.0 * float(column_count - 1)) / float(column_count)))
+			for child in _bottom_controls.get_children():
+				if child is Button:
+					(child as Button).custom_minimum_size.x = button_width
 		if is_landscape:
-			_scroll_container.custom_minimum_size = Vector2(minf(vp_size.x - 40.0, 760.0), 0)
+			_scroll_container.custom_minimum_size = Vector2(maxf(0.0, minf(vp_size.x - side_margin * 2.0, 760.0)), 0)
 		else:
 			_scroll_container.custom_minimum_size = Vector2(0, 0)
+
+
+func _apply_large_text(node: Node) -> void:
+	if node is Control:
+		var control := node as Control
+		var key := str(control.get_instance_id())
+		if not _base_font_sizes.has(key):
+			_base_font_sizes[key] = control.get_theme_font_size("font_size")
+		var base_size := int(_base_font_sizes[key])
+		control.add_theme_font_size_override("font_size", base_size + (3 if _large_text_enabled else 0))
+	for child in node.get_children():
+		_apply_large_text(child)

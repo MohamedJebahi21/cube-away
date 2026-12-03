@@ -1,6 +1,9 @@
 # Godot 4 editor/import cache
 .godot/
 
+# Local audit captures and throwaway validation artifacts
+artifacts/
+
 # Build outputs
 export/
 build/

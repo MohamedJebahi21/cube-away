@@ -1,0 +1,32 @@
+# Cube Away documentation index
+
+Use this page to choose the current source of truth. Older audit and reconstruction files are valuable history, but check their dates and compare claims with source before acting on them.
+
+## For maintainers and AI coding tools
+
+- [Repository instructions](../AGENTS.md) — short, shared workflow and invariants.
+- [AI tool and architecture guide](AI_TOOL_GUIDE.md) — game map, data flow, tool setup, validation, and known limits.
+- [Current game documentation](game-documentation/MASTER_GAME_DOCUMENTATION.md) — mechanics and technical handoff.
+- [Implementation status](game-documentation/IMPLEMENTATION_STATUS.md) — implementation, test evidence dates, and open work.
+
+## Game and level design
+
+- [Puzzle rules](PUZZLE_RULES.md)
+- [Level catalog](LEVEL_CATALOG.md)
+- [Arrow Hunt design](ARROW_HUNT_DESIGN.md)
+- [Game documentation collection](game-documentation/)
+
+## Release, privacy, and testing
+
+- [Google Play release checklist](GOOGLE_PLAY_RELEASE_CHECKLIST.md)
+- [Android signing guide](RELEASE_SIGNING_GUIDE.md)
+- [Privacy policy draft](PRIVACY_POLICY_DRAFT.md) — not publication-ready until publisher/contact details and final data practices are confirmed.
+- [Android game audit](audits/ANDROID_GAME_AUDIT.md) — original findings plus a dated remediation follow-up.
+- [Audit index](audits/README.md) — dates and scope of the audit snapshots.
+- [Playtest plan](../PHASE_3_PLAYTEST_PLAN.md)
+
+## Historical records
+
+`project-reconstruction/`, phase reports, and dated visual-validation artifacts preserve the reasoning and evidence from earlier work. Treat their results as snapshots, not a claim that the current working tree was rerun or re-profiled.
+
+The dated [codebase audit](CODEBASE_AUDIT.md), [final technical report](FINAL_TECHNICAL_REPORT.md), [technical audit](game-documentation/TECHNICAL_AUDIT.md), and Arrow Hunt design/TODO documents also contain historical findings or design targets. Their headers point to current source documents where a later change superseded them.

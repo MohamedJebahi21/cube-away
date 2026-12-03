@@ -29,6 +29,7 @@ var _celebration_tween: Tween = null
 
 func _ready() -> void:
 	_apply()
+	set_process(false)
 
 
 func get_camera() -> Camera3D:
@@ -42,6 +43,7 @@ func orbit_pixels(delta: Vector2) -> void:
 	var screen_right := (after_yaw * Vector3.RIGHT).normalized()
 	var pitch_delta := Quaternion(screen_right, deg_to_rad(-delta.y * orbit_speed_deg))
 	_orientation_target = (pitch_delta * after_yaw).normalized()
+	set_process(true)
 
 
 func set_view_orientation(value: Quaternion, immediate: bool = false) -> void:
@@ -49,6 +51,9 @@ func set_view_orientation(value: Quaternion, immediate: bool = false) -> void:
 	if immediate:
 		_orientation = _orientation_target
 		_apply()
+		set_process(_celebration_offset.length() > 0.001 or absf(_distance - _distance_target) > 0.001)
+	else:
+		set_process(true)
 
 
 func get_target_orientation() -> Quaternion:
@@ -62,6 +67,7 @@ static func _default_orientation() -> Quaternion:
 ## Multiplicative zoom. > 1 pulls back, < 1 moves in.
 func zoom_by(ratio: float) -> void:
 	_distance_target = clampf(_distance_target * ratio, min_distance, max_distance)
+	set_process(true)
 
 
 func zoom_steps(steps: float) -> void:
@@ -75,6 +81,7 @@ func reset_view() -> void:
 	if _celebration_tween != null and _celebration_tween.is_valid():
 		_celebration_tween.kill()
 	_celebration_tween = null
+	set_process(true)
 
 
 func play_completion_nudge() -> void:
@@ -83,6 +90,7 @@ func play_completion_nudge() -> void:
 	if _celebration_tween != null and _celebration_tween.is_valid():
 		_celebration_tween.kill()
 	_celebration_offset = Vector3(0.025, 0.018, 0.0)
+	set_process(true)
 	_celebration_tween = create_tween()
 	_celebration_tween.tween_property(self, "_celebration_offset", Vector3.ZERO, 0.24) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -98,6 +106,7 @@ func frame_bounds(bounds_min: Vector3i, bounds_max: Vector3i) -> void:
 	var fit_distance := fit_distance_for_aspect(dimensions, vertical_fov, aspect)
 	_framing_distance = clampf(maxf(DEFAULT_DISTANCE, fit_distance), min_distance, max_distance)
 	_distance_target = _framing_distance
+	set_process(true)
 
 
 static func fit_distance_for_aspect(dimensions: Vector3, vertical_fov_deg: float, aspect: float) -> float:
@@ -113,6 +122,12 @@ func _process(delta: float) -> void:
 	_orientation = _orientation.slerp(_orientation_target, weight).normalized()
 	_distance = lerp(_distance, _distance_target, weight)
 	_apply()
+	if _orientation.is_equal_approx(_orientation_target) and absf(_distance - _distance_target) <= 0.001 and _celebration_offset.length() <= 0.001:
+		_orientation = _orientation_target
+		_distance = _distance_target
+		_celebration_offset = Vector3.ZERO
+		_apply()
+		set_process(false)
 
 
 func _apply() -> void:

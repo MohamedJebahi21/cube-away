@@ -1,12 +1,12 @@
 class_name ArrowHuntGenerator
 extends RefCounted
-## Générateur déterministe de niveaux Arrow Hunt solvables par construction.
+## Deterministic Arrow Hunt level generator with guaranteed solvability.
 
 const FACETED_BUILDER := preload("res://scripts/core/arrow_hunt_faceted_builder.gd")
 const RECIPE_NAMES: Array[String] = [
-	"cube", "coude", "escalier", "croix", "pont", "tours",
-	"coeur", "canard", "tasse",
-	"coin", "pyramide", "prisme_triangulaire", "gemme", "prisme_hexagonal"
+	"cube", "elbow", "staircase", "cross", "bridge", "towers",
+	"heart", "duck", "cup",
+	"wedge", "pyramid", "triangular_prism", "gem", "hexagonal_prism"
 ]
 const DIRECTIONS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
 
@@ -84,8 +84,8 @@ static func _generate_arrows(level: ArrowHuntLevel, requested_count: int, seed_v
 	)
 	var chain_budget := mini(target, mini(12, 2 + maxi(0, level.level_index)))
 	if level.level_index >= 20:
-		# Les formes thématiques et facettées restent simples et élégantes :
-		# les dépendances proviennent de l'empilement par tirage inverse.
+		# Themed and faceted shapes stay simple and readable.
+		# Dependencies come from reverse-order placement.
 		chain_budget = 0
 	elif level.level_index < 0:
 		chain_budget = mini(target, 5)
@@ -102,6 +102,32 @@ static func _generate_arrows(level: ArrowHuntLevel, requested_count: int, seed_v
 			var arrow := SurfaceArrow.new(arrows.size(), chain_region.region_id, cell, direction)
 			arrows.append(arrow)
 			occupied[_cell_key(chain_region.region_id, cell)] = true
+	# Make the opening cube visibly wrap all six sides, even at its lowest density.
+	if not level.shape.is_faceted and target >= ArrowHuntLevel.FACE_NORMALS.size():
+		for normal in ArrowHuntLevel.FACE_NORMALS:
+			var side_has_arrow := false
+			for existing_arrow in arrows:
+				var existing_region := _region(level, existing_arrow.region_id)
+				if existing_region != null and existing_region.normal == normal:
+					side_has_arrow = true
+					break
+			if side_has_arrow:
+				continue
+			for region in sorted_regions:
+				if region.normal != normal:
+					continue
+				var start_index := rng.randi_range(0, maxi(0, region.cells_2d.size() - 1))
+				for offset in region.cells_2d.size():
+					var cell: Vector2i = region.cells_2d[(start_index + offset) % region.cells_2d.size()]
+					if occupied.has(_cell_key(region.region_id, cell)):
+						continue
+					var arrow := SurfaceArrow.new(arrows.size(), region.region_id, cell, _direction_outward(region, cell))
+					arrows.append(arrow)
+					occupied[_cell_key(region.region_id, cell)] = true
+					side_has_arrow = true
+					break
+				if side_has_arrow:
+					break
 	var candidates: Array[Dictionary] = []
 	for region in level.face_regions:
 		for cell in region.cells_2d:
@@ -154,13 +180,13 @@ static func _generate_arrows(level: ArrowHuntLevel, requested_count: int, seed_v
 		if probe_grid.is_free(arrow.arrow_id):
 			arrows.append(arrow)
 			occupied[_cell_key(region.region_id, cell)] = true
-	# N'ajoute jamais de flèche qui casserait l'ordre de résolution garanti.
+	# Never add an arrow that breaks the guaranteed removal order.
 	return arrows
 
 
 static func _target_count(level_index: int) -> int:
 	if level_index < 3:
-		return 8 + level_index
+		return 36 + level_index * 6
 	if level_index < 5:
 		return 16 + (level_index - 3) * 9
 	if level_index < 8:
@@ -226,13 +252,13 @@ static func _build_shape(recipe_index: int, size: int) -> ArrowHuntShape:
 			for x in range(1, n - 1):
 				for z in 2: cells.append(Vector3i(x, n - 1, z))
 		6:
-			# Cœur voxel : deux lobes supérieurs rejoignent une pointe inférieure.
+			# Voxel heart: two upper lobes meet at a lower point.
 			var rows: Array[Array] = [[2, 3], [1, 2, 3, 4], [0, 1, 2, 3, 4, 5], [0, 1, 4, 5]]
 			for y in rows.size():
 				for x in rows[y]:
 					for z in 2: cells.append(Vector3i(x, y, z))
 		7:
-			# Canard de profil, entièrement construit en cellules rectangulaires.
+			# Side-view duck built entirely from rectangular cells.
 			for x in range(0, 4):
 				for y in range(0, 3):
 					for z in 2: cells.append(Vector3i(x, y, z))
@@ -241,7 +267,7 @@ static func _build_shape(recipe_index: int, size: int) -> ArrowHuntShape:
 					for z in 2: cells.append(Vector3i(x, y, z))
 			for x in range(4, 6): cells.append(Vector3i(x, 3, 0))
 		8:
-			# Tasse pleine avec une anse ouverte, visible depuis le côté.
+			# Solid cup with an open handle, visible from the side.
 			for x in range(0, 3):
 				for y in range(0, 4):
 					for z in 2: cells.append(Vector3i(x, y, z))

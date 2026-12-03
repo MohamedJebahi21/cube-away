@@ -190,17 +190,29 @@ func _probe_blocked_feedback_underneath() -> void:
 	)
 	await create_timer(CubeView.BLOCKED_SLIDE_DURATION + 0.07).timeout
 	_check(view.position.distance_to(contact_position) < 0.14, "blocked cube reaches safe touching distance")
-	_check(view._body_material.albedo_color.is_equal_approx(Color(0.95, 0.20, 0.18)), "blocked cube flashes red")
+	_check(view._arrow_visual.material_override == view._blocked_arrow_material, "blocked cube flashes its arrow red")
+	_check(
+		view._body_material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
+			and is_zero_approx(view._body_material.metallic)
+			and is_equal_approx(view._body_material.roughness, 1.0)
+			and view._body_material.specular_mode == BaseMaterial3D.SPECULAR_SCHLICK_GGX,
+		"body material stays opaque, matte and non-metallic during blocked feedback"
+	)
 	_check(blocker_view.position.is_equal_approx(blocker_position), "blocking cube stays stationary")
 	await create_timer(CubeView.BLOCKED_HOLD_DURATION + CubeView.BLOCKED_RETURN_DURATION + 0.10).timeout
 	_check(view.position.is_equal_approx(original_position), "blocked cube returns exactly to its grid position")
 	_check(not view._blocked_active, "blocked animation state clears after feedback")
 	_check(view._body_material.albedo_color.is_equal_approx(original_color), "original opaque color is restored")
 	_check(
+		view._arrow_visual.material_override == view._badge_arrow_material,
+		"blocked arrow returns to its idle material"
+	)
+	_check(
 		view._body_material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
 			and is_zero_approx(view._body_material.metallic)
-			and view._body_material.specular_mode == BaseMaterial3D.SPECULAR_DISABLED,
-		"cube body material stays opaque and non-reflective"
+			and is_equal_approx(view._body_material.roughness, 1.0)
+			and view._body_material.specular_mode == BaseMaterial3D.SPECULAR_SCHLICK_GGX,
+		"cube body material stays opaque and matte after feedback"
 	)
 
 	rig.reset_view()

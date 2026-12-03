@@ -6,6 +6,9 @@ const SAVE_PATH := "user://progress.cfg"
 const TEST_SAVE_PREFIX := "user://progress.test-"
 static var _active_save_path := SAVE_PATH
 static var pending_launch_mode: String = ""
+const SCHEMA_VERSION := 1
+const SECTION_META := "meta"
+const KEY_SCHEMA_VERSION := "schema_version"
 const SECTION_GAME := "game"
 const KEY_CURRENT_LEVEL := "current_level_index"
 const KEY_HIGHEST_UNLOCKED := "highest_unlocked_level"
@@ -228,14 +231,72 @@ static func clear_test_storage_path() -> void:
 
 static func _load_config() -> ConfigFile:
 	var config := ConfigFile.new()
-	config.load(_active_save_path)
-	return config
+	var err := config.load(_active_save_path)
+	if err == ERR_FILE_NOT_FOUND:
+		return config
+	# Some damaged files parse as an empty config without an error; a real save
+	# always has at least one section, so an empty non-empty file is treated as
+	# damaged rather than as a fresh install.
+	if err == OK and (not config.get_sections().is_empty() or _file_is_empty(_active_save_path)):
+		return config
+	# A damaged file must not silently reset progression to defaults.
+	push_warning("Save file %s could not be read (%s); trying the backup."
+		% [_active_save_path, error_string(err)])
+	var backup := ConfigFile.new()
+	var backup_err := backup.load(_backup_path())
+	if backup_err == OK:
+		push_warning("Recovered progress from %s." % _backup_path())
+		# Repair the primary now, so the next save does not rotate the damaged
+		# file over the only readable copy.
+		var restore_err := backup.save(_active_save_path)
+		if restore_err != OK:
+			push_warning("Could not rewrite the recovered save: %s" % error_string(restore_err))
+		return backup
+	push_error("No readable save or backup at %s; using defaults." % _active_save_path)
+	return ConfigFile.new()
 
 
+static func _backup_path() -> String:
+	return _active_save_path + ".bak"
+
+
+static func _file_is_empty(path: String) -> bool:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return true
+	var empty := file.get_length() == 0
+	file.close()
+	return empty
+
+
+## Writes to a temporary file, keeps the previous file as `.bak`, then renames
+## the temporary file into place, so a process kill cannot leave a half file.
 static func _save_config(config: ConfigFile, label: String) -> void:
-	var err := config.save(_active_save_path)
+	config.set_value(SECTION_META, KEY_SCHEMA_VERSION, SCHEMA_VERSION)
+	var target := _active_save_path
+	var temp := target + ".tmp"
+	var err := config.save(temp)
 	if err != OK:
 		push_error("Could not save %s: %s" % [label, error_string(err)])
+		return
+	var dir := DirAccess.open(target.get_base_dir())
+	if dir == null:
+		push_error("Could not open the save directory for %s" % label)
+		DirAccess.remove_absolute(temp)
+		return
+	var target_name := target.get_file()
+	var temp_name := temp.get_file()
+	var backup_name := target_name + ".bak"
+	if dir.file_exists(target_name):
+		if dir.file_exists(backup_name):
+			dir.remove(backup_name)
+		var backup_err := dir.rename(target_name, backup_name)
+		if backup_err != OK:
+			push_warning("Could not refresh the save backup: %s" % error_string(backup_err))
+	var rename_err := dir.rename(temp_name, target_name)
+	if rename_err != OK:
+		push_error("Could not replace %s: %s" % [label, error_string(rename_err)])
+		DirAccess.remove_absolute(temp)
 
 
 static func _safe_nonnegative_int(value: Variant) -> int:

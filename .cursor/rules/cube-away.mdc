@@ -1,0 +1,6 @@
+---
+description: Shared Cube Away repository architecture and development rules
+alwaysApply: true
+---
+
+Read and follow the repository-root `AGENTS.md`. For gameplay architecture, state ownership, test commands, release constraints, and current verification limits, consult `docs/AI_TOOL_GUIDE.md`. Keep `AGENTS.md` as the canonical rule source; do not duplicate or contradict it here.

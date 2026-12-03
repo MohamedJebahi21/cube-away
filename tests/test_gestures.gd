@@ -9,7 +9,6 @@ extends SceneTree
 ## manually stepping the damping, so the result does not depend on frame timing.
 
 const TAP_POSITION := Vector2(640.0, 360.0)
-const LivingRoomBackdropScript = preload("res://scripts/visuals/living_room_backdrop.gd")
 
 var _failures: Array[String] = []
 var _taps: Array[Vector2] = []
@@ -163,7 +162,7 @@ func _test_orbit_is_unrestricted() -> void:
 	_rig.orbit_pixels(Vector2(360.0 / _rig.orbit_speed_deg, 0.0))
 	_settle()
 	_check(_rig.basis.is_equal_approx(full_turn_start), "a complete 360 degree orbit returns smoothly to the same view")
-	_check(LivingRoomBackdropScript.ROOM_EDGE > _rig.max_distance, "room walls stay beyond the camera zoom radius")
+	_check(_rig.max_distance > 0.0 and _rig.max_distance <= 40.0, "maximum zoom stays within the framed camera range")
 
 
 func _test_four_direction_arrow_vectors_across_supported_views() -> void:

@@ -1,6 +1,6 @@
 class_name ArrowHuntTrackball
 extends RefCounted
-## Mathématiques de l'orbite quaternion d'Arrow Hunt.
+## Quaternion trackball math for Arrow Hunt orbit controls.
 
 
 static func rotate_pixels(orientation: Quaternion, delta: Vector2, speed_deg: float = 0.34) -> Quaternion:

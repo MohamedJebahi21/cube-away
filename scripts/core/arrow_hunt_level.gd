@@ -1,6 +1,6 @@
 class_name ArrowHuntLevel
 extends RefCounted
-## Données fixes d'un niveau Arrow Hunt, sans état de caméra ni de scène.
+## Immutable Arrow Hunt level data, with no camera or scene state.
 
 enum RuleMode { LEGACY, ARROW_HUNT }
 

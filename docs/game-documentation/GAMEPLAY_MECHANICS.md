@@ -42,11 +42,15 @@ The blocker is not animated. This movement is scripted from the occupancy result
 
 `TapOrbitInput` handles native Android `InputEventScreenTouch` and `InputEventScreenDrag` in `_input()`. It handles mouse events in `_unhandled_input()` and suppresses the emulated mouse duplicate for one second after touch input.
 
-- Mouse tap: left press/release, movement no more than 18 px, duration no more than 700 ms; selection uses the original press position.
-- Native touch tap: movement no more than 90 px, duration no more than 1200 ms; selection uses the original contact point.
-- A touch drag beyond the touch movement threshold or mouse drag beyond the mouse threshold orbits the camera and cannot also tap.
+- Mouse tap: left press/release, movement below the configured 8 px drag threshold, duration no more than 700 ms; selection uses the original press position.
+- Native campaign touch tap: movement below the threshold returned by `TouchMetrics.drag_threshold()`, duration no more than 1200 ms; selection uses the original contact point. The threshold targets 8 dp, converts physical pixels through DPI and viewport size, and falls back to 12 viewport units when device metrics are unavailable or the platform is not mobile.
+- A touch drag beyond the converted touch threshold or mouse drag beyond the configured 8 px threshold orbits the camera and cannot also tap.
 - A second touch cancels the pending tap and starts pinch tracking. Pinch ratio updates zoom.
 - Unpressed mouse motion requests hover feedback; native-touch hover is not implemented.
+
+Arrow Hunt is intentionally handled separately by `ArrowHuntMode`: a one-finger drag orbits immediately, a two-finger drag pinches, and a tap selects a surface arrow if accumulated movement stays below `TouchMetrics`' threshold. Its mouse path uses a 12 px movement fallback and does not share the campaign's 700 ms tap timeout.
+
+The campaign accessibility overlay and Arrow Hunt HUD expose a “clear move” button. Each action chooses the first rule-legal clear cube/arrow from the logical model; it does not simulate a camera raycast or bypass the puzzle rules.
 
 `GameManager._on_tap_requested()` displays “Tap directly on a visible cube.” when the ray hits no cube, and displays “Path blocked. Clear the cube ahead first.” on an occupied blocker. `CubeView.set_hovered()` lightly brightens the body and scales/lifts its visual child. HUD buttons are in a `CanvasLayer`; the game scene does not use a separate input mode for menus beyond Control mouse filters and visibility.
 
