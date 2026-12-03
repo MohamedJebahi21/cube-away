@@ -50,3 +50,20 @@ static func find_hit_region(regions: Array[ArrowFaceRegion], normal: Vector3i, p
 					best_dist = dist
 					fallback = region
 	return fallback
+
+
+static func find_hit_region_3d(regions: Array[ArrowFaceRegion], local_normal: Vector3, local_point: Vector3) -> ArrowFaceRegion:
+	var best_region: ArrowFaceRegion = null
+	var best_score := -INF
+	for region in regions:
+		var reg_normal := region.normal_3d if region.is_faceted else Vector3(region.normal)
+		var dot := reg_normal.dot(local_normal)
+		if dot < 0.5:
+			continue
+		var reg_origin := region.origin_3d if region.is_faceted else region._plane_origin()
+		var plane_dist := absf((local_point - reg_origin).dot(reg_normal))
+		var score := dot * 10.0 - plane_dist * 2.0
+		if score > best_score:
+			best_score = score
+			best_region = region
+	return best_region

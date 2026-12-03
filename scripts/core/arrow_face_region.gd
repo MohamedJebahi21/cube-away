@@ -1,6 +1,6 @@
 class_name ArrowFaceRegion
 extends RefCounted
-## Région plane d'une face, exprimée dans un repère tangent entier.
+## Région plane d'une face, exprimée dans un repère tangent entier ou continu.
 
 var region_id := 0
 var normal := Vector3i.UP
@@ -8,6 +8,15 @@ var plane_coordinate := 0
 var local_u := Vector3i.RIGHT
 var local_v := Vector3i.FORWARD
 var cells_2d: Array[Vector2i] = []
+
+# Phase 2 : support des faces planes inclinées de polyèdres arbitraires
+var is_faceted := false
+var normal_3d := Vector3.UP
+var local_u_3d := Vector3.RIGHT
+var local_v_3d := Vector3.FORWARD
+var origin_3d := Vector3.ZERO
+var cell_spacing := 1.0
+var polygon_vertices_3d := PackedVector3Array()
 
 
 func _init(
@@ -31,6 +40,12 @@ func contains_cell(cell: Vector2i) -> bool:
 
 
 func local_cell_center(cell: Vector2i) -> Vector3:
+	if is_faceted:
+		return (
+			origin_3d
+			+ local_u_3d * ((float(cell.x) + 0.5) * cell_spacing)
+			+ local_v_3d * ((float(cell.y) + 0.5) * cell_spacing)
+		)
 	return (
 		_plane_origin()
 		+ Vector3(local_u) * (float(cell.x) + 0.5)
@@ -39,6 +54,12 @@ func local_cell_center(cell: Vector2i) -> Vector3:
 
 
 func world_point_to_cell(point: Vector3) -> Vector2i:
+	if is_faceted:
+		var rel := point - origin_3d
+		return Vector2i(
+			floori((rel.dot(local_u_3d) / cell_spacing) + 0.0001),
+			floori((rel.dot(local_v_3d) / cell_spacing) + 0.0001)
+		)
 	return Vector2i(
 		floori(point.dot(Vector3(local_u)) + 0.0001),
 		floori(point.dot(Vector3(local_v)) + 0.0001)
@@ -46,6 +67,16 @@ func world_point_to_cell(point: Vector3) -> Vector2i:
 
 
 func tangent_basis_is_valid() -> bool:
+	if is_faceted:
+		return (
+			is_equal_approx(local_u_3d.length(), 1.0)
+			and is_equal_approx(local_v_3d.length(), 1.0)
+			and is_equal_approx(normal_3d.length(), 1.0)
+			and is_zero_approx(local_u_3d.dot(local_v_3d))
+			and is_zero_approx(local_u_3d.dot(normal_3d))
+			and is_zero_approx(local_v_3d.dot(normal_3d))
+			and local_u_3d.cross(local_v_3d).is_equal_approx(normal_3d)
+		)
 	var u := Vector3(local_u)
 	var v := Vector3(local_v)
 	var n := Vector3(normal)

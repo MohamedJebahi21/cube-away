@@ -1,6 +1,6 @@
 class_name ArrowHuntShape
 extends RefCounted
-## Définition des cellules occupées d'une forme voxel connexe.
+## Définition des cellules occupées d'une forme voxel connexe ou d'un polyèdre facetté.
 
 const MAX_DIMENSION := 6
 
@@ -8,6 +8,11 @@ var cells: Array[Vector3i] = []
 var bounds_min := Vector3i.ZERO
 var bounds_max := Vector3i.ZERO
 var display_name := "Forme voxel"
+
+# Phase 2 : support des formes polyédriques facettées à faces inclinées
+var is_faceted := false
+var mesh_triangles := PackedVector3Array()
+var faceted_regions: Array[ArrowFaceRegion] = []
 
 
 func _init(p_cells: Array[Vector3i] = [], p_display_name: String = "Forme voxel") -> void:
@@ -27,11 +32,21 @@ func contains(cell: Vector3i) -> bool:
 
 
 func dimensions() -> Vector3i:
-	return bounds_max - bounds_min + Vector3i.ONE if not cells.is_empty() else Vector3i.ZERO
+	return bounds_max - bounds_min + Vector3i.ONE if (not cells.is_empty() or is_faceted) else Vector3i.ZERO
 
 
 func validate() -> Array[String]:
 	var problems: Array[String] = []
+	if is_faceted:
+		if mesh_triangles.is_empty():
+			problems.append("la forme facettée ne contient aucun triangle de maillage")
+		if faceted_regions.is_empty():
+			problems.append("la forme facettée ne contient aucune région de face")
+		for region in faceted_regions:
+			if not region.tangent_basis_is_valid():
+				problems.append("la région facettée %d a une base tangente invalide" % region.region_id)
+		return problems
+
 	if cells.is_empty():
 		problems.append("la forme ne contient aucune cellule")
 		return problems

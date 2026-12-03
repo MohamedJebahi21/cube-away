@@ -71,7 +71,8 @@ func region(region_id: int) -> ArrowFaceRegion:
 
 func arrow_local_position(arrow: SurfaceArrow) -> Vector3:
 	var face_region := region(arrow.region_id)
-	return face_region.local_cell_center(arrow.cell_2d) + Vector3(face_region.normal) * 0.018
+	var normal := face_region.normal_3d if face_region.is_faceted else Vector3(face_region.normal)
+	return face_region.local_cell_center(arrow.cell_2d) + normal * 0.018
 
 
 func arrow_world_position(arrow: SurfaceArrow) -> Vector3:
@@ -80,8 +81,10 @@ func arrow_world_position(arrow: SurfaceArrow) -> Vector3:
 
 func arrow_world_basis(arrow: SurfaceArrow) -> Basis:
 	var face_region := region(arrow.region_id)
-	var direction := (Vector3(face_region.local_u) * arrow.direction_2d.x + Vector3(face_region.local_v) * arrow.direction_2d.y).normalized()
-	var normal := Vector3(face_region.normal)
+	var u_vec := face_region.local_u_3d if face_region.is_faceted else Vector3(face_region.local_u)
+	var v_vec := face_region.local_v_3d if face_region.is_faceted else Vector3(face_region.local_v)
+	var normal := face_region.normal_3d if face_region.is_faceted else Vector3(face_region.normal)
+	var direction := (u_vec * float(arrow.direction_2d.x) + v_vec * float(arrow.direction_2d.y)).normalized()
 	return Basis(direction, normal.cross(direction).normalized(), normal)
 
 
@@ -116,7 +119,8 @@ func make_arrow_instance(parent: Node3D, arrow: SurfaceArrow, tint: Color = ARRO
 
 func anchor_world_for_cell(region_id: int, cell: Vector2i) -> Vector3:
 	var face_region := region(region_id)
-	return to_global(face_region.local_cell_center(cell) + Vector3(face_region.normal) * 0.018)
+	var normal := face_region.normal_3d if face_region.is_faceted else Vector3(face_region.normal)
+	return to_global(face_region.local_cell_center(cell) + normal * 0.018)
 
 
 func arrow_mesh() -> ArrayMesh:
@@ -132,26 +136,42 @@ func _build_body() -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var collision_faces := PackedVector3Array()
-	var occupied: Dictionary = {}
-	for cell in level.shape.cells:
-		occupied[cell] = true
-	for cell in level.shape.cells:
-		for normal in ArrowHuntSurfaceBuilder.FACE_NORMALS:
-			if occupied.has(cell + normal):
-				continue
-			var axes := ArrowHuntSurfaceBuilder.tangent_axes(normal)
-			var u := Vector3(axes.u)
-			var v := Vector3(axes.v)
-			var n := Vector3(normal)
-			var center := Vector3(cell) + Vector3.ONE * 0.5 + n * 0.5
-			var a := center - u * 0.5 - v * 0.5
-			var b := center + u * 0.5 - v * 0.5
-			var c := center + u * 0.5 + v * 0.5
-			var d := center - u * 0.5 + v * 0.5
-			for vertex in [a, b, c, a, c, d]:
-				surface.set_normal(n)
-				surface.add_vertex(vertex)
-				collision_faces.append(vertex)
+
+	if level.shape.is_faceted:
+		for i in range(0, level.shape.mesh_triangles.size(), 3):
+			var a := level.shape.mesh_triangles[i]
+			var b := level.shape.mesh_triangles[i + 1]
+			var c := level.shape.mesh_triangles[i + 2]
+			var n := (b - a).cross(c - a).normalized()
+			surface.set_normal(n)
+			surface.add_vertex(a)
+			surface.add_vertex(b)
+			surface.add_vertex(c)
+			collision_faces.append(a)
+			collision_faces.append(b)
+			collision_faces.append(c)
+	else:
+		var occupied: Dictionary = {}
+		for cell in level.shape.cells:
+			occupied[cell] = true
+		for cell in level.shape.cells:
+			for normal in ArrowHuntSurfaceBuilder.FACE_NORMALS:
+				if occupied.has(cell + normal):
+					continue
+				var axes := ArrowHuntSurfaceBuilder.tangent_axes(normal)
+				var u := Vector3(axes.u)
+				var v := Vector3(axes.v)
+				var n := Vector3(normal)
+				var center := Vector3(cell) + Vector3.ONE * 0.5 + n * 0.5
+				var a := center - u * 0.5 - v * 0.5
+				var b := center + u * 0.5 - v * 0.5
+				var c := center + u * 0.5 + v * 0.5
+				var d := center - u * 0.5 + v * 0.5
+				for vertex in [a, b, c, a, c, d]:
+					surface.set_normal(n)
+					surface.add_vertex(vertex)
+					collision_faces.append(vertex)
+
 	var body_mesh := surface.commit()
 	var body := MeshInstance3D.new()
 	body.name = "SolidArrowHuntShape"
@@ -193,8 +213,10 @@ func _build_stamps() -> void:
 		for index in region_arrows.size():
 			var arrow := region_arrows[index] as SurfaceArrow
 			var face_region := region(region_id)
-			var normal := Vector3(face_region.normal)
-			var basis := Basis(Vector3(face_region.local_u), Vector3(face_region.local_v), normal)
+			var normal := face_region.normal_3d if face_region.is_faceted else Vector3(face_region.normal)
+			var u_vec := face_region.local_u_3d if face_region.is_faceted else Vector3(face_region.local_u)
+			var v_vec := face_region.local_v_3d if face_region.is_faceted else Vector3(face_region.local_v)
+			var basis := Basis(u_vec, v_vec, normal)
 			var transform := Transform3D(basis, face_region.local_cell_center(arrow.cell_2d) + normal * 0.01)
 			multimesh.set_instance_transform(index, transform)
 			multimesh.set_instance_color(index, Color(1.0, 1.0, 1.0, 0.0))

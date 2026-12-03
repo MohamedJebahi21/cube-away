@@ -20,7 +20,11 @@ static func tangent_axes(normal: Vector3i) -> Dictionary:
 
 static func extract_regions(shape: ArrowHuntShape) -> Array[ArrowFaceRegion]:
 	var regions: Array[ArrowFaceRegion] = []
-	if shape == null or shape.cells.is_empty():
+	if shape == null:
+		return regions
+	if shape.is_faceted:
+		return shape.faceted_regions.duplicate()
+	if shape.cells.is_empty():
 		return regions
 	var occupied: Dictionary = {}
 	for cell in shape.cells:

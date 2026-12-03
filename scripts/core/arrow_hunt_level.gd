@@ -40,8 +40,9 @@ func validate() -> Array[String]:
 		if regions_by_id.has(region.region_id):
 			problems.append("identifiant de région dupliqué %d" % region.region_id)
 		regions_by_id[region.region_id] = region
-		if not FACE_NORMALS.has(region.normal):
-			problems.append("la région %d a une normale non cardinale" % region.region_id)
+		if not region.is_faceted:
+			if not FACE_NORMALS.has(region.normal):
+				problems.append("la région %d a une normale non cardinale" % region.region_id)
 		if not region.tangent_basis_is_valid():
 			problems.append("la région %d a une base tangente invalide" % region.region_id)
 		if region.cells_2d.is_empty():
@@ -51,7 +52,7 @@ func validate() -> Array[String]:
 			if region_cells.has(cell):
 				problems.append("cellule de face dupliquée %s dans la région %d" % [str(cell), region.region_id])
 			region_cells[cell] = true
-			if not ArrowHuntSurfaceBuilder.is_exposed_face_cell(shape, region.normal, region.plane_coordinate, cell):
+			if not region.is_faceted and not ArrowHuntSurfaceBuilder.is_exposed_face_cell(shape, region.normal, region.plane_coordinate, cell):
 				problems.append("la cellule %s de la région %d n'est pas une face exposée" % [str(cell), region.region_id])
 
 	var arrow_ids: Dictionary = {}

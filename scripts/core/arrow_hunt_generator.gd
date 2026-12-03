@@ -2,12 +2,17 @@ class_name ArrowHuntGenerator
 extends RefCounted
 ## Générateur déterministe de niveaux Arrow Hunt solvables par construction.
 
-const RECIPE_NAMES: Array[String] = ["cube", "coude", "escalier", "croix", "pont", "tours", "coeur", "canard", "tasse"]
+const FACETED_BUILDER := preload("res://scripts/core/arrow_hunt_faceted_builder.gd")
+const RECIPE_NAMES: Array[String] = [
+	"cube", "coude", "escalier", "croix", "pont", "tours",
+	"coeur", "canard", "tasse",
+	"coin", "pyramide", "prisme_triangulaire", "gemme", "prisme_hexagonal"
+]
 const DIRECTIONS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
 
 
 static func build_level(level_index: int, seed_value: int = -1) -> ArrowHuntLevel:
-	var safe_index := clampi(level_index, 0, 25)
+	var safe_index := clampi(level_index, 0, 35)
 	var recipe_index := _recipe_for_level(safe_index)
 	var recipe_size := 3 if safe_index < 3 else mini(6, 3 + int((safe_index - 3) / 3))
 	var level_seed := seed_value if seed_value >= 0 else 7919 + safe_index * 104729
@@ -48,7 +53,8 @@ static func measure(level: ArrowHuntLevel) -> Dictionary:
 		arrows_by_region[arrow.region_id] = int(arrows_by_region.get(arrow.region_id, 0)) + 1
 		var region := _region(level, arrow.region_id)
 		if region != null:
-			side_counts[str(region.normal)] = int(side_counts.get(str(region.normal), 0)) + 1
+			var normal_key := str(region.normal_3d.round()) if region.is_faceted else str(region.normal)
+			side_counts[normal_key] = int(side_counts.get(normal_key, 0)) + 1
 	return {
 		"solvable": bool(result.solvable),
 		"wave_count": int(result.get("wave_count", 0)),
@@ -78,12 +84,12 @@ static func _generate_arrows(level: ArrowHuntLevel, requested_count: int, seed_v
 	)
 	var chain_budget := mini(target, mini(12, 2 + maxi(0, level.level_index)))
 	if level.level_index >= 20:
-		# Les silhouettes thématiques restent simples et sûres : les dépendances
-		# proviennent uniquement des flèches ajoutées après les premières.
+		# Les formes thématiques et facettées restent simples et élégantes :
+		# les dépendances proviennent de l'empilement par tirage inverse.
 		chain_budget = 0
 	elif level.level_index < 0:
 		chain_budget = mini(target, 5)
-	if not sorted_regions.is_empty():
+	if not sorted_regions.is_empty() and chain_budget > 0:
 		var chain_region: ArrowFaceRegion = sorted_regions[0]
 		var chain_path := _snake_path(chain_region.cells_2d)
 		var chain_length := mini(chain_budget, chain_path.size())
@@ -112,7 +118,7 @@ static func _generate_arrows(level: ArrowHuntLevel, requested_count: int, seed_v
 			var tmp: Dictionary = candidates[i]
 			candidates[i] = candidates[j]
 			candidates[j] = tmp
-		if target >= 36:
+		if target >= 36 and not level.shape.is_faceted:
 			for normal in ArrowHuntLevel.FACE_NORMALS:
 				var side_capacity := _side_capacity(level, normal)
 				var side_target := 10 if side_capacity >= 10 and target >= 60 else (6 if side_capacity >= 6 else side_capacity)
@@ -163,7 +169,11 @@ static func _target_count(level_index: int) -> int:
 		return 66 + (level_index - 8) * 7
 	if level_index < 16:
 		return 96 + (level_index - 12) * 7
-	return 126 + (level_index - 16) * 6
+	if level_index < 20:
+		return 126 + (level_index - 16) * 6
+	if level_index < 26:
+		return 24 + (level_index - 20) * 4
+	return 26 + (level_index - 26) * 3
 
 
 static func _recipe_for_level(level_index: int) -> int:
@@ -171,10 +181,14 @@ static func _recipe_for_level(level_index: int) -> int:
 		return 0
 	if level_index < 20:
 		return mini(5, int((level_index - 3) / 3))
-	return 6 + ((level_index - 20) % 3)
+	if level_index < 26:
+		return 6 + ((level_index - 20) % 3)
+	return 9 + mini(4, int((level_index - 26) / 2))
 
 
 static func _build_shape(recipe_index: int, size: int) -> ArrowHuntShape:
+	if recipe_index >= 9:
+		return FACETED_BUILDER.build_faceted_shape(recipe_index, size)
 	var cells: Array[Vector3i] = []
 	var n := clampi(size, 3, 6)
 	match recipe_index:
