@@ -24,6 +24,7 @@ signal tutorial_replay_pressed
 signal daily_share_pressed
 signal multi_face_mode_pressed
 signal arrow_hunt_pressed
+signal home_menu_pressed
 signal multi_face_tutorial_completed
 signal multi_face_demo_selected(demo_index: int)
 signal multi_face_picker_closed
@@ -737,6 +738,17 @@ func _build_top_bar() -> void:
 	arrow_hunt_button.pressed.connect(func() -> void: arrow_hunt_pressed.emit())
 	status_header.add_child(arrow_hunt_button)
 
+	var home_button := Button.new()
+	home_button.name = "HomeMenuButton"
+	home_button.text = "MENU"
+	home_button.tooltip_text = "Return to Main Menu"
+	home_button.focus_mode = Control.FOCUS_NONE
+	home_button.custom_minimum_size = Vector2(68, 44)
+	_style_button(home_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
+	home_button.add_theme_font_size_override("font_size", 11)
+	home_button.pressed.connect(func() -> void: home_menu_pressed.emit())
+	status_header.add_child(home_button)
+
 	var journal_button := Button.new()
 	journal_button.name = "JournalButton"
 	journal_button.text = "JOURNAL"
@@ -972,6 +984,15 @@ func _build_complete_panel() -> void:
 	_style_button(_replay_button, Color(1, 1, 1, 0.12), TEXT_COLOR)
 	_replay_button.pressed.connect(func() -> void: restart_pressed.emit())
 	btn_row.add_child(_replay_button)
+
+	var menu_button := Button.new()
+	menu_button.name = "CompleteMenuButton"
+	menu_button.text = "Menu"
+	menu_button.focus_mode = Control.FOCUS_NONE
+	menu_button.custom_minimum_size = Vector2(90, 46)
+	_style_button(menu_button, Color(1, 1, 1, 0.08), MUTED_TEXT)
+	menu_button.pressed.connect(func() -> void: home_menu_pressed.emit())
+	btn_row.add_child(menu_button)
 
 
 func _build_journal_overlay() -> void:

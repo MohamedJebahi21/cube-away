@@ -95,6 +95,8 @@ func _notification(what: int) -> void:
 
 
 func _handle_back_request() -> void:
+	if _hud != null and _hud.has_method("handle_back_action") and _hud.handle_back_action():
+		return
 	_return_home()
 
 func _unhandled_input(event: InputEvent) -> void:

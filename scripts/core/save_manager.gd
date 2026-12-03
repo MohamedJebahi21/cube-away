@@ -5,6 +5,7 @@ extends RefCounted
 const SAVE_PATH := "user://progress.cfg"
 const TEST_SAVE_PREFIX := "user://progress.test-"
 static var _active_save_path := SAVE_PATH
+static var pending_launch_mode: String = ""
 const SECTION_GAME := "game"
 const KEY_CURRENT_LEVEL := "current_level_index"
 const KEY_HIGHEST_UNLOCKED := "highest_unlocked_level"

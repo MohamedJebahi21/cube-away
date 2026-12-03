@@ -6,7 +6,7 @@ const RECIPE_LEVELS: Array[int] = [3, 6, 9, 12, 15, 18]
 
 static func run() -> Array[String]:
 	var failures: Array[String] = []
-	print("[génération Arrow Hunt — 50 graines par recette]")
+	print("[Arrow Hunt generation — 50 seeds per recipe]")
 	_test_tutorials_and_fixtures(failures)
 	for recipe_index in RECIPE_LEVELS.size():
 		_test_recipe_samples(recipe_index, RECIPE_LEVELS[recipe_index], failures)
@@ -18,7 +18,7 @@ static func _test_tutorials_and_fixtures(failures: Array[String]) -> void:
 		var level := ArrowHuntGenerator.build_level(level_index)
 		var expected_count := 8 + level_index
 		var metrics := ArrowHuntGenerator.measure(level)
-		print("  tutoriel=%d flèches=%d vagues=%d chaîne=%d" % [level_index + 1, expected_count, metrics.wave_count, metrics.chain_depth])
+		print("  tutorial=%d arrows=%d waves=%d chain=%d" % [level_index + 1, expected_count, metrics.wave_count, metrics.chain_depth])
 		_check(failures, level.arrows.size() == expected_count, "tutoriel %d contient %d flèches" % [level_index + 1, expected_count])
 		_check(failures, level.shape.dimensions() == Vector3i(3, 3, 3), "tutoriel %d est un cube plein 3x3x3" % (level_index + 1))
 		_check(failures, bool(ArrowHuntSolver.solve(level).solvable), "tutoriel %d est résoluble" % (level_index + 1))
@@ -31,7 +31,7 @@ static func _test_tutorials_and_fixtures(failures: Array[String]) -> void:
 		_check(failures, validation.is_empty(), "la fixture %s est valide" % fixture.shape.display_name)
 		_check(failures, bool(ArrowHuntSolver.solve(fixture).solvable), "la fixture %s est résoluble" % fixture.shape.display_name)
 		var m := fixture.difficulty
-		print("  [DEMO %d] forme=%s graine=%d flèches=%d vagues=%d chaîne=%d densité=%.2f résoluble=%s" % [
+		print("  [DEMO %d] shape=%s seed=%d arrows=%d waves=%d chain=%d density=%.2f solvable=%s" % [
 			i + 1, fixture.shape.display_name, fixture.seed, fixture.arrows.size(),
 			m.wave_count, m.chain_depth, float(m.get("density", 0.0)), str(m.solvable)
 		])
@@ -39,7 +39,7 @@ static func _test_tutorials_and_fixtures(failures: Array[String]) -> void:
 	for level_index in range(3, 20):
 		var level := ArrowHuntGenerator.build_level(level_index)
 		var metrics := ArrowHuntGenerator.measure(level)
-		print("  niveau=%02d recette=%s flèches=%d vagues=%d chaîne=%d" % [level_index + 1, level.shape.display_name, level.arrows.size(), metrics.wave_count, metrics.chain_depth])
+		print("  level=%02d recipe=%s arrows=%d waves=%d chain=%d" % [level_index + 1, level.shape.display_name, level.arrows.size(), metrics.wave_count, metrics.chain_depth])
 		_check(failures, level.arrows.size() <= 150, "le niveau %d reste sous 150 flèches" % (level_index + 1))
 		_check(failures, level.validate().is_empty(), "le niveau %d passe sa validation de contenu" % (level_index + 1))
 		_check(failures, bool(ArrowHuntSolver.solve(level).solvable), "le niveau %d est résoluble" % (level_index + 1))
@@ -85,7 +85,7 @@ static func _test_recipe_samples(recipe_index: int, level_index: int, failures: 
 		max_waves = maxi(max_waves, waves)
 		min_chain = mini(min_chain, chain)
 		max_chain = maxi(max_chain, chain)
-	print("  recette=%s graines=50 flèches_moy=%.1f vagues=%d..%d (moy %.2f) chaîne=%d..%d (moy %.2f)" % [
+	print("  recipe=%s seeds=50 avg_arrows=%.1f waves=%d..%d (avg %.2f) chain=%d..%d (avg %.2f)" % [
 		ArrowHuntGenerator.RECIPE_NAMES[recipe_index], float(total_arrows) / 50.0,
 		min_waves, max_waves, float(total_waves) / 50.0,
 		min_chain, max_chain, float(total_chain) / 50.0,
