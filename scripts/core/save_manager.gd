@@ -24,6 +24,11 @@ const KEY_LAST_DAILY_DATE := "last_daily_date"
 const KEY_DAILY_CHALLENGE_DATE := "daily_challenge_date"
 const KEY_DAILY_CHALLENGE_LEVEL := "daily_challenge_level"
 const KEY_ARROW_HUNT_UNLOCKED_LEVEL := "arrow_hunt_unlocked_level"
+const SECTION_ARROW_HUNT := "arrow_hunt"
+const KEY_ARROW_HUNT_ZEN := "arrow_hunt_zen_mode"
+const KEY_ARROW_HUNT_SKIN := "arrow_hunt_skin"
+const ARROW_HUNT_LEVEL_COUNT := 26
+const ARROW_HUNT_SKIN_UNLOCKS: Array[int] = [0, 5, 15, 30]
 
 
 static func save_progress(current_level: int, highest_unlocked: int) -> void:
@@ -49,6 +54,18 @@ static func load_progress() -> Dictionary:
 	var large_text_value: Variant = config.get_value(SECTION_SETTINGS, KEY_LARGE_TEXT, false)
 	var tutorial_completed_value: Variant = config.get_value(SECTION_SETTINGS, KEY_TUTORIAL_COMPLETED, false)
 	var arrow_hunt_unlocked_value: Variant = config.get_value(SECTION_GAME, KEY_ARROW_HUNT_UNLOCKED_LEVEL, 0)
+	var arrow_hunt_stars: Array[int] = []
+	var arrow_hunt_total_stars := 0
+	for level_index in ARROW_HUNT_LEVEL_COUNT:
+		var saved_stars: Variant = config.get_value(SECTION_ARROW_HUNT, "stars_%02d" % level_index, 0)
+		var safe_stars := clampi(int(saved_stars), 0, 3) if typeof(saved_stars) == TYPE_INT else 0
+		arrow_hunt_stars.append(safe_stars)
+		arrow_hunt_total_stars += safe_stars
+	var zen_value: Variant = config.get_value(SECTION_SETTINGS, KEY_ARROW_HUNT_ZEN, true)
+	var skin_value: Variant = config.get_value(SECTION_ARROW_HUNT, KEY_ARROW_HUNT_SKIN, 0)
+	var selected_skin := clampi(int(skin_value), 0, ARROW_HUNT_SKIN_UNLOCKS.size() - 1) if typeof(skin_value) == TYPE_INT else 0
+	while selected_skin > 0 and arrow_hunt_total_stars < ARROW_HUNT_SKIN_UNLOCKS[selected_skin]:
+		selected_skin -= 1
 	var highest := clampi(int(highest_value), 0, last_level) if typeof(highest_value) == TYPE_INT else 0
 	var current := clampi(int(current_value), 0, highest) if typeof(current_value) == TYPE_INT else 0
 	return {
@@ -60,14 +77,50 @@ static func load_progress() -> Dictionary:
 		"high_contrast_palette_enabled": high_contrast_value if typeof(high_contrast_value) == TYPE_BOOL else false,
 		"large_text_enabled": large_text_value if typeof(large_text_value) == TYPE_BOOL else false,
 		"tutorial_completed": tutorial_completed_value if typeof(tutorial_completed_value) == TYPE_BOOL else false,
-		"arrow_hunt_unlocked_level": clampi(int(arrow_hunt_unlocked_value), 0, 19) if typeof(arrow_hunt_unlocked_value) == TYPE_INT else 0,
+		"arrow_hunt_unlocked_level": clampi(int(arrow_hunt_unlocked_value), 0, ARROW_HUNT_LEVEL_COUNT - 1) if typeof(arrow_hunt_unlocked_value) == TYPE_INT else 0,
+		"arrow_hunt_stars": arrow_hunt_stars,
+		"arrow_hunt_total_stars": arrow_hunt_total_stars,
+		"arrow_hunt_zen_mode": zen_value if typeof(zen_value) == TYPE_BOOL else true,
+		"arrow_hunt_skin": selected_skin,
 	}
 
 
 static func save_arrow_hunt_progress(unlocked_level: int) -> void:
 	var config := _load_config()
-	config.set_value(SECTION_GAME, KEY_ARROW_HUNT_UNLOCKED_LEVEL, clampi(unlocked_level, 0, 19))
+	config.set_value(SECTION_GAME, KEY_ARROW_HUNT_UNLOCKED_LEVEL, clampi(unlocked_level, 0, ARROW_HUNT_LEVEL_COUNT - 1))
 	_save_config(config, "Arrow Hunt progress")
+
+
+static func record_arrow_hunt_result(level_index: int, stars: int) -> int:
+	var safe_level := clampi(level_index, 0, ARROW_HUNT_LEVEL_COUNT - 1)
+	var safe_stars := clampi(stars, 0, 3)
+	var config := _load_config()
+	var key := "stars_%02d" % safe_level
+	var previous: Variant = config.get_value(SECTION_ARROW_HUNT, key, 0)
+	var best := maxi(clampi(int(previous), 0, 3) if typeof(previous) == TYPE_INT else 0, safe_stars)
+	config.set_value(SECTION_ARROW_HUNT, key, best)
+	_save_config(config, "Arrow Hunt stars")
+	return arrow_hunt_total_stars()
+
+
+static func arrow_hunt_total_stars() -> int:
+	var config := _load_config()
+	var total := 0
+	for level_index in ARROW_HUNT_LEVEL_COUNT:
+		var value: Variant = config.get_value(SECTION_ARROW_HUNT, "stars_%02d" % level_index, 0)
+		if typeof(value) == TYPE_INT:
+			total += clampi(int(value), 0, 3)
+	return total
+
+
+static func set_arrow_hunt_skin(skin_index: int) -> bool:
+	var safe_skin := clampi(skin_index, 0, ARROW_HUNT_SKIN_UNLOCKS.size() - 1)
+	if arrow_hunt_total_stars() < ARROW_HUNT_SKIN_UNLOCKS[safe_skin]:
+		return false
+	var config := _load_config()
+	config.set_value(SECTION_ARROW_HUNT, KEY_ARROW_HUNT_SKIN, safe_skin)
+	_save_config(config, "Arrow Hunt style")
+	return true
 
 
 static func player_stats() -> Dictionary:
@@ -146,7 +199,8 @@ static func record_completion(level_index: int, cube_count: int, is_daily: bool 
 
 static func save_setting(key: String, value: Variant) -> void:
 	if key != KEY_SOUND and key != KEY_HAPTICS and key != KEY_REDUCED_MOTION \
-		and key != KEY_HIGH_CONTRAST_PALETTE and key != KEY_LARGE_TEXT and key != KEY_TUTORIAL_COMPLETED:
+		and key != KEY_HIGH_CONTRAST_PALETTE and key != KEY_LARGE_TEXT and key != KEY_TUTORIAL_COMPLETED \
+		and key != KEY_ARROW_HUNT_ZEN:
 		push_warning("Ignoring unknown setting key: %s" % key)
 		return
 	if typeof(value) != TYPE_BOOL:

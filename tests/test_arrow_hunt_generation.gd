@@ -56,6 +56,8 @@ static func _test_tutorials_and_fixtures(failures: Array[String]) -> void:
 					_check(failures, side_count >= 10, "le côté %s reçoit au moins dix flèches au niveau %d" % [str(normal), level_index + 1])
 				elif side_capacity >= 6:
 					_check(failures, side_count >= 6, "le côté %s reçoit six flèches au niveau %d" % [str(normal), level_index + 1])
+	_test_thematic_shapes(failures)
+	_test_scoring_rules(failures)
 	_test_arrow_hunt_save_namespace(failures)
 
 
@@ -97,15 +99,48 @@ static func _signature(level: ArrowHuntLevel) -> String:
 	return output
 
 
+static func _test_thematic_shapes(failures: Array[String]) -> void:
+	var expected_names: Array[String] = ["coeur", "canard", "tasse"]
+	for offset in expected_names.size():
+		for level_index in [20 + offset, 23 + offset]:
+			for seed_value in [7919 + level_index * 104729, 40001 + offset * 101, 90001 + offset * 307]:
+				var level := ArrowHuntGenerator.build_level(level_index, seed_value)
+				_check(failures, level.shape.display_name == expected_names[offset], "le niveau %d utilise la silhouette %s" % [level_index + 1, expected_names[offset]])
+				_check(failures, level.validate().is_empty(), "la silhouette %s produit un niveau valide" % expected_names[offset])
+				_check(failures, bool(ArrowHuntSolver.solve(level).solvable), "la silhouette %s reste entièrement résoluble" % expected_names[offset])
+
+
+static func _test_scoring_rules(failures: Array[String]) -> void:
+	var scoring := ArrowHuntScoring
+	var count := 20
+	var budget := scoring.move_limit(count)
+	_check(failures, budget > count and budget <= count + scoring.MAX_EXTRA_MOVES, "le budget challenge garde une marge plafonnée")
+	_check(failures, scoring.stars_for_moves(count, count) == 3, "une résolution sans erreur rapporte trois étoiles")
+	_check(failures, scoring.stars_for_moves(count, count + 3) == 3, "quelques erreurs tolérées gardent trois étoiles")
+	_check(failures, scoring.stars_for_moves(count, count + 6) == 2, "un parcours moyen rapporte deux étoiles")
+	_check(failures, scoring.stars_for_moves(count, budget) == 1, "une résolution au budget rapporte une étoile")
+
+
 static func _test_arrow_hunt_save_namespace(failures: Array[String]) -> void:
 	var before := SaveManager.load_progress()
 	_check(failures, int(before.get("arrow_hunt_unlocked_level", -1)) == 0, "la progression Arrow Hunt absente vaut zéro")
+	_check(failures, bool(before.get("arrow_hunt_zen_mode", false)), "le mode détente est activé par défaut pour préserver les règles sans pénalité")
 	var campaign_current := int(before.get("current_level", 0))
 	var campaign_unlocked := int(before.get("highest_unlocked", 0))
 	SaveManager.save_arrow_hunt_progress(4)
 	var after := SaveManager.load_progress()
 	_check(failures, int(after.arrow_hunt_unlocked_level) == 4, "la progression Arrow Hunt est persistée dans sa clé dédiée")
 	_check(failures, int(after.current_level) == campaign_current and int(after.highest_unlocked) == campaign_unlocked, "la progression Arrow Hunt ne change pas la campagne")
+	var previous_stars := int(SaveManager.load_progress().arrow_hunt_total_stars)
+	var new_total := SaveManager.record_arrow_hunt_result(0, 3)
+	_check(failures, new_total >= previous_stars + 3, "les étoiles Arrow Hunt sont enregistrées dans la progression séparée")
+	var replay_total := SaveManager.record_arrow_hunt_result(0, 1)
+	_check(failures, replay_total == new_total, "une rejouabilité ne réduit pas le meilleur score enregistré")
+	_check(failures, SaveManager.set_arrow_hunt_skin(0), "le style de base est toujours sélectionnable")
+	_check(failures, not SaveManager.set_arrow_hunt_skin(3), "un style premium reste verrouillé avant son seuil")
+	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, false)
+	_check(failures, not bool(SaveManager.load_progress().arrow_hunt_zen_mode), "le choix du mode challenge est sauvegardé")
+	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, true)
 	SaveManager.save_arrow_hunt_progress(0)
 
 

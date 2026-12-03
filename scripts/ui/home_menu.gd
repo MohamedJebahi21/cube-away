@@ -229,7 +229,7 @@ func _update_labels() -> void:
 	if _classic_progress_label != null:
 		_classic_progress_label.text = "Progression : Niveau %d / 100" % (highest_unlocked + 1)
 	if _arrow_hunt_progress_label != null:
-		_arrow_hunt_progress_label.text = "Progression : Niveau %d / 20" % (arrow_unlocked + 1)
+		_arrow_hunt_progress_label.text = "Progression : Niveau %d / %d" % [arrow_unlocked + 1, SaveManager.ARROW_HUNT_LEVEL_COUNT]
 
 	if _sound_button != null:
 		_sound_button.text = "SON : %s" % ("OUI" if sound_enabled else "NON")
