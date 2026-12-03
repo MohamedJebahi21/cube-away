@@ -202,8 +202,8 @@ func request_remove(cell: Vector3i) -> PuzzleGrid.RemovalResult:
 		_views.erase(cell)
 		if view != null:
 			if _removal_effect_pool != null:
-				_removal_effect_pool.call("burst", view.global_position, view.removal_color(), reduced_motion_enabled)
-			view.fly_out(cube.exit_vector(), exit_travel_distance(cell, cube.exit_vector()))
+				_removal_effect_pool.call("burst", view.global_position, CubeView.MOVE_ARROW_COLOR, reduced_motion_enabled)
+			view.fly_out(cube.exit_vector(), exit_travel_distance(cell, cube.exit_vector()), reduced_motion_enabled)
 		_refresh_face_exposure()
 		if _hybrid_indicators_enabled:
 			refresh_hybrid_indicators_now()

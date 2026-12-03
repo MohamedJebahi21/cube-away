@@ -1,5 +1,7 @@
 # Technical Audit and Improvement Opportunities
 
+> Historical audit snapshot. It predates the 2026-12-03 touch-metric, focus-navigation, and release-helper edits. Its fixed-threshold discussion is no longer current; use [GAMEPLAY_MECHANICS.md](GAMEPLAY_MECHANICS.md) and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the current source state. No prior performance profile validates the current working tree.
+
 This audit separates confirmed code facts from issues that need broader testing. Severity uses P1 (release blocker), P2 (material user/reliability issue), and P3 (quality/maintainability opportunity).
 
 ## Confirmed issues

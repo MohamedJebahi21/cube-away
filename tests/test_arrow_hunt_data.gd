@@ -145,7 +145,7 @@ static func _test_rule_code_is_scene_independent(failures: Array[String]) -> voi
 		if file == null:
 			scene_independent = false
 			continue
-		var source := file.get_as_text()
+		var source := _strip_comments(file.get_as_text())
 		file.close()
 		if source.contains("Camera3D") or source.contains("camera") or source.contains("get_world_3d"):
 			scene_independent = false
@@ -226,6 +226,31 @@ static func _test_trackball_pole_crossing(failures: Array[String]) -> void:
 	_check(failures, arrow_direction.is_equal_approx(Vector3(0.0, 0.0, -1.0)), "camera rotation does not alter arrow world vector")
 
 
+## Removes GDScript comments so prose in a comment is not mistaken for a code
+## dependency. The scan is about what the rules execute, not what they document.
+static func _strip_comments(source: String) -> String:
+	var kept: Array[String] = []
+	for line in source.split("\n"):
+		var in_string := false
+		var quote := ""
+		var cut := line.length()
+		for index in line.length():
+			var character := line[index]
+			if in_string:
+				if character == "\\":
+					continue
+				if character == quote:
+					in_string = false
+			elif character == "\"" or character == "'":
+				in_string = true
+				quote = character
+			elif character == "#":
+				cut = index
+				break
+		kept.append(line.substr(0, cut))
+	return "\n".join(kept)
+
+
 static func _find_region(regions: Array[ArrowFaceRegion], normal: Vector3i, plane: int) -> ArrowFaceRegion:
 	for region in regions:
 		if region.normal == normal and region.plane_coordinate == plane:
@@ -256,7 +281,7 @@ static func _check(failures: Array[String], condition: bool, label: String) -> v
 
 
 static func _test_shape_immutability_on_removal(failures: Array[String]) -> void:
-	# Vérifie que le retrait de flèches ne modifie en aucun cas la forme sous-jacente.
+	# Removing arrows must not change the underlying shape.
 	var shape := ArrowHuntShape.new([Vector3i.ZERO, Vector3i.RIGHT, Vector3i.UP], "shape_immutability")
 	var initial_cells := shape.cells.duplicate()
 	var initial_dims := shape.dimensions()
@@ -277,7 +302,7 @@ static func _test_shape_immutability_on_removal(failures: Array[String]) -> void
 
 
 static func _test_sweep_edge_cases(failures: Array[String]) -> void:
-	# Cas limites du balayage : bordure orientée vers l'extérieur, flèche longeant l'arête, diagonales
+	# Sweep edge cases: outward-facing border, edge-following arrow, and diagonals.
 	var shape := ArrowHuntShape.new([Vector3i.ZERO], "cube_edge_cases")
 	var region := ArrowFaceRegion.new(
 		0, Vector3i.UP, 1, Vector3i.RIGHT, Vector3i(0, 0, -1),
@@ -286,20 +311,20 @@ static func _test_sweep_edge_cases(failures: Array[String]) -> void:
 	var level := ArrowHuntLevel.new()
 	level.shape = shape
 	level.face_regions = [region]
-	# Flèche en (1, 1) orientée vers RIGHT (hors région au pas 1)
-	# Flèche en (0, 0) orientée vers RIGHT (balaye (1, 0))
-	# Flèche en (0, 1) diagonale par rapport à (1, 0)
+	# Arrow at (1, 1) points RIGHT (outside the region after one step).
+	# Arrow at (0, 0) points RIGHT (sweeps through (1, 0)).
+	# Arrow at (0, 1) is diagonal to (1, 0).
 	level.arrows = [
-		SurfaceArrow.new(100, 0, Vector2i(1, 1), Vector2i.RIGHT), # bordure immédiate vers l'extérieur
-		SurfaceArrow.new(101, 0, Vector2i(0, 0), Vector2i.RIGHT), # longe le bord Y=0 vers (1, 0)
-		SurfaceArrow.new(102, 0, Vector2i(1, 0), Vector2i.DOWN),  # bloque (0, 0) car en (1, 0)
-		SurfaceArrow.new(103, 0, Vector2i(0, 1), Vector2i.LEFT),  # en diagonale de 102, libre vers la gauche
+		SurfaceArrow.new(100, 0, Vector2i(1, 1), Vector2i.RIGHT), # immediately exits at the edge
+		SurfaceArrow.new(101, 0, Vector2i(0, 0), Vector2i.RIGHT), # follows Y=0 toward (1, 0)
+		SurfaceArrow.new(102, 0, Vector2i(1, 0), Vector2i.DOWN),  # blocks (0, 0) at (1, 0)
+		SurfaceArrow.new(103, 0, Vector2i(0, 1), Vector2i.LEFT),  # diagonal from 102, free to the left
 	]
 	var grid := ArrowHuntGrid.new(level)
-	# 100 est en bordure et pointe vers l'extérieur => libre immédiatement
+	# Arrow 100 is at the edge and points outward, so it is immediately free.
 	_check(failures, grid.is_free(100), "outward-pointing border arrow is free immediately")
-	# 101 pointe vers (1, 0) où se trouve 102 => bloquée
+	# Arrow 101 points to (1, 0), where arrow 102 blocks it.
 	_check(failures, not grid.is_free(101), "arrow along line is blocked by obstacle ahead")
 	_check(failures, int(grid.sweep(101).blocker_id) == 102, "identified obstacle is exactly 102")
-	# 103 est en diagonale de 102 et sur sa propre ligne => libre vers UP
+	# Arrow 103 is diagonal to 102 and clear along its own line.
 	_check(failures, grid.is_free(103), "arrows in diagonal contact do not block each other")

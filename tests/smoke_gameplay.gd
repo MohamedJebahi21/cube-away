@@ -347,9 +347,7 @@ func _test_multi_face_mode_flow(main: Node3D, hud: HUD, board: Board) -> void:
 		if badge == null or not badge.global_basis.z.normalized().is_equal_approx(Vector3(cube.exit_vector())) or not badge.global_basis.y.normalized().is_equal_approx(Vector3(Directions.vector(cube.arrow_face))):
 			arrow_matches = false
 	_check(arrow_matches, "each demo arrow sits on its authored face and points in world space")
-	var backdrop := main.get_node("LivingRoomBackdrop") as Node3D
-	var floor_surface := backdrop.find_child("Warm oak floor", true, false) as MeshInstance3D
-	_check(floor_surface != null and not floor_surface.visible, "living-room floor hides while underside views are enabled")
+	_check(main.get_node_or_null("LivingRoomBackdrop") == null, "the campaign renders no living-room shell")
 
 	await _clear_current_board(board)
 	_check(board.remaining_count() == 0 and hud.is_complete_visible(), "solving the demo shows its completion panel without campaign progress")
@@ -364,7 +362,7 @@ func _test_multi_face_mode_flow(main: Node3D, hud: HUD, board: Board) -> void:
 	manager.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await process_frame
 	_check(not board.is_multi_face_mode(), "back from the final demo returns to the campaign")
-	_check(floor_surface != null and floor_surface.visible, "campaign view restores the living-room floor")
+	_check(main.get_node_or_null("LivingRoomBackdrop") == null, "returning from a multi-face demo adds no room geometry")
 	var restored_progress := SaveManager.load_progress()
 	_check(
 		int(restored_progress.get("current_level", -1)) == int(original_progress.get("current_level", -2))

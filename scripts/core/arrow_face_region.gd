@@ -1,6 +1,6 @@
 class_name ArrowFaceRegion
 extends RefCounted
-## Région plane d'une face, exprimée dans un repère tangent entier ou continu.
+## Planar face region expressed in an integer or continuous tangent frame.
 
 var region_id := 0
 var normal := Vector3i.UP
@@ -9,7 +9,7 @@ var local_u := Vector3i.RIGHT
 var local_v := Vector3i.FORWARD
 var cells_2d: Array[Vector2i] = []
 
-# Phase 2 : support des faces planes inclinées de polyèdres arbitraires
+# Phase 2: support for inclined planar faces on arbitrary polyhedra.
 var is_faceted := false
 var normal_3d := Vector3.UP
 var local_u_3d := Vector3.RIGHT

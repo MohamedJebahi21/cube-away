@@ -1,8 +1,12 @@
-# Cube Away — Spécification et Conception du Mode "Arrow Hunt" (3D Shape with Arrows)
+# Cube Away — Arrow Hunt Design Specification (3D Shape with Arrows)
 
 **Branche de travail :** `arrow-hunt` (créée à partir de `master` / commit le plus récent).
-**Langue des spécifications et des commentaires :** Français.
+**Specification and code comment language:** English.
 **Conventions de nommage de code :** `snake_case` pour fonctions et variables, `PascalCase` pour classes et types.
+
+> **Note de statut (2026-12-03) :** Ce document est une spécification de conception historique, pas une description garantie de la version actuelle. Le code source actuel et [le guide d’architecture](AI_TOOL_GUIDE.md) font autorité pour l’implémentation. En particulier, les objectifs de 60 FPS, d’allocation nulle par frame et les limites de flèches ci-dessous sont des objectifs de conception, pas des résultats mesurés. Le mode livré dans le code utilise `ArrowHuntMode`, un générateur déterministe de 36 niveaux, `ArrowHuntGrid` et `ArrowHuntRenderer`.
+
+> **Source implementation update (2026-12-03):** The first three cube levels target 36, 42, and 48 arrows, with at least six arrows on each cardinal face of the tutorial cube. The voxel body is one continuous, single-color mesh with no per-cell seams. Arrow paths use a shared bold zigzag mesh. Free arrows slide out in blue and fade; blocked arrows bump back and stay red. The campaign uses the same blue sky, white blocks, dark arrows, blue exit animation, and arcade-blue interface. These changes still need a runtime check.
 
 ---
 

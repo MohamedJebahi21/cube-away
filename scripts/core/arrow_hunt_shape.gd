@@ -1,6 +1,6 @@
 class_name ArrowHuntShape
 extends RefCounted
-## Définition des cellules occupées d'une forme voxel connexe ou d'un polyèdre facetté.
+## Occupied-cell definition for a connected voxel shape or faceted polyhedron.
 
 const MAX_DIMENSION := 6
 
@@ -9,7 +9,7 @@ var bounds_min := Vector3i.ZERO
 var bounds_max := Vector3i.ZERO
 var display_name := "Voxel Shape"
 
-# Phase 2 : support des formes polyédriques facettées à faces inclinées
+# Phase 2: support for faceted polyhedra with inclined faces.
 var is_faceted := false
 var mesh_triangles := PackedVector3Array()
 var faceted_regions: Array[ArrowFaceRegion] = []

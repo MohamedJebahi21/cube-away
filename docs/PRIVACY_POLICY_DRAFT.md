@@ -1,6 +1,6 @@
 # Cube Away — privacy policy draft
 
-**Draft for review; not yet published.** Before release, the publisher should add its name and a working contact address, confirm this text against the final exported app and all included SDKs, then publish it at a public HTTPS URL.
+**Draft for review; not yet published.** The publisher name and a working privacy contact are still required. Confirm this text against the final exported app and every included SDK, publish it at a public HTTPS URL, then set that URL in `application/config/privacy_policy_url` so the in-app Privacy Policy button opens it.
 
 ## Information the current game stores
 

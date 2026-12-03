@@ -1,5 +1,7 @@
 # Cube Away — Final Technical Report
 
+> Historical handoff snapshot dated 2026-12-01. This report's build, device, and store-preparation claims describe that source state. Check [current implementation status](game-documentation/IMPLEMENTATION_STATUS.md), [Android audit follow-up](audits/ANDROID_GAME_AUDIT.md), and [AI architecture guide](AI_TOOL_GUIDE.md) before relying on those claims for the current checkout.
+
 **Report date:** 2026-12-01  
 **Engine:** Godot 4.7.2  
 **Scope:** Current project source, automated QA records, Android debug export inspection, and local Google Play preparation. This is a project handoff, not a Play policy certification.

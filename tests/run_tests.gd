@@ -17,6 +17,7 @@ const TestArrowHuntDataScript = preload("res://tests/test_arrow_hunt_data.gd")
 const TestArrowHuntGenerationScript = preload("res://tests/test_arrow_hunt_generation.gd")
 const TestFacetedShapesScript = preload("res://tests/test_faceted_shapes.gd")
 const TestPlayerRecordsScript = preload("res://tests/test_player_records.gd")
+const TestSaveDurabilityScript = preload("res://tests/test_save_durability.gd")
 
 
 func _initialize() -> void:
@@ -35,6 +36,7 @@ func _initialize() -> void:
 	failures.append_array(TestRemovalComboScript.run())
 	failures.append_array(TestMasteryRatingScript.run())
 	failures.append_array(TestPlayerRecordsScript.run())
+	failures.append_array(TestSaveDurabilityScript.run())
 
 	print("")
 	if failures.is_empty():

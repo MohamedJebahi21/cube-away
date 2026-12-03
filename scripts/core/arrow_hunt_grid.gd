@@ -1,6 +1,6 @@
 class_name ArrowHuntGrid
 extends RefCounted
-## État logique mutable d'une partie Arrow Hunt.
+## Mutable logical state for an Arrow Hunt run.
 
 enum RemovalResult { REMOVED, BLOCKED, MISSING }
 
@@ -64,7 +64,7 @@ func is_free(arrow_id: int) -> bool:
 	return is_active(arrow_id) and int(sweep(arrow_id).blocker_id) < 0
 
 
-## Valide le couloir et retire l'identifiant avant tout effet visuel.
+## Checks the path and removes the arrow ID before any visual effect.
 func try_remove(arrow_id: int) -> Dictionary:
 	if not is_active(arrow_id):
 		return {"result": RemovalResult.MISSING, "arrow": null, "sweep": {}}

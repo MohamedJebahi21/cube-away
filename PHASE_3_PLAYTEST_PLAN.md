@@ -1,5 +1,7 @@
 # Cube Away — Phase 3 Playtest Plan
 
+> **Historical planning snapshot:** This plan was written before the current visual and HUD pass. Use it as a question list, not as a description of the current build. For current behavior see [`docs/game-documentation/IMPLEMENTATION_STATUS.md`](docs/game-documentation/IMPLEMENTATION_STATUS.md).
+
 ## Purpose
 
 Phase 1's remaining high-priority product question is whether the campaign's safe, relaxed untangling loop is enjoyable as designed, or whether players expect more move planning. This plan gathers that evidence before changing puzzle rules, campaign generation, or difficulty labels.

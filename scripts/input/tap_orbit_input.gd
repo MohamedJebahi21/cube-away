@@ -1,5 +1,7 @@
 class_name TapOrbitInput
 extends Node
+
+const TOUCH_METRICS := preload("res://scripts/input/touch_metrics.gd")
 ## Single place that classifies pointer input: tap, orbit drag, or zoom.
 ##
 ## One gesture does exactly one thing. A press only becomes a tap if it stays
@@ -33,6 +35,10 @@ var _mouse_owned_by_ui := false
 var _pending_drag_delta := Vector2.ZERO
 var _pinch_distance := -1.0
 var _ignore_mouse_until_msec := 0
+
+
+func _touch_drag_threshold() -> float:
+	return TOUCH_METRICS.drag_threshold(get_viewport(), touch_drag_threshold_px)
 
 
 func setup(camera: OrbitCamera) -> void:
@@ -190,7 +196,7 @@ func _handle_touch(event: InputEventScreenTouch) -> void:
 				var last_position := _touches[event.index] as Vector2
 				var final_delta := event.position - last_position
 				_pending_drag_delta += final_delta
-				if event.position.distance_to(_press_position) >= touch_drag_threshold_px:
+				if event.position.distance_to(_press_position) >= _touch_drag_threshold():
 					_dragged = true
 					_camera.orbit_pixels(_pending_drag_delta)
 					_pending_drag_delta = Vector2.ZERO
@@ -226,7 +232,7 @@ func _handle_touch_drag(event: InputEventScreenDrag) -> void:
 	else:
 		if not _dragged:
 			_pending_drag_delta += event.relative
-			if _pressed and event.position.distance_to(_press_position) >= touch_drag_threshold_px:
+			if _pressed and event.position.distance_to(_press_position) >= _touch_drag_threshold():
 				_dragged = true
 				_camera.orbit_pixels(_pending_drag_delta)
 				_pending_drag_delta = Vector2.ZERO

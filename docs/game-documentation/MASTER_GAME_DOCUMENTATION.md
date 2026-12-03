@@ -1,6 +1,6 @@
 # Cube Away — Complete Game Documentation
 
-**Purpose:** This is the copy-ready technical and gameplay brief for another AI assistant reviewing the Cube Away Android game in this repository. It describes the current source, separates tested behavior from remaining uncertainty, and names real files/functions. It was refreshed on 2026-12-02; historic device and Android build evidence is identified separately.
+**Purpose:** Current technical and gameplay brief for maintainers and AI coding assistants. Refreshed 2026-12-03 against source. Recorded tests and device evidence below are historical evidence with their dates; they do not validate untested source edits made after those dates. Start with [AGENTS.md](../../AGENTS.md) and [AI Tool Guide](../AI_TOOL_GUIDE.md) for repository workflow and the architecture map.
 
 ## 1. Game concept and objective
 
@@ -8,7 +8,7 @@ Cube Away is a portrait-first 3D directional cube-removal puzzle made with Godot
 
 The player clears every cube from a 3D structure. A cube's top badge points along one of four horizontal world axes: `+X`, `-X`, `+Z`, or `-Z`. If any other occupied cell lies along that ray before it leaves the fixed level bounds, the cube is blocked. A clear cube may leave. There is no timer, lives, score, or failure screen. Since removal only deletes occupancy, legal moves cannot make another cube newly blocked; solvable levels have a monotonic clear path.
 
-The ordinary loop is: load the saved current level → inspect/orbit the board → tap a visible cube → ray-pick its cell → validate against the occupancy grid → fly it out or show blocked feedback → update HUD/audio/haptics → show completion and unlock the next level when the grid empties.
+The campaign loop is: load the saved current level → inspect/orbit the board → tap a visible cube or use the accessible clear-move action → validate against the occupancy grid → fly it out or show blocked feedback → update HUD/audio/haptics → show completion and unlock the next level when the grid empties. The home screen also launches Daily Puzzle, the three 6-SIDE demonstrations, and a separate 36-level Arrow Hunt mode.
 
 ## 2. Exact puzzle model and interaction
 
@@ -26,7 +26,7 @@ The 3D collider does not decide whether a move is legal. It answers which visibl
 
 ### Tap/drag/pinch and raycast
 
-`TapOrbitInput` (`scripts/input/tap_orbit_input.gd`) handles native Android touch in `_input()` and mouse events in `_unhandled_input()`. Mouse taps allow up to 18 viewport pixels of movement and 700 ms; native touch taps allow up to 90 pixels and 1200 ms. Selection uses the original press point. A drag rotates the camera and cancels the tap; a second finger cancels a pending tap and enables pinch zoom. Mouse-emulated duplicates are ignored for one second after touch input.
+`TapOrbitInput` (`scripts/input/tap_orbit_input.gd`) handles native Android touch in `_input()` and mouse events in `_unhandled_input()`. Mouse taps use the configured 8 px movement threshold and 700 ms limit; campaign touch taps use an 8 dp physical target converted into viewport units by `TouchMetrics` (fallback 12 viewport units) and a 1200 ms limit. Selection uses the original press point. A drag rotates the camera and cancels the tap; a second finger cancels a pending tap and enables pinch zoom. Mouse-emulated duplicates are ignored for one second after touch input. Arrow Hunt has its own gesture handler and shared `TouchMetrics` conversion.
 
 `GameManager._cell_at_screen(screen_position)` (`scripts/game/game_manager.gd`) calls `Camera3D.project_ray_origin()`/`project_ray_normal()`, casts 500 units against collision layer 1, resolves the `StaticBody3D` parent to `CubeView`, and returns the cube's cell. It can select exposed cube faces from an underside view; occluded cubes remain occluded/unselectable until exposed.
 
@@ -34,7 +34,7 @@ The 3D collider does not decide whether a move is legal. It answers which visibl
 
 `Board.request_remove(cell)` (`scripts/game/board.gd`) calls `PuzzleGrid.try_remove()` first. A successful removal commits in logical state before `CubeView.fly_out()`, emits `cube_removed`, updates the HUD, and can emit `cleared` when remaining count is zero. Fly-out is visual: 0.26 s, three units along the exit vector, with scale-down/rotation and a small visual pop before freeing.
 
-For a blocked move, Board asks the same grid for the first blocker and passes its world position and the cube's exit direction to `CubeView.play_blocked()`. The safe slide distance is `max(0, abs((blocker_position - rest).dot(direction)) - SIZE)` where body size is 0.98. The cube slides toward, but not through, the blocker; then its body goes red, then returns to the stored position. Durations are 0.22 s slide (cubic ease-out), 0.22 s red hold, and 0.24 s return (cubic ease-in-out). Red body emission is temporary. The original body color/hover state is restored. `_blocked_active` prevents restarting the same cube's animation; there is no global input lock, so a different cube can still be tapped.
+For a blocked move, Board asks the same grid for the first blocker and passes its world position and the cube's exit direction to `CubeView.play_blocked()`. The safe slide distance is `max(0, abs((blocker_position - rest).dot(direction)) - SIZE)` where body size is 0.98. The cube slides toward, but not through, the blocker; then its direction arrow turns red, then it returns to the stored position. Durations are 0.22 s slide (cubic ease-out), 0.22 s red hold, and 0.24 s return (cubic ease-in-out). The red arrow material is temporary; the idle arrow and body/hover state are restored. `_blocked_active` prevents restarting the same cube's animation; there is no global input lock, so a different cube can still be tapped.
 
 The HUD displays an explanatory warning for blocked and missed taps. The blocked message fades after 1.7 s and returns to normal instructions. Hover brightens the body and slightly scales/lifts its `Visual` child.
 
@@ -56,9 +56,9 @@ Difficulty labels now come from rule-derived structural metrics: dependency dept
 
 The entry scene is `scenes/main.tscn`, project setting `run/main_scene`, running the Mobile renderer. It contains `WorldEnvironment`, warm shadowed key light, cool shadowless fill light, `Board`, `CameraRig/Camera3D`, `InputController`, and `HUD`. `scenes/cube.tscn` provides a layer-1 `StaticBody3D` with a 0.98-unit box collider; it is for picking rather than physical collision response.
 
-`Board.cell_to_world()` places cube centers on a one-unit grid centered on inclusive level bounds. `CubeMesh.beveled(size, bevel)` builds and caches a flat-shaded watertight chamfered ArrayMesh; current body size is 0.98 and bevel 0.04. `CubeView` creates the body, a light top badge, and dark arrow in code. It uses a fixed six-color mineral palette modulo six, so colors repeat. Body material is opaque, per-pixel lit, roughness 1, metallic 0, specular disabled, and has no idle emission/rim. The badge and arrow are also opaque and non-specular.
+`Board.cell_to_world()` places cube centers on a one-unit grid centered on inclusive level bounds. `CubeMesh.beveled(size, bevel)` builds and caches a flat-shaded watertight chamfered ArrayMesh; current body size is 0.99 and bevel 0.018. `CubeView` creates the body, a light top badge, and dark arrow in code. The default palette has one light body tone; the optional high-contrast palette maps `palette_index` onto a stronger set. Body material is opaque, per-pixel lit, roughness 1, metallic 0, `SPECULAR_SCHLICK_GGX`, and has no idle emission/rim. The badge and arrow are also opaque and non-specular.
 
-No floor mesh exists. `shaders/orbit_sky.gdshader` renders an atmospheric gradient with orbital arcs, a tilted orbital trace, and sparse stable stars. `GameManager._apply_difficulty_background()` transitions through four ink/jade/brass/terracotta difficulty palettes. `HUD._build_vignette()` adds a low-cost screen-space edge vignette from `shaders/vignette.gdshader`.
+No floor mesh exists. `shaders/orbit_sky.gdshader` renders an atmospheric gradient with orbital arcs, a tilted orbital trace, and sparse stable stars. `GameManager._apply_level_background()` sets one fixed cool sky palette for every level. `HUD._build_vignette()` adds a low-cost screen-space edge vignette from `shaders/vignette.gdshader`.
 
 `CubeView._build_exit_badge()` uses `Directions.badge_yaw()` to orient the arrow to the fixed X/Z world exit. Several camera-projection helper functions exist in `Directions`, but the current runtime badge does not call them. The badge is part of the cube and appears to rotate on screen only because the camera rotates.
 
@@ -173,4 +173,14 @@ More detail and confirmed-vs-hypothesis separation: [TECHNICAL_AUDIT.md](TECHNIC
 
 ## 12. Boundaries and unresolved questions
 
-This is a technical knowledge handoff, not a Play Store readiness certification. Only one Samsung SM-G991B was used for manual game interaction. There is no evidence in this repository for cloud saves, account identity, analytics, level telemetry, live ads, localization, or production release signing. The code supports the behavior described above, but frame-rate/performance conclusions need measurements on more Android devices. Existing README and legacy code comments contain stale tap-threshold and badge-projection claims; the details here follow current source and tests.
+This is a technical knowledge handoff, not a Play Store readiness certification. Only one Samsung SM-G991B was used for historic manual game interaction. There is no evidence in this repository for cloud saves, account identity, analytics, level telemetry, live ads, localization, or production release signing. The code supports the behavior described above, but frame-rate/performance conclusions need measurements on more Android devices. The tap-threshold documentation was refreshed on 2026-12-03. The current source changes still need a clean Godot parse/run after the recent parser fixes.
+
+## 13. Current source-change verification note (2026-12-03)
+
+Source edits on 2026-12-03 added responsive controls, density-aware touch thresholds, focus navigation, accessible clear-move actions, shared palette tokens, idle-processing changes, and a temporary-project release exporter. Godot 4.7.2 subsequently reported missing global identifiers for newly introduced helpers and an indentation parse error; those code issues were corrected by explicit script preloads and indentation repair. The project has not yet been reopened in Godot after those corrections. Do not describe these changes as runtime-verified until a fresh editor/project launch and relevant test runs succeed.
+
+### Arrow Hunt architecture
+
+Arrow Hunt is a separate game path, not a variant of `PuzzleGrid`. `ArrowHuntMode` obtains deterministic generated content from `ArrowHuntGenerator`, tracks removals in `ArrowHuntGrid`, resolves surface-arrow picking with `ArrowHuntPicking`, and sends packed geometry to `ArrowHuntRenderer`. The mode has 36 persisted levels, Zen/challenge state, stars, unlocked cosmetic styles, pooled removal views, and its own HUD. `ArrowHuntGrid` owns clear-path legality. Its accessible clear-move action chooses a free arrow from the model; UI and renderer are not rule authorities.
+
+The launch scene is `scenes/home_menu.tscn`. It switches into `scenes/main.tscn` for campaign/daily/6-SIDE play and `scenes/arrow_hunt.tscn` for Arrow Hunt. No project autoloads are declared; shared services are static/ref-counted classes or children created by the active mode. Shared interface colors live in `scripts/ui/ui_palette.gd`; consumers explicitly preload this script as `UI_PALETTE` rather than depending on global class-cache registration.

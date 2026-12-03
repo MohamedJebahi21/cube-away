@@ -11,7 +11,7 @@ Status: local preparation only. Nothing has been uploaded or published.
 | Android support | Minimum API 24, target API 36; arm64-v8a and x86_64 |
 | Play category | Game |
 | Debug package | Previously exported to `build/cube-away-debug.apk`; manifest inspection confirms target API 36, Game category, and no declared Android permissions |
-| Release AAB | Preset exists at `build/cube-away-release.aab`; unsigned until an upload key is configured |
+| Release AAB | Preset exists; signing fields remain blank until an upload key is supplied to the temporary-project export helper |
 | Launcher art | Main 192 px, adaptive foreground/background added and wired into both Android presets |
 | Store art | 512 px listing icon and 1024 x 500 feature graphic added |
 | Data handling observed in project | Progress, settings, and play records are stored in the app-private `user://progress.cfg`; no account/cloud sync is implemented |
@@ -24,9 +24,10 @@ The exported debug APK manifest currently declares no Android permissions. Reche
 - [ ] Confirm the app name, package ID, version name/code, content rating, target audience, and ads declaration.
 - [ ] Review the current build and every included third-party SDK/plugin; make Data safety declarations match what the shipped binary actually does.
 - [ ] Publish a public, non-PDF privacy policy and link it in the store listing and in the app. Add the responsible publisher’s name and contact details to the policy.
+- [ ] Set `application/config/privacy_policy_url` in `project.godot` to that public HTTPS URL; the home-screen policy button remains disabled while the setting is empty or not HTTPS.
 - [ ] Complete the Play Console Data safety form, content rating questionnaire, app access details, and any required declarations.
 - [ ] Complete the store listing text, contact details, 512 px store icon, feature graphic, and genuine phone/tablet screenshots. Capture screenshots from the final build; the feature graphic is not a substitute for screenshots.
-- [ ] Create and securely back up an upload keystore outside the repository; configure the release preset with it and protect its passwords. Do not commit keystores or secrets. Enroll in Play App Signing in the Play Console.
+- [ ] Create and securely back up an upload keystore outside the repository; use `scripts/release/export_release.py` to provide its path, alias and password without writing them into the tracked export preset. Do not commit keystores or secrets. Enroll in Play App Signing in the Play Console.
 - [ ] Export a signed release AAB, inspect its manifest and signing state, then run an internal test with the final package on supported Android devices before production rollout.
 - [ ] Confirm Play’s then-current API target, testing, and policy requirements on the release date.
 

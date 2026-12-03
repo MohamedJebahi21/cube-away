@@ -1,6 +1,6 @@
 class_name RemovalComboTracker
 extends RefCounted
-## Suit les retraits rapprochés sans intervenir dans les règles du puzzle.
+## Tracks quick consecutive removals without affecting puzzle rules.
 
 const COMBO_WINDOW_MSEC := 800
 const MAX_COMBO_STEP := 5

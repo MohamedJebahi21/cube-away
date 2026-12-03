@@ -1,6 +1,6 @@
 class_name RemovalEffectPool
 extends Node3D
-## Petit pool fixe d'effets de départ, réutilisés sans allocation par retrait.
+## Small fixed pool of departure effects, reused without per-removal allocation.
 
 const POOL_SIZE := 5
 const PARTICLE_COUNT := 12

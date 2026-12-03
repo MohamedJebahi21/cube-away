@@ -1,6 +1,6 @@
 class_name ArrowHuntPicking
 extends RefCounted
-## Fonctions de sélection testables sans caméra ni scène.
+## Picking helpers that can be tested without a camera or scene.
 
 
 static func nearest_screen_candidate(candidates: Array[Dictionary], region_id: int, pointer: Vector2, radius: float) -> int:

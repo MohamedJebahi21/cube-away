@@ -17,8 +17,9 @@ extends Node3D
 ## This node is presentation only. It never decides whether a cube may leave; it
 ## is told to fly out after the grid already removed it.
 
-const SIZE := 0.98
-const BEVEL := 0.04
+const ARROW_PATH_BUILDER := preload("res://scripts/visuals/arrow_path_mesh.gd")
+const SIZE := 0.99
+const BEVEL := 0.018
 const BLOCKED_SLIDE_DURATION := 0.22
 const BLOCKED_HOLD_DURATION := 0.22
 const BLOCKED_RETURN_DURATION := 0.24
@@ -30,6 +31,7 @@ const MIN_TOP_ARROW_PIXELS := 16.0
 const MIN_VISIBLE_SAMPLE_COUNT := 2
 const DIRECTION_LABEL_FONT_SIZE := 18
 const DIRECTION_LABEL_RECT_SIZE := Vector2(44.0, 32.0)
+const MOVE_ARROW_COLOR := Color("#328BFF")
 const VISIBLE_SAMPLE_OFFSETS: Array[Vector2] = [
 	Vector2(0.5, 0.5),
 	Vector2(0.5, 0.2), Vector2(0.2, 0.5), Vector2(0.8, 0.5), Vector2(0.5, 0.8),
@@ -37,12 +39,7 @@ const VISIBLE_SAMPLE_OFFSETS: Array[Vector2] = [
 ]
 
 const PALETTE: Array[Color] = [
-	Color("#00C9A7"),  # vivid jade
-	Color("#FF5F56"),  # coral
-	Color("#FFC247"),  # amber
-	Color("#9B7BFF"),  # violet
-	Color("#35B9E8"),  # sky blue
-	Color("#A3D944"),  # lime
+	Color("#F5FAFF"),
 ]
 const HIGH_CONTRAST_PALETTE: Array[Color] = [
 	Color("#0072B2"), Color("#E69F00"), Color("#009E73"),
@@ -51,15 +48,18 @@ const HIGH_CONTRAST_PALETTE: Array[Color] = [
 
 ## Badge materials are identical on every cube, so they are built once for the
 ## whole session instead of three times per cube.
-static var _badge_disc_material: StandardMaterial3D = null
 static var _badge_arrow_material: StandardMaterial3D = null
-static var _disc_mesh: CylinderMesh = null
+static var _moving_arrow_material: StandardMaterial3D = null
+static var _blocked_arrow_material: StandardMaterial3D = null
+static var _hint_arrow_material: StandardMaterial3D = null
 static var _arrow_mesh: ArrayMesh = null
 
 var _cube: GridCube = null
 var _exposed_side_faces: Array[Vector3i] = []
 var _has_higher_cube := false
 var _body_material: StandardMaterial3D = null
+var _body_instance: MeshInstance3D = null
+var _arrow_visual: MeshInstance3D = null
 var _body_color := Color.WHITE
 var _high_contrast_palette_enabled := false
 var _visual: Node3D = null
@@ -130,7 +130,7 @@ func _build_meshes() -> void:
 	var color := _palette_color()
 	_body_color = color
 	_build_body(color)
-	_build_exit_badge(color)
+	_build_exit_badge()
 
 
 func set_high_contrast_palette_enabled(enabled: bool) -> void:
@@ -154,10 +154,10 @@ func _build_body(color: Color) -> void:
 	_body_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	_body_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
 	_body_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_body_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_body_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	_body_material.roughness = 1.0
 	_body_material.metallic = 0.0
-	_body_material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	_body_material.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	_body_material.emission_enabled = false
 	_body_material.rim_enabled = false
 
@@ -166,55 +166,39 @@ func _build_body(color: Color) -> void:
 	body.mesh = CubeMesh.beveled(SIZE, BEVEL)
 	body.material_override = _body_material
 	_visual.add_child(body)
+	_body_instance = body
 
 
-func _build_exit_badge(color: Color) -> void:
+func _build_exit_badge() -> void:
 	var face_half := SIZE * 0.5
-
-	# White badge with a dark arrow: readable on all six palette colours and from
-	# a steep camera angle.
-	if _badge_disc_material == null:
-		_badge_disc_material = StandardMaterial3D.new()
-		_badge_disc_material.albedo_color = Color("#F2E9D5")
-		_badge_disc_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-		_badge_disc_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_badge_disc_material.roughness = 1.0
-		_badge_disc_material.metallic = 0.0
-		_badge_disc_material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-		_badge_disc_material.emission_enabled = true
-		_badge_disc_material.emission = Color("#E7D5AD")
-		_badge_disc_material.emission_energy_multiplier = 0.12
-		_badge_arrow_material = StandardMaterial3D.new()
-		_badge_arrow_material.albedo_color = Color("#172322")
-		_badge_arrow_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-		_badge_arrow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_badge_arrow_material.roughness = 1.0
-		_badge_arrow_material.metallic = 0.0
-		_badge_arrow_material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	if _badge_arrow_material == null:
+		_badge_arrow_material = _create_arrow_material(Color("#10182C"))
+		_moving_arrow_material = _create_arrow_material(MOVE_ARROW_COLOR)
+		_blocked_arrow_material = _create_arrow_material(Color("#EF4058"))
+		_hint_arrow_material = _create_arrow_material(Color("#F5B82E"))
 
 	var badge := Node3D.new()
 	badge.name = "ExitBadge"
 	var face_normal := Vector3(Directions.vector(_cube.arrow_face))
-	badge.position = face_normal * (face_half + 0.008)
+	var forward := Vector3(Directions.vector(_cube.exit_dir))
+	badge.position = face_normal * (face_half + 0.012)
 	badge.basis = Directions.arrow_face_basis(_cube.arrow_face, _cube.exit_dir)
 	_visual.add_child(badge)
 	_badge = badge
-
-	if _disc_mesh == null:
-		_disc_mesh = CylinderMesh.new()
-		_disc_mesh.top_radius = 0.30
-		_disc_mesh.bottom_radius = 0.30
-		_disc_mesh.height = 0.004
-		_disc_mesh.radial_segments = 28
-	var disc := MeshInstance3D.new()
-	disc.name = "BadgeDisc"
-	disc.mesh = _disc_mesh
-	disc.material_override = _badge_disc_material
-	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	badge.add_child(disc)
-
 	_build_flat_arrow(badge)
-	# La face et la direction sont fixées dans le niveau, jamais dérivées de la caméra.
+	# The face and direction come from level data, never from camera state.
+
+
+static func _create_arrow_material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.roughness = 1.0
+	material.metallic = 0.0
+	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	return material
 
 
 func _create_side_indicator(face_direction: Vector3i) -> void:
@@ -461,13 +445,7 @@ func _hit_belongs_to_this_cube(hit: Dictionary) -> bool:
 	return collider != null and collider.get_parent() == self
 
 
-## Flat arrow lying on the badge, pointing along +Z of the badge (rotated to the
-## exit direction by badge_yaw).
-##
-## Built from thin boxes and a prism rather than cylinders: a cylinder shaft has
-## a radius, so it stood 4 cm proud of the top face and poked through the bottom
-## of the cube stacked on it, which showed up as dark specks on that cube's front
-## face. Everything here stays within 1 cm of the face.
+## Flat zigzag route fitted to the cube face and oriented toward its exit.
 func _build_flat_arrow(badge: Node3D) -> void:
 	if _arrow_mesh == null:
 		_arrow_mesh = _create_flat_arrow_mesh()
@@ -475,33 +453,14 @@ func _build_flat_arrow(badge: Node3D) -> void:
 	arrow.name = "Arrow"
 	arrow.mesh = _arrow_mesh
 	arrow.material_override = _badge_arrow_material
+	arrow.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
 	arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	badge.add_child(arrow)
+	_arrow_visual = arrow
 
 
 static func _create_flat_arrow_mesh() -> ArrayMesh:
-	const THICKNESS := 0.006
-	const LIFT := 0.005
-	var builder := SurfaceTool.new()
-	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-
-	var shaft := BoxMesh.new()
-	shaft.size = Vector3(0.075, THICKNESS, 0.20)
-	builder.append_from(
-		shaft,
-		0,
-		Transform3D(Basis.IDENTITY, Vector3(0.0, LIFT, 0.06))
-	)
-
-	var head := PrismMesh.new()
-	head.size = Vector3(0.19, 0.13, THICKNESS)
-	builder.append_from(
-		head,
-		0,
-		Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, LIFT, 0.185))
-	)
-	builder.generate_normals()
-	return builder.commit() as ArrayMesh
+	return ARROW_PATH_BUILDER.build_mesh()
 
 
 ## Drops the cube into place. Purely cosmetic: colliders are never scaled, so a
@@ -562,21 +521,15 @@ func play_blocked(blocker_position: Vector3, direction: Vector3) -> void:
 
 
 func _set_blocked_red() -> void:
-	if _body_material == null:
+	if _arrow_visual == null:
 		return
-	_body_material.albedo_color = Color(0.95, 0.20, 0.18)
-	_body_material.emission_enabled = true
-	_body_material.emission = Color(0.9, 0.035, 0.025)
-	_body_material.emission_energy_multiplier = 0.32
+	_arrow_visual.material_override = _blocked_arrow_material
 
 
 func _restore_blocked_material() -> void:
-	if _body_material == null:
-		return
-	_body_material.albedo_color = _body_color.lightened(0.14) if _hovered else _body_color
-	_body_material.emission_enabled = false
-	_body_material.emission = Color.BLACK
-	_body_material.emission_energy_multiplier = 1.0
+	if _arrow_visual != null:
+		_arrow_visual.material_override = _badge_arrow_material
+	_restore_idle_look()
 
 
 func _finish_blocked_feedback() -> void:
@@ -586,7 +539,7 @@ func _finish_blocked_feedback() -> void:
 
 
 ## Called only after PuzzleGrid already removed the cube: pure presentation.
-func fly_out(direction: Vector3i, travel_distance: float) -> void:
+func fly_out(direction: Vector3i, travel_distance: float, reduced_motion: bool = false) -> void:
 	if _removing:
 		return
 	_removing = true
@@ -600,19 +553,30 @@ func fly_out(direction: Vector3i, travel_distance: float) -> void:
 	if _visual == null:
 		queue_free()
 		return
+	if _arrow_visual != null:
+		_arrow_visual.material_override = _moving_arrow_material
 
 	var exit_direction := Vector3(direction)
 	var safe_distance := maxf(0.0, travel_distance)
-	var slide_duration := clampf(safe_distance / 22.0, 0.28, 0.42)
+	var slide_duration := clampf(safe_distance / 18.0, 0.34, 0.54)
 	var anticipation_offset := -exit_direction * 0.055
 	var target := exit_direction * safe_distance
 	var tween := create_tween()
-	tween.tween_property(_visual, "position", anticipation_offset, 0.055) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.chain().tween_property(_visual, "position", target, slide_duration) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tween.parallel().tween_property(_visual, "scale", Vector3.ONE, slide_duration) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if reduced_motion:
+		tween.tween_property(_visual, "position", target, 0.28).set_trans(Tween.TRANS_LINEAR)
+		tween.chain().tween_property(_body_instance, "transparency", 1.0, 0.06)
+		if _arrow_visual != null:
+			tween.parallel().tween_property(_arrow_visual, "transparency", 1.0, 0.06)
+	else:
+		tween.tween_property(_visual, "position", anticipation_offset, 0.055) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.chain().tween_property(_visual, "position", target, slide_duration) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tween.parallel().tween_property(_visual, "scale", Vector3.ONE * 0.92, slide_duration) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.chain().tween_property(_body_instance, "transparency", 1.0, 0.10)
+		if _arrow_visual != null:
+			tween.parallel().tween_property(_arrow_visual, "transparency", 1.0, 0.10)
 	tween.chain().tween_callback(queue_free)
 
 
@@ -656,21 +620,14 @@ func play_hint() -> void:
 
 
 func _set_hint_gold() -> void:
-	if _body_material == null:
+	if _arrow_visual == null:
 		return
-	_body_material.albedo_color = Color(1.0, 0.85, 0.28)
-	_body_material.emission_enabled = true
-	_body_material.emission = Color(0.95, 0.70, 0.15)
-	_body_material.emission_energy_multiplier = 0.55
+	_arrow_visual.material_override = _hint_arrow_material
 
 
 func _restore_hint_material() -> void:
-	if _body_material == null:
-		return
-	_body_material.albedo_color = _body_color.lightened(0.14) if _hovered else _body_color
-	_body_material.emission_enabled = false
-	_body_material.emission = Color.BLACK
-	_body_material.emission_energy_multiplier = 1.0
+	if _arrow_visual != null and not _blocked_active and not _removing:
+		_arrow_visual.material_override = _badge_arrow_material
 
 
 func _finish_hint_feedback() -> void:

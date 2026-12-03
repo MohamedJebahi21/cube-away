@@ -8,7 +8,7 @@ This guide walks through generating a secure Android release keystore, configuri
 
 - **Never commit your `.keystore` or `.jks` file into version control.** The project `.gitignore` is already configured to ignore `*.keystore` and `*.jks`.
 - **Never commit passwords or private aliases into git.** Keep them in a password manager or CI secret storage.
-- **Keep a secure offline backup** of your `.keystore` and its passwords. If you lose this key before enrolling in Google Play App Signing, you will not be able to update your app on Google Play.
+- **Keep the `.keystore` outside the repository** and keep a secure offline backup of it and its passwords. If you lose this key before enrolling in Google Play App Signing, you will not be able to update your app on Google Play.
 
 ---
 
@@ -42,60 +42,35 @@ When prompted:
 1. Enter a strong keystore password (at least 12 characters).
 2. Enter your name, organization, city, and 2-letter country code.
 3. Confirm with `yes`.
-4. Store the resulting `release.keystore` file securely. You can keep it in the project root folder (it will be ignored by git).
+4. Store the resulting `release.keystore` outside the project and back it up securely.
 
 ---
 
-## 3. Configuring the Export Preset
+## 3. Exporting without storing credentials in the repository
 
-There are two ways to configure the signing credentials:
+The tracked `export_presets.cfg` intentionally keeps the three release signing fields blank. Do not pass a password as a command-line argument or save it in the tracked preset. `scripts/release/export_release.py` copies the runtime project to a temporary directory, fills the preset only in that copy, and removes the temporary project after export.
 
-### Method A: Automated via CLI or CI/CD (Recommended)
-You can use the helper script `scripts/release/configure_signing.py`:
+Run interactively; the password prompt is hidden:
 
-```bash
-# Using CLI arguments:
-python3 scripts/release/configure_signing.py \
-  --keystore "F:/My Own Games/cube away/release.keystore" \
-  --alias "cubeaway" \
-  --password "YourStrongPasswordHere"
-
-# Or using environment variables (best for CI/CD):
-export ANDROID_RELEASE_KEYSTORE="/path/to/release.keystore"
-export ANDROID_RELEASE_USER="cubeaway"
-export ANDROID_RELEASE_PASSWORD="YourStrongPasswordHere"
-python3 scripts/release/configure_signing.py
-
-# Check signing readiness:
-python3 scripts/release/configure_signing.py --validate
-
-# Wipe credentials before committing changes to export_presets.cfg:
-python3 scripts/release/configure_signing.py --clear
+```powershell
+python scripts/release/export_release.py
 ```
 
-### Method B: Godot Editor UI
-1. Open Godot 4.3 and load the `cube-away` project.
-2. In the top menu, go to **Project -> Export...**
-3. Select the **Android AAB (Release)** preset on the left.
-4. On the right, scroll down to the **Keystore** section:
-   - **Release:** Browse and select your `release.keystore` file.
-   - **Release User:** Enter `cubeaway` (or the alias you chose).
-   - **Release Password:** Enter your keystore password.
-5. Ensure **Package -> Signed** is set to `On`.
+The script asks for the upload keystore path, key alias, and password. It requires Godot on `PATH` (or `GODOT_BIN`), the Android export template, Android SDK, and a keystore kept outside version control. An optional output path can be supplied as the first argument.
+
+For CI, set `ANDROID_RELEASE_KEYSTORE`, `ANDROID_RELEASE_USER`, and `ANDROID_RELEASE_PASSWORD` in the CI secret store, then run the same script. Never echo those variables in logs. `scripts/release/configure_signing.py` only checks that the tracked preset contains no credentials.
 
 ---
 
 ## 4. Exporting the Signed Release AAB
 
-### From Godot Editor
-1. In the **Project -> Export...** window, click **Export Project...** at the bottom.
-2. Ensure **Export With Debug** is **unchecked**.
-3. Save to `build/cube-away-release.aab`.
+Run the temporary-project exporter. It prompts for the upload key password without echoing it and writes the credentials only into the temporary staged preset:
 
-### From Command Line
-```bash
-godot --headless --export-release "Android AAB (Release)" build/cube-away-release.aab
+```powershell
+python scripts/release/export_release.py
 ```
+
+An optional first argument changes the output path. Godot, the Android export template, and Android SDK still need to be installed and configured.
 
 ---
 
@@ -116,4 +91,4 @@ Before uploading to Google Play Console:
 3. **Google Play Console Release Checklist:**
    - Enrol in **Google Play App Signing** (recommended: let Google manage the app signing key, use your keystore as upload key).
    - Set up an **Internal Testing** track first to verify installation on physical Android devices.
-   - Verify minimum Android version support (Android 7.0 / API 24) and target version (Android 14+ / API 34+).
+   - Verify minimum Android version support (Android 7.0 / API 24) and target API 36 for new mobile apps at the time this guide was updated; check Play's current requirement before submission.

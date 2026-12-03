@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/game/game_manager.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/game/board.gd" id="2_board"]
@@ -6,15 +6,14 @@
 [ext_resource type="Script" path="res://scripts/input/tap_orbit_input.gd" id="4_input"]
 [ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="5_hud"]
 [ext_resource type="Shader" path="res://shaders/orbit_sky.gdshader" id="6_sky"]
-[ext_resource type="Script" path="res://scripts/visuals/living_room_backdrop.gd" id="7_room"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("6_sky")
-shader_parameter/zenith_color = Color(0.08, 0.15, 0.19, 1)
-shader_parameter/horizon_color = Color(0.29, 0.42, 0.40, 1)
-shader_parameter/nadir_color = Color(0.06, 0.12, 0.15, 1)
-shader_parameter/arc_color = Color(0.55, 0.76, 0.63, 1)
-shader_parameter/star_color = Color(0.8, 0.87, 0.82, 1)
+shader_parameter/zenith_color = Color(0.70, 0.82, 1, 1)
+shader_parameter/horizon_color = Color(0.91, 0.96, 1, 1)
+shader_parameter/nadir_color = Color(0.80, 0.90, 0.97, 1)
+shader_parameter/arc_color = Color(0.90, 0.95, 1, 1)
+shader_parameter/star_color = Color(0.89, 0.95, 1, 1)
 
 [sub_resource type="Sky" id="Sky_main"]
 sky_material = SubResource("ShaderMaterial_sky")
@@ -23,8 +22,8 @@ sky_material = SubResource("ShaderMaterial_sky")
 background_mode = 2
 sky = SubResource("Sky_main")
 ambient_light_source = 3
-ambient_light_color = Color(0.72, 0.82, 0.76, 1)
-ambient_light_energy = 0.82
+ambient_light_color = Color(0.92, 0.96, 1, 1)
+ambient_light_energy = 1.05
 reflected_light_source = 2
 tonemap_mode = 3
 tonemap_exposure = 1.05
@@ -37,8 +36,8 @@ environment = SubResource("Environment_main")
 
 [node name="KeyLight" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-48, -40, 0)
-light_color = Color(1, 0.90, 0.72, 1)
-light_energy = 1.25
+light_color = Color(0.98, 0.99, 1, 1)
+light_energy = 1.1
 shadow_enabled = true
 shadow_bias = 0.03
 shadow_normal_bias = 1.4
@@ -47,12 +46,9 @@ directional_shadow_max_distance = 32.0
 
 [node name="FillLight" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-18, 138, 0)
-light_color = Color(0.48, 0.69, 0.69, 1)
-light_energy = 0.42
+light_color = Color(0.67, 0.83, 1, 1)
+light_energy = 0.35
 shadow_enabled = false
-
-[node name="LivingRoomBackdrop" type="Node3D" parent="."]
-script = ExtResource("7_room")
 
 [node name="Board" type="Node3D" parent="."]
 script = ExtResource("2_board")

@@ -1,17 +1,21 @@
 extends Node3D
-## Contrôleur isolé du mode Arrow Hunt.
+## Coordinates Arrow Hunt input, model updates, and visual effects.
 
 const GRID_SCRIPT := preload("res://scripts/core/arrow_hunt_grid.gd")
 const GENERATOR_SCRIPT := preload("res://scripts/core/arrow_hunt_generator.gd")
 const TRACKBALL_SCRIPT := preload("res://scripts/camera/arrow_hunt_trackball.gd")
-const PICKING_SCRIPT := preload("res://scripts/core/arrow_hunt_picking.gd")
 const COMBO_SCRIPT := preload("res://scripts/game/removal_combo_tracker.gd")
 const EFFECT_POOL_SCRIPT := preload("res://scripts/game/removal_effect_pool.gd")
 const AUDIO_SCRIPT := preload("res://scripts/game/audio_manager.gd")
 const SCORING_SCRIPT := preload("res://scripts/core/arrow_hunt_scoring.gd")
+const TOUCH_METRICS := preload("res://scripts/input/touch_metrics.gd")
 const CAMERA_CENTER_Y := 5.5
 const CAMERA_SPEED := 0.34
-const MAX_FLYING_VIEWS := 5
+const TOUCH_TAP_FALLBACK_PX := 12.0
+const ARROW_PICK_COLLISION_LAYER := 2
+const MAX_TAP_DURATION_MSEC := 450
+const INITIAL_FLYING_VIEWS := 5
+const MOVING_ARROW_COLOR := Color("#328BFF")
 
 @onready var _renderer: ArrowHuntRenderer = $ArrowHuntRenderer
 @onready var _camera_rig: Node3D = $CameraRig
@@ -37,14 +41,20 @@ var _effect_pool: Node
 var _flying_views: Array[MeshInstance3D] = []
 var _view_tweens: Dictionary = {}
 var _hint_tween: Tween
-var _flying_index := 0
 var _touch_positions: Dictionary = {}
+var _animating_arrow_ids: Dictionary = {}
 var _mouse_down := false
 var _press_position := Vector2.ZERO
 var _last_position := Vector2.ZERO
 var _gesture_distance := 0.0
+var _touch_press_msec := 0
+var _mouse_press_msec := 0
 var _reduced_motion := false
 var _hint_view: MeshInstance3D
+
+
+func _touch_tap_threshold() -> float:
+	return TOUCH_METRICS.drag_threshold(get_viewport(), TOUCH_TAP_FALLBACK_PX)
 
 
 func _ready() -> void:
@@ -65,6 +75,7 @@ func _ready() -> void:
 	_effect_pool.name = "ArrowHuntRemovalEffects"
 	add_child(_effect_pool)
 	_hud.hint_requested.connect(_on_hint_requested)
+	_hud.accessible_clear_move_requested.connect(_on_accessible_clear_move_requested)
 	_hud.restart_requested.connect(_load_level)
 	_hud.home_requested.connect(_return_home)
 	_hud.next_requested.connect(_next_level)
@@ -81,6 +92,10 @@ func _process(delta: float) -> void:
 	_camera_distance = lerpf(_camera_distance, _camera_distance_target, weight)
 	_camera_rig.quaternion = _orientation
 	_camera.position = Vector3(0.0, 0.0, _camera_distance)
+	if _orientation.is_equal_approx(_orientation_target) and absf(_camera_distance - _camera_distance_target) <= 0.001:
+		_orientation = _orientation_target
+		_camera_distance = _camera_distance_target
+		set_process(false)
 
 
 
@@ -123,16 +138,18 @@ func _handle_screen_touch(event: InputEventScreenTouch) -> void:
 			_press_position = event.position
 			_last_position = event.position
 			_gesture_distance = 0.0
+			_touch_press_msec = Time.get_ticks_msec()
 		else:
 			_gesture_distance = 1000000.0
 		return
 	if not _touch_positions.has(touch_id):
 		return
-	var previous_position: Vector2 = _touch_positions[touch_id]
 	_touch_positions.erase(touch_id)
 	if _touch_positions.is_empty():
-		if _gesture_distance < 12.0 and previous_position.distance_to(_press_position) < 12.0:
-			_select_arrow(previous_position)
+		var threshold := _touch_tap_threshold()
+		var press_duration := Time.get_ticks_msec() - _touch_press_msec
+		if press_duration <= MAX_TAP_DURATION_MSEC and _gesture_distance < threshold and event.position.distance_to(_press_position) < threshold:
+			_select_arrow(event.position)
 		_gesture_distance = 0.0
 
 
@@ -153,6 +170,7 @@ func _handle_screen_drag(event: InputEventScreenDrag) -> void:
 		var new_distance := Vector2(_touch_positions[keys[0]]).distance_to(Vector2(_touch_positions[keys[1]]))
 		if old_distance > 1.0 and new_distance > 1.0:
 			_camera_distance_target = clampf(_camera_distance_target * old_distance / new_distance, 6.0, 28.0)
+			set_process(true)
 		_gesture_distance = 1000000.0
 
 
@@ -163,12 +181,15 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 			_press_position = event.position
 			_last_position = event.position
 			_gesture_distance = 0.0
-		elif _gesture_distance < 12.0:
+			_mouse_press_msec = Time.get_ticks_msec()
+		elif _gesture_distance < _touch_tap_threshold() and Time.get_ticks_msec() - _mouse_press_msec <= MAX_TAP_DURATION_MSEC:
 			_select_arrow(event.position)
 	elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
 		_camera_distance_target = maxf(6.0, _camera_distance_target * 0.9)
 	elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 		_camera_distance_target = minf(28.0, _camera_distance_target * 1.1)
+	if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		set_process(true)
 
 
 func _update_drag(position: Vector2) -> void:
@@ -180,6 +201,7 @@ func _update_drag(position: Vector2) -> void:
 
 func _orbit(delta: Vector2) -> void:
 	_orientation_target = TRACKBALL_SCRIPT.rotate_pixels(_orientation_target, delta, CAMERA_SPEED)
+	set_process(true)
 
 
 func _load_level() -> void:
@@ -201,6 +223,7 @@ func _load_level() -> void:
 	_camera_distance = _camera_distance_target
 	_orientation_target = _default_orientation()
 	_orientation = _orientation_target
+	set_process(false)
 	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit)
 	_hud.set_style_progress(_total_stars, _selected_skin)
 
@@ -210,110 +233,121 @@ func _select_arrow(screen_position: Vector2) -> void:
 		return
 	var from := _camera.project_ray_origin(screen_position)
 	var to := from + _camera.project_ray_normal(screen_position) * 100.0
-	var query := PhysicsRayQueryParameters3D.create(from, to, 1)
-	query.collide_with_areas = false
-	query.collide_with_bodies = true
+	var query := PhysicsRayQueryParameters3D.create(from, to, ARROW_PICK_COLLISION_LAYER)
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return
-	var local_position := _renderer.to_local(hit.position)
-	var local_normal: Vector3 = (_renderer.global_basis.inverse() * hit.normal).normalized()
-	var hit_region: ArrowFaceRegion = null
-	if _level.shape.is_faceted:
-		hit_region = PICKING_SCRIPT.find_hit_region_3d(_level.face_regions, local_normal, local_position)
-	else:
-		var normal := _nearest_cardinal(local_normal)
-		if normal == Vector3i.ZERO:
-			return
-		var plane := _plane_coordinate(local_position, normal)
-		hit_region = PICKING_SCRIPT.find_hit_region(_level.face_regions, normal, plane, local_position)
-	if hit_region == null:
+	var area := hit.get("collider") as Area3D
+	if area == null:
 		return
-	var candidates: Array[Dictionary] = []
-	for arrow_id in _grid.active_ids_sorted():
-		var arrow := _grid.arrow_for_id(arrow_id)
-		if arrow.region_id != hit_region.region_id:
-			continue
-		var anchor := _renderer.arrow_world_position(arrow)
-		if _camera.is_position_behind(anchor):
-			continue
-		candidates.append({
-			"arrow_id": arrow_id,
-			"region_id": arrow.region_id,
-			"cell": arrow.cell_2d,
-			"screen_point": _camera.unproject_position(anchor),
-		})
-	var viewport_size := get_viewport().get_visible_rect().size
-	var radius := maxf(48.0, minf(viewport_size.x, viewport_size.y) * 0.055)
-	var selected_id := PICKING_SCRIPT.nearest_screen_candidate(candidates, hit_region.region_id, screen_position, radius)
-	if selected_id >= 0:
-		_try_remove(selected_id)
+	var arrow_id := int(area.get_meta("arrow_id", -1))
+	if arrow_id >= 0 and not _animating_arrow_ids.has(arrow_id):
+		_try_remove(arrow_id)
 
 
 func _try_remove(arrow_id: int) -> void:
-	_move_count += 1
-	if not _zen_mode and _move_count > _move_limit:
-		_hud.set_failed(_move_count, _move_limit)
+	if _grid == null or not _grid.is_active(arrow_id) or _animating_arrow_ids.has(arrow_id):
 		return
+	# A blocked tap cannot change the board, so it never costs a move in
+	# Challenge mode. Only a tap that would actually remove an arrow is checked.
+	var free_now := _grid.is_free(arrow_id)
+	if free_now:
+		if not _zen_mode and _move_count >= _move_limit:
+			_hud.set_failed(_move_count, _move_limit)
+			return
+		_move_count += 1
 	var outcome := _grid.try_remove(arrow_id)
 	var arrow := outcome.arrow as SurfaceArrow
 	if int(outcome.result) == ArrowHuntGrid.RemovalResult.BLOCKED:
+		_animating_arrow_ids[arrow_id] = true
 		_play_blocked_bounce(arrow, outcome.sweep)
 		_audio.play_blocked()
+		_hud.set_remaining(_grid.remaining_count(), _level.arrows.size(), _move_count, _move_limit)
 		return
 	if int(outcome.result) != ArrowHuntGrid.RemovalResult.REMOVED:
 		return
-	_renderer.show_stamp(arrow_id)
-	var start := _renderer.arrow_world_position(arrow)
-	_effect_pool.call("burst", start, Color("#D8AE6D"), _reduced_motion, _arrow_world_direction(arrow))
+	var flight := _acquire_flying_view(arrow, MOVING_ARROW_COLOR)
+	_renderer.show_removed_trace(arrow)
 	_renderer.refresh_arrows()
-	var flight := _acquire_flying_view(arrow, Color("#10285D"))
 	var region := _renderer.region(arrow.region_id)
 	var u_vec := region.local_u_3d if region.is_faceted else Vector3(region.local_u)
 	var v_vec := region.local_v_3d if region.is_faceted else Vector3(region.local_v)
 	var direction := u_vec * float(arrow.direction_2d.x) + v_vec * float(arrow.direction_2d.y)
 	var spacing := region.cell_spacing if region.is_faceted else 1.0
 	var path_steps := int(outcome.sweep.steps)
-	var end_position := flight.position + direction * (float(path_steps) * spacing + 0.85)
+	var edge_position := flight.position + direction * (float(path_steps) * spacing + spacing * 0.55)
+	var exit_overshoot := direction * spacing * (0.24 if not _reduced_motion else 0.0)
+	var tween := create_tween()
+	tween.tween_property(flight, "position", edge_position, 0.42 if not _reduced_motion else 0.28).set_trans(Tween.TRANS_LINEAR)
 	if _reduced_motion:
-		flight.visible = false
+		tween.tween_property(flight, "transparency", 1.0, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	else:
-		var tween := create_tween()
-		tween.tween_property(flight, "position", end_position, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		_view_tweens[flight.get_instance_id()] = tween
-		tween.tween_callback(_finish_flying_view.bind(flight))
+		tween.tween_property(flight, "position", edge_position + exit_overshoot, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tween.set_parallel(true)
+		tween.tween_property(flight, "scale", Vector3.ONE * 0.12, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tween.tween_property(flight, "transparency", 1.0, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		tween.set_parallel(false)
+	_view_tweens[flight.get_instance_id()] = tween
+	tween.tween_callback(_finish_free_arrow_animation.bind(flight, arrow_id, bool(outcome.completed)))
 	_audio.play_remove(_combo.register_removal(Time.get_ticks_msec()))
 	var remaining := _grid.remaining_count()
 	_hud.set_remaining(remaining, _level.arrows.size(), _move_count, _move_limit)
-	if bool(outcome.completed):
-		var awarded_stars := 3 if _zen_mode else SCORING_SCRIPT.stars_for_moves(_level.arrows.size(), _move_count)
-		_total_stars = SaveManager.record_arrow_hunt_result(_level_index, awarded_stars)
-		_unlocked_level = mini(SaveManager.ARROW_HUNT_LEVEL_COUNT - 1, maxi(_unlocked_level, _level_index + 1))
-		SaveManager.save_arrow_hunt_progress(_unlocked_level)
-		_hud.set_level(_level_index, _level.arrows.size(), remaining, _unlocked_level, _zen_mode, _move_count, _move_limit)
-		_hud.set_completion(awarded_stars, _total_stars)
-		_hud.set_style_progress(_total_stars, _selected_skin)
-		_audio.play_complete()
-		if not _reduced_motion:
-			_camera_rig.position += Vector3(0.035, 0.02, 0.0)
-			var nudge := create_tween()
-			nudge.tween_property(_camera_rig, "position", Vector3(0.0, CAMERA_CENTER_Y, 0.0), 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _finish_free_arrow_animation(flight: MeshInstance3D, arrow_id: int, completed: bool) -> void:
+	if is_instance_valid(flight):
+		var arrow := _grid.arrow_for_id(arrow_id)
+		if arrow != null:
+			_effect_pool.call("burst", flight.global_position, Color("#D8AE6D"), _reduced_motion, _arrow_world_direction(arrow))
+		_finish_flying_view(flight)
+	if completed:
+		_complete_level()
+
+
+func _complete_level() -> void:
+	var awarded_stars := 3 if _zen_mode else SCORING_SCRIPT.stars_for_moves(_level.arrows.size(), _move_count)
+	_total_stars = SaveManager.record_arrow_hunt_result(_level_index, awarded_stars)
+	_unlocked_level = mini(SaveManager.ARROW_HUNT_LEVEL_COUNT - 1, maxi(_unlocked_level, _level_index + 1))
+	SaveManager.save_arrow_hunt_progress(_unlocked_level)
+	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit)
+	_hud.set_completion(awarded_stars, _total_stars)
+	_hud.set_style_progress(_total_stars, _selected_skin)
+	_audio.play_complete()
+	if not _reduced_motion:
+		_camera_rig.position += Vector3(0.035, 0.02, 0.0)
+		var nudge := create_tween()
+		nudge.tween_property(_camera_rig, "position", Vector3(0.0, CAMERA_CENTER_Y, 0.0), 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func _play_blocked_bounce(arrow: SurfaceArrow, sweep: Dictionary) -> void:
 	var region := _renderer.region(arrow.region_id)
-	var view := _acquire_flying_view(arrow, Color("#D86255"))
+	_renderer.set_arrow_hidden_for_animation(arrow.arrow_id, true)
+	var view := _acquire_flying_view(arrow, _renderer.arrow_color(arrow.arrow_id))
 	var start := view.position
 	var u_vec := region.local_u_3d if region.is_faceted else Vector3(region.local_u)
 	var v_vec := region.local_v_3d if region.is_faceted else Vector3(region.local_v)
 	var direction := u_vec * float(arrow.direction_2d.x) + v_vec * float(arrow.direction_2d.y)
 	var spacing := region.cell_spacing if region.is_faceted else 1.0
-	var contact := start + direction * maxf(0.12, (float(sweep.steps) - 0.18) * spacing)
+	var contact := start + direction * maxf(0.12, (float(sweep.steps) - 0.55) * spacing)
 	var tween := create_tween()
 	tween.tween_property(view, "position", contact, 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(_mark_arrow_blocked.bind(arrow.arrow_id, view))
 	tween.tween_property(view, "position", start, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_view_tweens[view.get_instance_id()] = tween
-	tween.tween_callback(_finish_flying_view.bind(view))
+	tween.tween_callback(_finish_blocked_bounce.bind(arrow.arrow_id, view))
+
+
+func _mark_arrow_blocked(arrow_id: int, view: MeshInstance3D) -> void:
+	_renderer.set_arrow_blocked(arrow_id)
+	view.material_override = _renderer.material_for_tint(Color.RED)
+
+
+func _finish_blocked_bounce(arrow_id: int, view: MeshInstance3D) -> void:
+	_animating_arrow_ids.erase(arrow_id)
+	_renderer.set_arrow_hidden_for_animation(arrow_id, false)
+	_finish_flying_view(view)
 
 
 func _on_hint_requested() -> void:
@@ -327,6 +361,7 @@ func _on_hint_requested() -> void:
 	var face_normal := region.normal_3d if region.is_faceted else Vector3(region.normal)
 	var up := Vector3.UP if absf(face_normal.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
 	_orientation_target = Basis.looking_at(-face_normal, up).get_rotation_quaternion()
+	set_process(true)
 	_audio.play_hint()
 	if _hint_view != null:
 		_hint_view.visible = false
@@ -342,6 +377,15 @@ func _on_hint_requested() -> void:
 	_hint_tween.tween_callback(func() -> void:
 		if is_instance_valid(_hint_view): _hint_view.visible = false
 	)
+
+
+func _on_accessible_clear_move_requested() -> void:
+	if _grid == null:
+		return
+	var free_arrows := _grid.free_arrows_sorted()
+	if free_arrows.is_empty():
+		return
+	_try_remove(free_arrows[0])
 
 
 func _set_zen_mode(enabled: bool) -> void:
@@ -380,7 +424,7 @@ func _return_home() -> void:
 
 
 func _build_flying_view_pool() -> void:
-	for index in MAX_FLYING_VIEWS:
+	for index in INITIAL_FLYING_VIEWS:
 		var view := MeshInstance3D.new()
 		view.name = "FlyingArrowView%d" % index
 		view.mesh = _renderer.arrow_mesh()
@@ -390,17 +434,21 @@ func _build_flying_view_pool() -> void:
 
 
 func _acquire_flying_view(arrow: SurfaceArrow, tint: Color) -> MeshInstance3D:
-	var view := _flying_views[_flying_index]
-	_flying_index = (_flying_index + 1) % _flying_views.size()
-	var view_id := view.get_instance_id()
-	if _view_tweens.has(view_id):
-		var previous_tween := _view_tweens[view_id] as Tween
-		if previous_tween.is_valid(): previous_tween.kill()
-		_view_tweens.erase(view_id)
+	var view: MeshInstance3D
+	for candidate in _flying_views:
+		if not candidate.visible:
+			view = candidate
+			break
+	if view == null:
+		view = MeshInstance3D.new()
+		view.name = "FlyingArrowView%d" % _flying_views.size()
+		_renderer.add_child(view)
+		_flying_views.append(view)
 	view.mesh = _renderer.arrow_mesh()
-	view.transform = Transform3D(_renderer.arrow_world_basis(arrow), _renderer.arrow_local_position(arrow))
+	view.transform = _renderer.arrow_local_transform(arrow)
 	view.material_override = _renderer.material_for_tint(tint)
 	view.scale = Vector3.ONE
+	view.transparency = 0.0
 	view.visible = true
 	return view
 
@@ -410,6 +458,7 @@ func _finish_flying_view(view: MeshInstance3D) -> void:
 		return
 	view.visible = false
 	view.scale = Vector3.ONE
+	view.transparency = 0.0
 	_view_tweens.erase(view.get_instance_id())
 
 
@@ -418,30 +467,15 @@ func _clear_transient_views() -> void:
 		var tween := tween_value as Tween
 		if tween.is_valid(): tween.kill()
 	_view_tweens.clear()
+	_animating_arrow_ids.clear()
 	for view in _flying_views:
 		if is_instance_valid(view):
 			view.visible = false
 			view.scale = Vector3.ONE
+			view.transparency = 0.0
 	if _hint_tween != null and _hint_tween.is_valid():
 		_hint_tween.kill()
 	_hint_view = null
-
-
-func _nearest_cardinal(normal: Vector3) -> Vector3i:
-	var selected := Vector3i.ZERO
-	var best_dot := 0.8
-	for candidate in ArrowHuntSurfaceBuilder.FACE_NORMALS:
-		var dot_value := normal.normalized().dot(Vector3(candidate))
-		if dot_value > best_dot:
-			best_dot = dot_value
-			selected = candidate
-	return selected
-
-
-func _plane_coordinate(local_position: Vector3, normal: Vector3i) -> int:
-	if normal.x != 0: return roundi(absf(local_position.x))
-	if normal.y != 0: return roundi(absf(local_position.y))
-	return roundi(absf(local_position.z))
 
 
 func _default_orientation() -> Quaternion:

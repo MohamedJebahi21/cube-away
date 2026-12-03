@@ -1,6 +1,6 @@
 class_name ArrowHuntScoring
 extends RefCounted
-## Calcule une limite tolérante et une note sans influencer les règles de résolution.
+## Calculates a forgiving move limit and score without changing puzzle rules.
 
 const MAX_EXTRA_MOVES := 18
 

@@ -1,6 +1,6 @@
 class_name ArrowHuntSurfaceBuilder
 extends RefCounted
-## Extrait et regroupe les faces voxels sans dépendance à la scène.
+## Extracts and groups voxel faces without scene dependencies.
 
 const FACE_NORMALS: Array[Vector3i] = [
 	Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0),

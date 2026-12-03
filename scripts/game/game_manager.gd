@@ -15,7 +15,6 @@ const MASTERY_RATING_SCRIPT: Script = preload("res://scripts/game/mastery_rating
 @onready var _pointer: TapOrbitInput = $InputController
 @onready var _hud: HUD = $HUD
 @onready var _world_environment: WorldEnvironment = $WorldEnvironment
-@onready var _living_room_backdrop: Node3D = $LivingRoomBackdrop
 
 var _audio: AudioManager = null
 var _ad_manager: AdManager = null
@@ -54,6 +53,7 @@ func _ready() -> void:
 	_hud.haptics_toggle_pressed.connect(_on_haptics_toggled)
 	_hud.reduced_motion_toggle_pressed.connect(_on_reduced_motion_toggled)
 	_hud.accessibility_pressed.connect(_on_accessibility_pressed)
+	_hud.accessible_clear_move_pressed.connect(_on_accessible_clear_move_pressed)
 	_hud.high_contrast_palette_toggled.connect(_on_high_contrast_palette_toggled)
 	_hud.large_text_toggled.connect(_on_large_text_toggled)
 	_hud.tutorial_completed.connect(_on_tutorial_completed)
@@ -198,10 +198,8 @@ func _start_level() -> void:
 
 	_board.build(level)
 	_board.set_hybrid_indicator_mode(_hybrid_indicators_enabled, _camera_rig.get_camera())
-	if _living_room_backdrop != null:
-		_living_room_backdrop.call("set_multi_face_view_enabled", _is_multiface_demo)
 	_camera_rig.frame_bounds(level.bounds_min, level.bounds_max)
-	_apply_difficulty_background(level.difficulty_name)
+	_apply_level_background()
 	_hud.set_multi_face_mode_active(_is_multiface_demo)
 	if _is_multiface_demo:
 		_hud.set_multi_face_demo_title(_active_demo_index, MultiFaceDemoCatalog.DEMO_NAMES[_active_demo_index])
@@ -215,37 +213,11 @@ func _start_level() -> void:
 	_clear_hover()
 
 
-func _apply_difficulty_background(difficulty: String) -> void:
-	var top_color: Color
-	var horizon_color: Color
-	var ground_color: Color
-	var arc_color: Color
-	match difficulty:
-		"Very Easy", "Easy":
-			top_color = Color("#142C37")
-			horizon_color = Color("#496B68")
-			ground_color = Color("#101F27")
-			arc_color = Color("#8BC6A9")
-		"Medium":
-			top_color = Color("#202D37")
-			horizon_color = Color("#68705F")
-			ground_color = Color("#151F27")
-			arc_color = Color("#D0B16E")
-		"Hard":
-			top_color = Color("#302A37")
-			horizon_color = Color("#795D5B")
-			ground_color = Color("#211B25")
-			arc_color = Color("#DF906A")
-		"Expert":
-			top_color = Color("#382731")
-			horizon_color = Color("#89584F")
-			ground_color = Color("#26191F")
-			arc_color = Color("#F0A266")
-		_:
-			top_color = Color("#142C37")
-			horizon_color = Color("#496B68")
-			ground_color = Color("#101F27")
-			arc_color = Color("#8BC6A9")
+func _apply_level_background() -> void:
+	var top_color := Color("#BED7FF")
+	var horizon_color := Color("#E8F5FF")
+	var ground_color := Color("#D1E8F8")
+	var arc_color := Color("#E7F3FF")
 
 	if _world_environment == null or _world_environment.environment == null:
 		return
@@ -454,6 +426,10 @@ func _on_tap_requested(screen_position: Vector2) -> void:
 	if cell == null:
 		_hud.show_missed_tap_feedback()
 		return
+	_attempt_cell(cell)
+
+
+func _attempt_cell(cell: Vector3i) -> void:
 	_clear_hover()
 	var result := _board.request_remove(cell)
 	if result == PuzzleGrid.RemovalResult.BLOCKED:
@@ -461,6 +437,14 @@ func _on_tap_requested(screen_position: Vector2) -> void:
 		_hud.show_blocked_feedback(_board.direction_name_for_cell(cell))
 		if _audio != null:
 			_audio.play_blocked()
+
+
+func _on_accessible_clear_move_pressed() -> void:
+	var free_cubes := _board.get_free_cubes()
+	if free_cubes.is_empty():
+		_hud.show_no_hint_feedback()
+		return
+	_attempt_cell(free_cubes[0].cell)
 
 
 func _on_hover_requested(screen_position: Vector2) -> void:

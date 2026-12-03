@@ -1,5 +1,7 @@
 # Cube Away Codebase Audit
 
+> Historical snapshot dated 2026-11-30. Use [the current AI architecture guide](AI_TOOL_GUIDE.md) and [implementation status](game-documentation/IMPLEMENTATION_STATUS.md) for current source. Findings and test evidence here were not rerun against later edits.
+
 **Audit date:** 2026-11-30  
 **Scope:** Godot 4.7.2 source, campaign generation, puzzle rules, HUD, persistence, and automated tests. No Android device or emulator was available.
 
