@@ -23,6 +23,7 @@ var _stamps_root: Node3D
 var _stamp_multimesh_by_region: Dictionary = {}
 var _stamp_slots_by_arrow: Dictionary = {}
 var _instance_ids_by_key: Dictionary = {}
+var _skin_index := 0
 
 
 func setup(p_level: ArrowHuntLevel, p_grid: ArrowHuntGrid) -> void:
@@ -42,7 +43,7 @@ func setup(p_level: ArrowHuntLevel, p_grid: ArrowHuntGrid) -> void:
 	var center := (Vector3(level.shape.bounds_min) + Vector3(level.shape.bounds_max + Vector3i.ONE)) * 0.5
 	position = Vector3(-center.x, 5.5 - center.y, -center.z)
 	_body_material = _material(BODY_COLOR, false)
-	_arrow_material = _material(ARROW_COLOR, true)
+	_arrow_material = _material(_skin_color(_skin_index), true)
 	_accent_arrow_material = _material(ACCENT_ARROW_COLOR, true)
 	_stamp_material = _material(STAMP_COLOR, true)
 	_arrow_mesh = _build_arrow_mesh()
@@ -53,6 +54,15 @@ func setup(p_level: ArrowHuntLevel, p_grid: ArrowHuntGrid) -> void:
 	_build_stamps()
 	_build_arrow_groups()
 	refresh_arrows()
+
+
+func set_skin(skin_index: int) -> void:
+	_skin_index = clampi(skin_index, 0, 3)
+	_arrow_material = _material(_skin_color(_skin_index), true)
+	for key in _multimesh_nodes.keys():
+		var node := _multimesh_nodes[key] as MultiMeshInstance3D
+		if node != null:
+			node.material_override = _accent_arrow_material if key.ends_with(":1") else _arrow_material
 
 
 func region(region_id: int) -> ArrowFaceRegion:
@@ -257,6 +267,14 @@ func _append_arrow_stroke(vertices: PackedVector3Array, start: Vector2, end: Vec
 	var c := Vector3(end.x - side.x, end.y - side.y, 0.0)
 	var d := Vector3(start.x - side.x, start.y - side.y, 0.0)
 	vertices.append_array(PackedVector3Array([a, b, c, a, c, d]))
+
+
+func _skin_color(skin_index: int) -> Color:
+	match skin_index:
+		1: return Color("#54C8A8")
+		2: return Color("#F07C78")
+		3: return Color("#F1C75B")
+		_: return ARROW_COLOR
 
 
 func _is_accent_arrow(arrow: SurfaceArrow) -> bool:

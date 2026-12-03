@@ -31,13 +31,14 @@ func _ready() -> void:
 		_emitters.append(emitter)
 
 
-func burst(world_position: Vector3, tint: Color, reduced_motion: bool = false) -> void:
+func burst(world_position: Vector3, tint: Color, reduced_motion: bool = false, direction: Vector3 = Vector3.UP) -> void:
 	if reduced_motion or _emitters.is_empty():
 		return
 	var emitter := _emitters[_next_emitter]
 	_next_emitter = (_next_emitter + 1) % _emitters.size()
 	emitter.emitting = false
 	emitter.global_position = world_position
+	emitter.direction = direction.normalized() if direction.length_squared() > 0.001 else Vector3.UP
 	emitter.color = tint
 	emitter.restart()
 

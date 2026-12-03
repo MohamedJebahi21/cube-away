@@ -2,12 +2,12 @@ class_name ArrowHuntGenerator
 extends RefCounted
 ## Générateur déterministe de niveaux Arrow Hunt solvables par construction.
 
-const RECIPE_NAMES: Array[String] = ["cube", "coude", "escalier", "croix", "pont", "tours"]
+const RECIPE_NAMES: Array[String] = ["cube", "coude", "escalier", "croix", "pont", "tours", "coeur", "canard", "tasse"]
 const DIRECTIONS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
 
 
 static func build_level(level_index: int, seed_value: int = -1) -> ArrowHuntLevel:
-	var safe_index := clampi(level_index, 0, 19)
+	var safe_index := clampi(level_index, 0, 25)
 	var recipe_index := _recipe_for_level(safe_index)
 	var recipe_size := 3 if safe_index < 3 else mini(6, 3 + int((safe_index - 3) / 3))
 	var level_seed := seed_value if seed_value >= 0 else 7919 + safe_index * 104729
@@ -77,7 +77,11 @@ static func _generate_arrows(level: ArrowHuntLevel, requested_count: int, seed_v
 		return a.region_id < b.region_id
 	)
 	var chain_budget := mini(target, mini(12, 2 + maxi(0, level.level_index)))
-	if level.level_index < 0:
+	if level.level_index >= 20:
+		# Les silhouettes thématiques restent simples et sûres : les dépendances
+		# proviennent uniquement des flèches ajoutées après les premières.
+		chain_budget = 0
+	elif level.level_index < 0:
 		chain_budget = mini(target, 5)
 	if not sorted_regions.is_empty():
 		var chain_region: ArrowFaceRegion = sorted_regions[0]
@@ -144,18 +148,7 @@ static func _generate_arrows(level: ArrowHuntLevel, requested_count: int, seed_v
 		if probe_grid.is_free(arrow.arrow_id):
 			arrows.append(arrow)
 			occupied[_cell_key(region.region_id, cell)] = true
-	# Fallback déterministe : un niveau ne dépasse jamais la capacité ni ne contient de doublons.
-	if arrows.size() < target:
-		for candidate in candidates:
-			if arrows.size() >= target:
-				break
-			var region := candidate.region as ArrowFaceRegion
-			var cell: Vector2i = candidate.cell
-			var key := _cell_key(region.region_id, cell)
-			if occupied.has(key):
-				continue
-			arrows.append(SurfaceArrow.new(arrows.size(), region.region_id, cell, candidate.direction))
-			occupied[key] = true
+	# N'ajoute jamais de flèche qui casserait l'ordre de résolution garanti.
 	return arrows
 
 
@@ -174,7 +167,11 @@ static func _target_count(level_index: int) -> int:
 
 
 static func _recipe_for_level(level_index: int) -> int:
-	return 0 if level_index < 3 else mini(RECIPE_NAMES.size() - 1, int((level_index - 3) / 3))
+	if level_index < 3:
+		return 0
+	if level_index < 20:
+		return mini(5, int((level_index - 3) / 3))
+	return 6 + ((level_index - 20) % 3)
 
 
 static func _build_shape(recipe_index: int, size: int) -> ArrowHuntShape:
@@ -214,6 +211,28 @@ static func _build_shape(recipe_index: int, size: int) -> ArrowHuntShape:
 					cells.append(Vector3i(n - 1, y, z))
 			for x in range(1, n - 1):
 				for z in 2: cells.append(Vector3i(x, n - 1, z))
+		6:
+			# Cœur voxel : deux lobes supérieurs rejoignent une pointe inférieure.
+			var rows: Array[Array] = [[2, 3], [1, 2, 3, 4], [0, 1, 2, 3, 4, 5], [0, 1, 4, 5]]
+			for y in rows.size():
+				for x in rows[y]:
+					for z in 2: cells.append(Vector3i(x, y, z))
+		7:
+			# Canard de profil, entièrement construit en cellules rectangulaires.
+			for x in range(0, 4):
+				for y in range(0, 3):
+					for z in 2: cells.append(Vector3i(x, y, z))
+			for x in range(2, 4):
+				for y in range(3, 5):
+					for z in 2: cells.append(Vector3i(x, y, z))
+			for x in range(4, 6): cells.append(Vector3i(x, 3, 0))
+		8:
+			# Tasse pleine avec une anse ouverte, visible depuis le côté.
+			for x in range(0, 3):
+				for y in range(0, 4):
+					for z in 2: cells.append(Vector3i(x, y, z))
+			for cell in [Vector3i(3, 1, 0), Vector3i(4, 1, 0), Vector3i(4, 2, 0), Vector3i(3, 2, 0)]:
+				cells.append(cell)
 	return ArrowHuntShape.new(cells, RECIPE_NAMES[recipe_index])
 
 

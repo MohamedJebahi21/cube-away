@@ -8,6 +8,7 @@ const PICKING_SCRIPT := preload("res://scripts/core/arrow_hunt_picking.gd")
 const COMBO_SCRIPT := preload("res://scripts/game/removal_combo_tracker.gd")
 const EFFECT_POOL_SCRIPT := preload("res://scripts/game/removal_effect_pool.gd")
 const AUDIO_SCRIPT := preload("res://scripts/game/audio_manager.gd")
+const SCORING_SCRIPT := preload("res://scripts/core/arrow_hunt_scoring.gd")
 const CAMERA_CENTER_Y := 5.5
 const CAMERA_SPEED := 0.34
 const MAX_FLYING_VIEWS := 5
@@ -19,6 +20,11 @@ const MAX_FLYING_VIEWS := 5
 
 var _level_index := 0
 var _unlocked_level := 0
+var _move_count := 0
+var _move_limit := 0
+var _zen_mode := true
+var _total_stars := 0
+var _selected_skin := 0
 var _level: ArrowHuntLevel
 var _grid: ArrowHuntGrid
 var _orientation := Quaternion.IDENTITY
@@ -44,6 +50,9 @@ var _hint_view: MeshInstance3D
 func _ready() -> void:
 	var progress := SaveManager.load_progress()
 	_unlocked_level = int(progress.get("arrow_hunt_unlocked_level", 0))
+	_zen_mode = bool(progress.get("arrow_hunt_zen_mode", true))
+	_total_stars = int(progress.get("arrow_hunt_total_stars", 0))
+	_selected_skin = int(progress.get("arrow_hunt_skin", 0))
 	_level_index = _unlocked_level
 	_reduced_motion = bool(progress.get("reduced_motion_enabled", false))
 	_combo = COMBO_SCRIPT.new() as RemovalComboTracker
@@ -59,6 +68,9 @@ func _ready() -> void:
 	_hud.restart_requested.connect(_load_level)
 	_hud.home_requested.connect(_return_home)
 	_hud.next_requested.connect(_next_level)
+	_hud.zen_mode_toggled.connect(_set_zen_mode)
+	_hud.style_selected.connect(_set_skin)
+	_hud.set_style_progress(_total_stars, _selected_skin)
 	_load_level()
 	_build_flying_view_pool()
 
@@ -172,19 +184,23 @@ func _load_level() -> void:
 	_clear_transient_views()
 	_combo.reset()
 	_level = GENERATOR_SCRIPT.build_level(_level_index)
+	_move_count = 0
+	_move_limit = SCORING_SCRIPT.move_limit(_level.arrows.size())
 	var validation := _level.validate()
 	if not validation.is_empty():
 		for issue in validation: push_error("Arrow Hunt content: %s" % issue)
 		return
 	_grid = GRID_SCRIPT.new(_level) as ArrowHuntGrid
 	_renderer.setup(_level, _grid)
+	_renderer.set_skin(_selected_skin)
 	var dimensions := Vector3(_level.shape.dimensions())
 	var radius := maxf(1.0, dimensions.length() * 0.5)
 	_camera_distance_target = clampf(radius / sin(deg_to_rad(_camera.fov * 0.5)) + 1.2, 7.0, 28.0)
 	_camera_distance = _camera_distance_target
 	_orientation_target = _default_orientation()
 	_orientation = _orientation_target
-	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level)
+	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit)
+	_hud.set_style_progress(_total_stars, _selected_skin)
 
 
 func _select_arrow(screen_position: Vector2) -> void:
@@ -229,6 +245,10 @@ func _select_arrow(screen_position: Vector2) -> void:
 
 
 func _try_remove(arrow_id: int) -> void:
+	_move_count += 1
+	if not _zen_mode and _move_count > _move_limit:
+		_hud.set_failed(_move_count, _move_limit)
+		return
 	var outcome := _grid.try_remove(arrow_id)
 	var arrow := outcome.arrow as SurfaceArrow
 	if int(outcome.result) == ArrowHuntGrid.RemovalResult.BLOCKED:
@@ -239,7 +259,7 @@ func _try_remove(arrow_id: int) -> void:
 		return
 	_renderer.show_stamp(arrow_id)
 	var start := _renderer.arrow_world_position(arrow)
-	_effect_pool.call("burst", start, Color("#D8AE6D"), _reduced_motion)
+	_effect_pool.call("burst", start, Color("#D8AE6D"), _reduced_motion, _arrow_world_direction(arrow))
 	_renderer.refresh_arrows()
 	var flight := _acquire_flying_view(arrow, Color("#10285D"))
 	var region := _renderer.region(arrow.region_id)
@@ -255,11 +275,15 @@ func _try_remove(arrow_id: int) -> void:
 		tween.tween_callback(_finish_flying_view.bind(flight))
 	_audio.play_remove(_combo.register_removal(Time.get_ticks_msec()))
 	var remaining := _grid.remaining_count()
-	_hud.set_remaining(remaining, _level.arrows.size())
+	_hud.set_remaining(remaining, _level.arrows.size(), _move_count, _move_limit)
 	if bool(outcome.completed):
-		_unlocked_level = mini(19, maxi(_unlocked_level, _level_index + 1))
+		var awarded_stars := 3 if _zen_mode else SCORING_SCRIPT.stars_for_moves(_level.arrows.size(), _move_count)
+		_total_stars = SaveManager.record_arrow_hunt_result(_level_index, awarded_stars)
+		_unlocked_level = mini(SaveManager.ARROW_HUNT_LEVEL_COUNT - 1, maxi(_unlocked_level, _level_index + 1))
 		SaveManager.save_arrow_hunt_progress(_unlocked_level)
-		_hud.set_level(_level_index, _level.arrows.size(), remaining, _unlocked_level)
+		_hud.set_level(_level_index, _level.arrows.size(), remaining, _unlocked_level, _zen_mode, _move_count, _move_limit)
+		_hud.set_completion(awarded_stars, _total_stars)
+		_hud.set_style_progress(_total_stars, _selected_skin)
 		_audio.play_complete()
 		if not _reduced_motion:
 			_camera_rig.position += Vector3(0.035, 0.02, 0.0)
@@ -308,8 +332,29 @@ func _on_hint_requested() -> void:
 	)
 
 
+func _set_zen_mode(enabled: bool) -> void:
+	if _zen_mode == enabled:
+		return
+	_zen_mode = enabled
+	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, enabled)
+	_load_level()
+
+
+func _set_skin(skin_index: int) -> void:
+	if not SaveManager.set_arrow_hunt_skin(skin_index):
+		return
+	_selected_skin = skin_index
+	_renderer.set_skin(_selected_skin)
+	_hud.set_style_progress(_total_stars, _selected_skin)
+
+
+func _arrow_world_direction(arrow: SurfaceArrow) -> Vector3:
+	var face_region := _renderer.region(arrow.region_id)
+	return (Vector3(face_region.local_u) * arrow.direction_2d.x + Vector3(face_region.local_v) * arrow.direction_2d.y).normalized()
+
+
 func _next_level() -> void:
-	if _level_index >= 19 or _level_index + 1 > _unlocked_level:
+	if _level_index >= SaveManager.ARROW_HUNT_LEVEL_COUNT - 1 or _level_index + 1 > _unlocked_level:
 		return
 	_level_index += 1
 	_combo.reset()
