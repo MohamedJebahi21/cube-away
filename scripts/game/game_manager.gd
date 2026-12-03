@@ -70,11 +70,16 @@ func _ready() -> void:
 	_hud.multi_face_demo_selected.connect(_on_multi_face_demo_selected)
 	_hud.multi_face_tutorial_completed.connect(_on_multi_face_tutorial_completed)
 	_hud.arrow_hunt_pressed.connect(_on_arrow_hunt_pressed)
+	_hud.home_menu_pressed.connect(_on_home_menu_pressed)
 
 	_load_saved_progression()
-	_start_level()
-	if not bool(SaveManager.load_progress().get("tutorial_completed", false)):
-		_hud.show_tutorial()
+	if SaveManager.pending_launch_mode == "daily":
+		SaveManager.pending_launch_mode = ""
+		_on_daily_play_pressed()
+	else:
+		_start_level()
+		if not bool(SaveManager.load_progress().get("tutorial_completed", false)):
+			_hud.show_tutorial()
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -117,8 +122,7 @@ func _handle_back_request() -> void:
 			else:
 				_restart_level()
 			return
-	if _camera_rig != null:
-		_camera_rig.reset_view()
+	_on_home_menu_pressed()
 
 
 
@@ -406,6 +410,12 @@ func _on_multi_face_mode_pressed() -> void:
 
 func _on_arrow_hunt_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/arrow_hunt.tscn")
+
+
+func _on_home_menu_pressed() -> void:
+	if not _is_daily_challenge and not _is_multiface_demo:
+		SaveManager.save_progress(_current_level_index, _highest_unlocked)
+	get_tree().change_scene_to_file("res://scenes/home_menu.tscn")
 
 
 func _return_to_campaign() -> void:

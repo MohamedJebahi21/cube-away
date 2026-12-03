@@ -7,7 +7,7 @@ const MAX_DIMENSION := 6
 var cells: Array[Vector3i] = []
 var bounds_min := Vector3i.ZERO
 var bounds_max := Vector3i.ZERO
-var display_name := "Forme voxel"
+var display_name := "Voxel Shape"
 
 # Phase 2 : support des formes polyédriques facettées à faces inclinées
 var is_faceted := false
@@ -15,7 +15,7 @@ var mesh_triangles := PackedVector3Array()
 var faceted_regions: Array[ArrowFaceRegion] = []
 
 
-func _init(p_cells: Array[Vector3i] = [], p_display_name: String = "Forme voxel") -> void:
+func _init(p_cells: Array[Vector3i] = [], p_display_name: String = "Voxel Shape") -> void:
 	display_name = p_display_name
 	cells = p_cells.duplicate()
 	if cells.is_empty():
@@ -39,27 +39,27 @@ func validate() -> Array[String]:
 	var problems: Array[String] = []
 	if is_faceted:
 		if mesh_triangles.is_empty():
-			problems.append("la forme facettée ne contient aucun triangle de maillage")
+			problems.append("faceted shape contains no mesh triangles")
 		if faceted_regions.is_empty():
-			problems.append("la forme facettée ne contient aucune région de face")
+			problems.append("faceted shape contains no face regions")
 		for region in faceted_regions:
 			if not region.tangent_basis_is_valid():
-				problems.append("la région facettée %d a une base tangente invalide" % region.region_id)
+				problems.append("faceted region %d has an invalid tangent basis" % region.region_id)
 		return problems
 
 	if cells.is_empty():
-		problems.append("la forme ne contient aucune cellule")
+		problems.append("shape contains no cells")
 		return problems
 	var occupied: Dictionary = {}
 	for cell in cells:
 		if occupied.has(cell):
-			problems.append("la forme contient une cellule voxel en double %s" % str(cell))
+			problems.append("shape contains duplicate voxel cell %s" % str(cell))
 		occupied[cell] = true
 	var size := dimensions()
 	if size.x > MAX_DIMENSION or size.y > MAX_DIMENSION or size.z > MAX_DIMENSION:
-		problems.append("la forme dépasse la dimension maximale de %d voxels" % MAX_DIMENSION)
+		problems.append("shape exceeds maximum dimension of %d voxels" % MAX_DIMENSION)
 	if not is_voxel_connected():
-		problems.append("la forme n'est pas connexe par ses faces")
+		problems.append("shape is not face-connected")
 	return problems
 
 

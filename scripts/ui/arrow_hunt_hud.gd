@@ -193,7 +193,7 @@ func _build() -> void:
 	_next_button = _button("NEXT LEVEL", true)
 	_next_button.pressed.connect(func() -> void: next_requested.emit())
 	complete_row.add_child(_next_button)
-	var home := _button("BACK TO CAMPAIGN", false)
+	var home := _button("MAIN MENU", false)
 	home.pressed.connect(func() -> void: home_requested.emit())
 	complete_row.add_child(home)
 	_build_result_overlay(root, false)
@@ -351,3 +351,15 @@ func _apply_text_size(node: Node) -> void:
 		control.add_theme_font_size_override("font_size", control.get_theme_font_size("font_size") + (2 if _large_text else 0))
 	for child in node.get_children():
 		_apply_text_size(child)
+
+func handle_back_action() -> bool:
+	if _style_overlay != null and _style_overlay.visible:
+		_style_overlay.visible = false
+		return true
+	if _fail_overlay != null and _fail_overlay.visible:
+		_fail_overlay.visible = false
+		return true
+	if _complete_overlay != null and _complete_overlay.visible:
+		_complete_overlay.visible = false
+		return true
+	return false

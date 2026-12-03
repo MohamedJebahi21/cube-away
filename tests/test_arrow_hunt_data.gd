@@ -4,7 +4,7 @@ extends RefCounted
 
 static func run() -> Array[String]:
 	var failures: Array[String] = []
-	print("[données Arrow Hunt et surfaces]")
+	print("[Arrow Hunt data and surfaces]")
 	_test_shape_validation(failures)
 	_test_face_bases(failures)
 	_test_single_voxel_surfaces(failures)
@@ -22,57 +22,57 @@ static func run() -> Array[String]:
 
 static func _test_shape_validation(failures: Array[String]) -> void:
 	var valid := ArrowHuntShape.new([Vector3i.ZERO, Vector3i.RIGHT], "bar")
-	_check(failures, valid.validate().is_empty(), "une forme voxel connexe est valide")
-	_check(failures, valid.dimensions() == Vector3i(2, 1, 1), "les dimensions utilisent les bornes voxel inclusives")
+	_check(failures, valid.validate().is_empty(), "a connected voxel shape is valid")
+	_check(failures, valid.dimensions() == Vector3i(2, 1, 1), "dimensions use inclusive voxel bounds")
 	var disconnected := ArrowHuntShape.new([Vector3i.ZERO, Vector3i(2, 0, 0)], "split")
-	_check(failures, not disconnected.validate().is_empty(), "les voxels disjoints sont rejetés")
+	_check(failures, not disconnected.validate().is_empty(), "disconnected voxels are rejected")
 	var duplicated := ArrowHuntShape.new([Vector3i.ZERO, Vector3i.ZERO], "duplicate")
-	_check(failures, _has_problem(duplicated.validate(), "double"), "les cellules voxel en double sont rejetées")
+	_check(failures, _has_problem(duplicated.validate(), "duplicate"), "duplicate voxel cells are rejected")
 	var oversized := ArrowHuntShape.new([
 		Vector3i.ZERO, Vector3i(6, 0, 0), Vector3i(5, 0, 0),
 		Vector3i(4, 0, 0), Vector3i(3, 0, 0), Vector3i(2, 0, 0), Vector3i.RIGHT,
 	], "oversized")
-	_check(failures, _has_problem(oversized.validate(), "maximale"), "les dimensions au-dessus de la limite sont rejetées")
+	_check(failures, _has_problem(oversized.validate(), "maximum"), "oversized dimensions are rejected")
 
 
 static func _test_face_bases(failures: Array[String]) -> void:
 	for normal in ArrowHuntSurfaceBuilder.FACE_NORMALS:
 		var axes := ArrowHuntSurfaceBuilder.tangent_axes(normal)
-		_check(failures, not axes.is_empty(), "la normale %s a des axes tangents locaux" % str(normal))
+		_check(failures, not axes.is_empty(), "normal %s has local tangent axes" % str(normal))
 		if axes.is_empty():
 			continue
 		var region := ArrowFaceRegion.new(0, normal, 0, axes.u, axes.v, [Vector2i.ZERO])
-		_check(failures, region.tangent_basis_is_valid(), "la normale %s a une base orthogonale directe" % str(normal))
+		_check(failures, region.tangent_basis_is_valid(), "normal %s has a direct orthogonal basis" % str(normal))
 
 
 static func _test_single_voxel_surfaces(failures: Array[String]) -> void:
 	var regions := ArrowHuntSurfaceBuilder.extract_regions(ArrowHuntShape.new([Vector3i.ZERO], "unit cube"))
-	_check(failures, regions.size() == 6, "un voxel expose six régions de face à une cellule")
+	_check(failures, regions.size() == 6, "one voxel exposes six single-cell face regions")
 	var normals: Dictionary = {}
 	for region in regions:
 		normals[region.normal] = true
-		_check(failures, region.cells_2d.size() == 1, "une région de face unitaire contient une cellule de surface")
+		_check(failures, region.cells_2d.size() == 1, "unit face region contains one surface cell")
 		_check(
 			failures,
 			ArrowHuntSurfaceBuilder.is_exposed_face_cell(ArrowHuntShape.new([Vector3i.ZERO]), region.normal, region.plane_coordinate, region.cells_2d[0]),
-			"la cellule locale de la face %s correspond au voxel exposé" % str(region.normal)
+			"local face cell of face %s corresponds to exposed voxel" % str(region.normal)
 		)
-	_check(failures, normals.size() == 6, "l'extraction représente les six normales cardinales")
+	_check(failures, normals.size() == 6, "extraction represents all six cardinal normals")
 
 
 static func _test_coplanar_merging_and_holes(failures: Array[String]) -> void:
 	var bar := ArrowHuntShape.new([Vector3i.ZERO, Vector3i.RIGHT], "bar")
 	var bar_regions := ArrowHuntSurfaceBuilder.extract_regions(bar)
 	var merged_front := _find_region(bar_regions, Vector3i(0, 0, 1), 1)
-	_check(failures, merged_front != null and merged_front.cells_2d.size() == 2, "les faces voxel coplanaires voisines fusionnent en une région")
+	_check(failures, merged_front != null and merged_front.cells_2d.size() == 2, "coplanar neighboring voxel faces merge into one region")
 
 	var l_shape := ArrowHuntShape.new([
 		Vector3i.ZERO, Vector3i.RIGHT, Vector3i(2, 0, 0),
 		Vector3i(0, 1, 0), Vector3i(2, 1, 0),
 	], "surface outline with a hole")
 	var l_front := _find_region(ArrowHuntSurfaceBuilder.extract_regions(l_shape), Vector3i(0, 0, 1), 1)
-	_check(failures, l_front != null and l_front.cells_2d.size() == 5, "un contour plan connexe conserve une région autour du trou")
-	_check(failures, l_front != null and not l_front.contains_cell(Vector2i(1, 1)), "la fusion coplanaire ne remplit pas le trou")
+	_check(failures, l_front != null and l_front.cells_2d.size() == 5, "connected planar outline preserves region around hole")
+	_check(failures, l_front != null and not l_front.contains_cell(Vector2i(1, 1)), "coplanar merging does not fill hole")
 
 	var split_shape := ArrowHuntShape.new([
 		Vector3i.ZERO,
@@ -83,8 +83,8 @@ static func _test_coplanar_merging_and_holes(failures: Array[String]) -> void:
 	for region in ArrowHuntSurfaceBuilder.extract_regions(split_shape):
 		if region.normal == Vector3i(0, 0, 1) and region.plane_coordinate == 1:
 			split_front_regions.append(region)
-	_check(failures, split_shape.is_voxel_connected(), "un pont arrière peut garder la forme connexe")
-	_check(failures, split_front_regions.size() == 2, "les zones coplanaires séparées restent des régions distinctes")
+	_check(failures, split_shape.is_voxel_connected(), "rear bridge keeps shape connected")
+	_check(failures, split_front_regions.size() == 2, "separated coplanar areas remain distinct regions")
 
 
 static func _test_local_coordinates(failures: Array[String]) -> void:
@@ -96,12 +96,12 @@ static func _test_local_coordinates(failures: Array[String]) -> void:
 		for cell in selected.cells_2d:
 			var world_center := selected.local_cell_center(cell)
 			round_trip = round_trip or selected.world_point_to_cell(world_center) == cell
-	_check(failures, round_trip, "les centres locaux de face se remappent depuis les coordonnées monde")
+	_check(failures, round_trip, "local face centers remap from world coordinates")
 
 	var repeated := ArrowHuntSurfaceBuilder.extract_regions(shape)
 	var signature_a := _region_signature(regions)
 	var signature_b := _region_signature(repeated)
-	_check(failures, signature_a == signature_b, "l'ordre d'extraction des faces est déterministe")
+	_check(failures, signature_a == signature_b, "face extraction order is deterministic")
 
 
 static func _test_level_validation(failures: Array[String]) -> void:
@@ -112,7 +112,7 @@ static func _test_level_validation(failures: Array[String]) -> void:
 	level.face_regions = regions
 	var region: ArrowFaceRegion = regions[0]
 	level.arrows.append(SurfaceArrow.new(1, region.region_id, region.cells_2d[0], Vector2i.RIGHT))
-	_check(failures, level.validate().is_empty(), "un niveau Arrow Hunt minimal est valide")
+	_check(failures, level.validate().is_empty(), "minimal Arrow Hunt level is valid")
 	var bar_shape := ArrowHuntShape.new([Vector3i.ZERO, Vector3i.RIGHT], "barre")
 	var hidden_level := ArrowHuntLevel.new()
 	hidden_level.shape = bar_shape
@@ -121,14 +121,14 @@ static func _test_level_validation(failures: Array[String]) -> void:
 	)
 	hidden_level.face_regions = [hidden_region]
 	hidden_level.arrows = [SurfaceArrow.new(1, 0, Vector2i(-1, 0), Vector2i.RIGHT)]
-	_check(failures, _has_problem(hidden_level.validate(), "pas une face exposée"), "une région enfouie dans la forme est rejetée")
+	_check(failures, _has_problem(hidden_level.validate(), "not an exposed face"), "region buried inside shape is rejected")
 	level.arrows.append(SurfaceArrow.new(2, region.region_id, region.cells_2d[0], Vector2i.UP))
-	_check(failures, _has_problem(level.validate(), "plusieurs flèches"), "deux flèches ne peuvent pas occuper la même cellule de face")
+	_check(failures, _has_problem(level.validate(), "multiple arrows"), "two arrows cannot occupy the same face cell")
 	level.arrows[1].cell_2d = Vector2i(5, 5)
-	_check(failures, _has_problem(level.validate(), "hors de sa région"), "une flèche hors de sa région est rejetée")
+	_check(failures, _has_problem(level.validate(), "outside its face region"), "arrow outside its region is rejected")
 	level.arrows[1].cell_2d = region.cells_2d[0]
 	level.arrows[1].direction_2d = Vector2i.ONE
-	_check(failures, _has_problem(level.validate(), "cardinale"), "les directions diagonales locales sont rejetées")
+	_check(failures, _has_problem(level.validate(), "cardinal"), "diagonal local directions are rejected")
 
 
 static func _test_rule_code_is_scene_independent(failures: Array[String]) -> void:
@@ -149,7 +149,7 @@ static func _test_rule_code_is_scene_independent(failures: Array[String]) -> voi
 		file.close()
 		if source.contains("Camera3D") or source.contains("camera") or source.contains("get_world_3d"):
 			scene_independent = false
-	_check(failures, scene_independent, "les données et surfaces Arrow Hunt ne lisent ni caméra ni scène")
+	_check(failures, scene_independent, "Arrow Hunt data and surfaces do not read camera or scene")
 
 
 static func _test_arrow_hunt_grid_and_solver(failures: Array[String]) -> void:
@@ -166,20 +166,20 @@ static func _test_arrow_hunt_grid_and_solver(failures: Array[String]) -> void:
 		SurfaceArrow.new(20, 0, Vector2i.RIGHT, Vector2i.RIGHT),
 	]
 	var grid := ArrowHuntGrid.new(level)
-	_check(failures, int(grid.sweep(10).blocker_id) == 20, "le balayage trouve le premier obstacle actif de la région")
+	_check(failures, int(grid.sweep(10).blocker_id) == 20, "sweep finds first active obstacle in region")
 	var blocked := grid.try_remove(10)
-	_check(failures, int(blocked.result) == ArrowHuntGrid.RemovalResult.BLOCKED and grid.is_active(10), "une tentative bloquée ne modifie pas l'état")
+	_check(failures, int(blocked.result) == ArrowHuntGrid.RemovalResult.BLOCKED and grid.is_active(10), "blocked attempt does not mutate state")
 	var second := grid.try_remove(20)
-	_check(failures, int(second.result) == ArrowHuntGrid.RemovalResult.REMOVED and not bool(second.completed), "le retrait libre valide l'état avant la vue")
-	_check(failures, grid.is_free(10), "retirer le bloqueur libère immédiatement le couloir")
+	_check(failures, int(second.result) == ArrowHuntGrid.RemovalResult.REMOVED and not bool(second.completed), "free removal validates state before view")
+	_check(failures, grid.is_free(10), "removing blocker immediately clears corridor")
 	var first := grid.try_remove(10)
-	_check(failures, int(first.result) == ArrowHuntGrid.RemovalResult.REMOVED and bool(first.completed), "le dernier retrait signale la victoire une seule fois")
+	_check(failures, int(first.result) == ArrowHuntGrid.RemovalResult.REMOVED and bool(first.completed), "final removal signals victory exactly once")
 	var duplicate := grid.try_remove(10)
-	_check(failures, int(duplicate.result) == ArrowHuntGrid.RemovalResult.MISSING and not bool(duplicate.get("completed", false)), "un identifiant retiré ne produit pas une seconde victoire")
+	_check(failures, int(duplicate.result) == ArrowHuntGrid.RemovalResult.MISSING and not bool(duplicate.get("completed", false)), "removed id does not signal second victory")
 	var solution := ArrowHuntSolver.solve(level)
-	_check(failures, bool(solution.solvable) and solution.wave_count == 2, "le solveur résout le niveau en vagues déterministes")
-	_check(failures, solution.waves[0] == [20] and solution.waves[1] == [10], "les vagues conservent l'ordre légal des dépendances")
-	_check(failures, int(solution.chain_depth) == 1, "la profondeur de dépendance est mesurée séparément des vagues")
+	_check(failures, bool(solution.solvable) and solution.wave_count == 2, "solver clears level in deterministic waves")
+	_check(failures, solution.waves[0] == [20] and solution.waves[1] == [10], "waves preserve legal dependency order")
+	_check(failures, int(solution.chain_depth) == 1, "dependency depth is measured separately from waves")
 
 	var hole_region := ArrowFaceRegion.new(1, Vector3i.UP, 1, Vector3i.RIGHT, Vector3i(0, 0, -1), [Vector2i.ZERO, Vector2i(2, 0)])
 	var hole_level := ArrowHuntLevel.new()
@@ -187,13 +187,13 @@ static func _test_arrow_hunt_grid_and_solver(failures: Array[String]) -> void:
 	hole_level.face_regions = [hole_region]
 	hole_level.arrows = [SurfaceArrow.new(1, 1, Vector2i.ZERO, Vector2i.RIGHT), SurfaceArrow.new(2, 1, Vector2i(2, 0), Vector2i.LEFT)]
 	var hole_grid := ArrowHuntGrid.new(hole_level)
-	_check(failures, hole_grid.is_free(1) and hole_grid.is_free(2), "un trou coupe le balayage et n'est pas franchi")
+	_check(failures, hole_grid.is_free(1) and hole_grid.is_free(2), "hole stops sweep and is not crossed")
 	var independent_region := ArrowFaceRegion.new(2, Vector3i.UP, 1, Vector3i.RIGHT, Vector3i(0, 0, -1), [Vector2i.RIGHT])
 	var split_level := ArrowHuntLevel.new()
 	split_level.shape = shape
 	split_level.face_regions = [region, independent_region]
 	split_level.arrows = [SurfaceArrow.new(1, 0, Vector2i.ZERO, Vector2i.RIGHT), SurfaceArrow.new(2, 2, Vector2i.RIGHT, Vector2i.LEFT)]
-	_check(failures, ArrowHuntGrid.new(split_level).is_free(1), "une flèche située dans une région distincte ne bloque pas")
+	_check(failures, ArrowHuntGrid.new(split_level).is_free(1), "arrow in distinct region does not block")
 
 
 static func _test_screen_space_picking(failures: Array[String]) -> void:
@@ -204,15 +204,15 @@ static func _test_screen_space_picking(failures: Array[String]) -> void:
 	]
 	var screen_pick := ArrowHuntPicking.nearest_screen_candidate(candidates, 4, Vector2(2.8, 0.0), 10.0)
 	var uv_pick := ArrowHuntPicking.nearest_face_uv_candidate(candidates, 4, Vector2i.ZERO, 2.0)
-	_check(failures, screen_pick == 3 and uv_pick == 8, "le picking écran suit la proximité foreshortened et ignore une autre face")
-	_check(failures, ArrowHuntPicking.nearest_screen_candidate(candidates, 99, Vector2.ZERO, 10.0) == -1, "le picking écran refuse toute face non touchée")
+	_check(failures, screen_pick == 3 and uv_pick == 8, "screen picking follows foreshortened proximity and ignores other face")
+	_check(failures, ArrowHuntPicking.nearest_screen_candidate(candidates, 99, Vector2.ZERO, 10.0) == -1, "screen picking rejects untouched face")
 	var bridge_level := ArrowHuntGenerator.build_level(15)
 	var reg0 := bridge_level.face_regions[0]
 	var reg1 := bridge_level.face_regions[1]
 	var hit0 := ArrowHuntPicking.find_hit_region(bridge_level.face_regions, reg0.normal, reg0.plane_coordinate, reg0.local_cell_center(reg0.cells_2d[0]))
 	var hit1 := ArrowHuntPicking.find_hit_region(bridge_level.face_regions, reg1.normal, reg1.plane_coordinate, reg1.local_cell_center(reg1.cells_2d[0]))
-	_check(failures, hit0 != null and hit0.region_id == reg0.region_id, "find_hit_region résout la première région coplanaire")
-	_check(failures, hit1 != null and hit1.region_id == reg1.region_id, "find_hit_region résout la seconde région coplanaire disjointe")
+	_check(failures, hit0 != null and hit0.region_id == reg0.region_id, "find_hit_region resolves first coplanar region")
+	_check(failures, hit1 != null and hit1.region_id == reg1.region_id, "find_hit_region resolves second disjoint coplanar region")
 
 
 static func _test_trackball_pole_crossing(failures: Array[String]) -> void:
@@ -220,10 +220,10 @@ static func _test_trackball_pole_crossing(failures: Array[String]) -> void:
 	for delta in [Vector2(0.0, -1200.0), Vector2(0.0, 2400.0), Vector2(680.0, -1700.0), Vector2(-1360.0, 3400.0)]:
 		orientation = ArrowHuntTrackball.rotate_pixels(orientation, delta)
 		var axes := ArrowHuntTrackball.projection_axes(orientation)
-		_check(failures, ArrowHuntTrackball.is_finite_orientation(orientation), "l'orbite reste normalisée au franchissement des pôles")
-		_check(failures, (axes.right as Vector3).is_finite() and (axes.up as Vector3).is_finite(), "les axes projetés restent finis après roulis")
+		_check(failures, ArrowHuntTrackball.is_finite_orientation(orientation), "orbit remains normalized across poles")
+		_check(failures, (axes.right as Vector3).is_finite() and (axes.up as Vector3).is_finite(), "projected axes remain finite after roll")
 	var arrow_direction := Vector3(ArrowHuntSurfaceBuilder.tangent_axes(Vector3i.RIGHT).u)
-	_check(failures, arrow_direction.is_equal_approx(Vector3(0.0, 0.0, -1.0)), "la rotation caméra ne modifie pas le vecteur monde de la flèche")
+	_check(failures, arrow_direction.is_equal_approx(Vector3(0.0, 0.0, -1.0)), "camera rotation does not alter arrow world vector")
 
 
 static func _find_region(regions: Array[ArrowFaceRegion], normal: Vector3i, plane: int) -> ArrowFaceRegion:
@@ -270,10 +270,10 @@ static func _test_shape_immutability_on_removal(failures: Array[String]) -> void
 	]
 	var grid := ArrowHuntGrid.new(level)
 	var res := grid.try_remove(1)
-	_check(failures, int(res.result) == ArrowHuntGrid.RemovalResult.REMOVED, "le retrait de flèche réussit")
-	_check(failures, shape.cells == initial_cells, "les cellules de la forme restent strictement inchangées après retrait")
-	_check(failures, shape.dimensions() == initial_dims, "les dimensions de la forme restent strictement inchangées après retrait")
-	_check(failures, shape.display_name == "shape_immutability", "le nom de la forme reste inchangé")
+	_check(failures, int(res.result) == ArrowHuntGrid.RemovalResult.REMOVED, "arrow removal succeeds")
+	_check(failures, shape.cells == initial_cells, "shape cells remain strictly unchanged after removal")
+	_check(failures, shape.dimensions() == initial_dims, "shape dimensions remain strictly unchanged after removal")
+	_check(failures, shape.display_name == "shape_immutability", "shape name remains unchanged")
 
 
 static func _test_sweep_edge_cases(failures: Array[String]) -> void:
@@ -297,9 +297,9 @@ static func _test_sweep_edge_cases(failures: Array[String]) -> void:
 	]
 	var grid := ArrowHuntGrid.new(level)
 	# 100 est en bordure et pointe vers l'extérieur => libre immédiatement
-	_check(failures, grid.is_free(100), "flèche en bordure orientée vers l'extérieur est libre immédiatement")
+	_check(failures, grid.is_free(100), "outward-pointing border arrow is free immediately")
 	# 101 pointe vers (1, 0) où se trouve 102 => bloquée
-	_check(failures, not grid.is_free(101), "flèche longeant une ligne est bloquée par l'obstacle devant elle")
-	_check(failures, int(grid.sweep(101).blocker_id) == 102, "l'obstacle identifié est exactement 102")
+	_check(failures, not grid.is_free(101), "arrow along line is blocked by obstacle ahead")
+	_check(failures, int(grid.sweep(101).blocker_id) == 102, "identified obstacle is exactly 102")
 	# 103 est en diagonale de 102 et sur sa propre ligne => libre vers UP
-	_check(failures, grid.is_free(103), "flèches en contact diagonal ne se bloquent pas")
+	_check(failures, grid.is_free(103), "arrows in diagonal contact do not block each other")

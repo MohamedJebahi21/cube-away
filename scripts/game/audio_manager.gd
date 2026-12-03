@@ -61,10 +61,7 @@ func stop_all() -> void:
 
 func play_remove(combo_step: int = 0) -> void:
 	if sound_enabled and _player_remove != null:
-		# Notes pentatoniques successives, avec une légère montée pendant les séries.
-		var ratios: Array[float] = [1.0, 1.122, 1.26, 1.498, 1.682]
-		var safe_step := maxi(0, combo_step)
-		_player_remove.pitch_scale = clampf(ratios[safe_step % ratios.size()] * (1.0 + float(safe_step / ratios.size()) * 0.025), 0.85, 1.35)
+		_player_remove.pitch_scale = clampf(1.0 + float(maxi(0, combo_step)) * 0.06, 1.0, 1.3)
 		_player_remove.play()
 
 	if haptics_enabled and OS.has_feature("mobile"):
