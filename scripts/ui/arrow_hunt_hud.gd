@@ -127,10 +127,14 @@ func _build() -> void:
 	title_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(title_column)
 	_level_label = Label.new()
+	_level_label.clip_text = true
+	_level_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_level_label.add_theme_color_override("font_color", Color.WHITE)
 	_level_label.add_theme_font_size_override("font_size", 18)
 	title_column.add_child(_level_label)
 	_count_label = Label.new()
+	_count_label.clip_text = true
+	_count_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_count_label.add_theme_color_override("font_color", Color("#DCE5FF"))
 	_count_label.add_theme_font_size_override("font_size", 14)
 	title_column.add_child(_count_label)
@@ -396,10 +400,19 @@ func _apply_responsive_layout() -> void:
 		if child is Button:
 			(child as Button).custom_minimum_size.x = button_width
 			(child as Button).custom_minimum_size.y = target_height
-	var top_button_width := maxf(44.0, minf(112.0, (viewport_size.x * 0.92 - 132.0) * 0.5))
+	# Reserve room for the level title so the top row cannot push a button off
+	# the screen on narrow phones.
+	var narrow := viewport_size.x < 420.0
+	var title_reserve := 124.0 if narrow else 150.0
+	var top_inner_width := viewport_size.x * 0.92 - 32.0
+	var top_button_width := clampf((top_inner_width - title_reserve - 24.0) * 0.5, 44.0, 112.0)
 	for button in _top_buttons:
 		button.custom_minimum_size.x = top_button_width
 		button.custom_minimum_size.y = target_height
+	if _level_label != null:
+		_level_label.add_theme_font_size_override("font_size", (14 if narrow else 18) + (3 if _large_text else 0))
+	if _count_label != null:
+		_count_label.add_theme_font_size_override("font_size", (12 if narrow else 14) + (3 if _large_text else 0))
 	if _top_panel != null:
 		_top_panel.offset_top = safe_insets.y
 		_top_panel.offset_bottom = safe_insets.y + 96.0

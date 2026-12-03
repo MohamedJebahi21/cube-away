@@ -39,7 +39,7 @@ scripts/
   input/                      Campaign gesture routing and shared touch metrics
   camera/                     Camera rigs and Arrow Hunt trackball math
   ui/                         Menus, HUDs, semantic UI palette
-  visuals/                    Campaign backdrop and Arrow Hunt renderer
+  visuals/                    Arrow Hunt renderer and generated arrow-path geometry
   monetization/               AdManager stub; no active ad network
   release/                    Signing configuration check and staged release exporter
 tests/                        Godot rule, integration, input, rendering and profiling scripts

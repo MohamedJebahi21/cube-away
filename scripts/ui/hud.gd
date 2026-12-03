@@ -36,6 +36,9 @@ signal multi_face_picker_closed
 const PANEL_COLOR := UI_PALETTE.SURFACE
 const OVERLAY_PANEL_COLOR := UI_PALETTE.SURFACE_RAISED
 const TEXT_COLOR := UI_PALETTE.TEXT_PRIMARY
+# The floating action buttons sit on the light sky, not on a blue panel, so they
+# need their own dark fill to stay readable.
+const ACTION_BUTTON_FILL := Color(0.09, 0.13, 0.26, 0.66)
 const MUTED_TEXT := UI_PALETTE.TEXT_SECONDARY
 const ACCENT := UI_PALETTE.ACCENT
 const WARNING := UI_PALETTE.WARNING
@@ -199,7 +202,7 @@ func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
 			_multi_face_mode_button.custom_minimum_size = Vector2(64, target_button_height)
 		if _arrow_hunt_mode_button != null:
 			_arrow_hunt_mode_button.custom_minimum_size = Vector2(64, target_button_height)
-		_instruction_panel.position = Vector2(16, -82)
+		_instruction_panel.offset_left = int(maxf(16.0, safe_insets.x))
 		_instruction_panel.custom_minimum_size.x = maxf(0.0, viewport_size.x - 32.0)
 		_instruction_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var action_width := clampf((viewport_size.x - 72.0) * 0.5, 108.0, 124.0)
@@ -237,8 +240,8 @@ func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
 		for button in [_level_select_button, _journal_button, _hint_button, _multi_face_mode_button, _arrow_hunt_mode_button]:
 			if button != null:
 				button.custom_minimum_size.y = target_button_height
-		_instruction_panel.position = Vector2(22, -72)
-		_instruction_panel.custom_minimum_size.x = 0.0
+		_instruction_panel.offset_left = int(maxf(22.0, safe_insets.x))
+		_instruction_panel.custom_minimum_size.x = minf(640.0, maxf(0.0, viewport_size.x - 44.0))
 		for button in [_actions_grid.get_node("RecenterButton"), _actions_grid.get_node("RestartButton"), _sound_button, _haptics_button, _reduced_motion_button, _accessibility_button]:
 			(button as Button).custom_minimum_size.x = 124.0
 			(button as Button).custom_minimum_size.y = target_button_height
@@ -868,7 +871,7 @@ func _build_top_bar() -> void:
 	recenter.text = "Recenter view"
 	recenter.focus_mode = Control.FOCUS_ALL
 	recenter.custom_minimum_size = Vector2(124, 52)
-	_style_button(recenter, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
+	_style_button(recenter, ACTION_BUTTON_FILL, TEXT_COLOR)
 	recenter.pressed.connect(func() -> void: reset_camera_pressed.emit())
 	actions.add_child(recenter)
 
@@ -877,7 +880,7 @@ func _build_top_bar() -> void:
 	restart.text = "Restart"
 	restart.focus_mode = Control.FOCUS_ALL
 	restart.custom_minimum_size = Vector2(124, 52)
-	_style_button(restart, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
+	_style_button(restart, ACTION_BUTTON_FILL, TEXT_COLOR)
 	restart.pressed.connect(func() -> void: restart_pressed.emit())
 	actions.add_child(restart)
 
@@ -886,7 +889,7 @@ func _build_top_bar() -> void:
 	_sound_button.text = "Sound  ON"
 	_sound_button.focus_mode = Control.FOCUS_ALL
 	_sound_button.custom_minimum_size = Vector2(124, 52)
-	_style_button(_sound_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
+	_style_button(_sound_button, ACTION_BUTTON_FILL, TEXT_COLOR)
 	_sound_button.pressed.connect(func() -> void: sound_toggle_pressed.emit())
 	actions.add_child(_sound_button)
 
@@ -896,7 +899,7 @@ func _build_top_bar() -> void:
 	_haptics_button.focus_mode = Control.FOCUS_ALL
 	_haptics_button.custom_minimum_size = Vector2(124, 52)
 	_haptics_button.tooltip_text = "Toggle vibration feedback"
-	_style_button(_haptics_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
+	_style_button(_haptics_button, ACTION_BUTTON_FILL, TEXT_COLOR)
 	_haptics_button.pressed.connect(func() -> void: haptics_toggle_pressed.emit())
 	actions.add_child(_haptics_button)
 
@@ -906,7 +909,7 @@ func _build_top_bar() -> void:
 	_reduced_motion_button.focus_mode = Control.FOCUS_ALL
 	_reduced_motion_button.custom_minimum_size = Vector2(124, 52)
 	_reduced_motion_button.tooltip_text = "Reduce camera nudges and particle effects"
-	_style_button(_reduced_motion_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
+	_style_button(_reduced_motion_button, ACTION_BUTTON_FILL, TEXT_COLOR)
 	_reduced_motion_button.pressed.connect(func() -> void: reduced_motion_toggle_pressed.emit())
 	actions.add_child(_reduced_motion_button)
 
@@ -916,14 +919,19 @@ func _build_top_bar() -> void:
 	_accessibility_button.focus_mode = Control.FOCUS_ALL
 	_accessibility_button.custom_minimum_size = Vector2(124, 52)
 	_accessibility_button.tooltip_text = "Accessibility options"
-	_style_button(_accessibility_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
+	_style_button(_accessibility_button, ACTION_BUTTON_FILL, TEXT_COLOR)
 	_accessibility_button.pressed.connect(func() -> void: accessibility_pressed.emit())
 	actions.add_child(_accessibility_button)
 
 	var instruction_panel := PanelContainer.new()
 	instruction_panel.name = "Instruction"
 	instruction_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	instruction_panel.position = Vector2(22, -72)
+	instruction_panel.offset_left = 16
+	instruction_panel.offset_right = 16
+	instruction_panel.offset_top = -16
+	instruction_panel.offset_bottom = -16
+	instruction_panel.grow_horizontal = Control.GROW_DIRECTION_END
+	instruction_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	instruction_panel.add_theme_stylebox_override("panel", _panel_style(Color("#3148C6"), 10))
 	instruction_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(instruction_panel)
