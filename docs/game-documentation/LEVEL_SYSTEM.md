@@ -32,7 +32,7 @@ Progress is zero-based in `GameManager`: `_current_level_index` is the level cur
 | `settings` | `haptics_enabled` | Vibration toggle |
 | `settings` | `reduced_motion_enabled` | Reduced-motion toggle |
 
-Missing/unreadable data defaults to level 1, with sound and haptics on and reduced motion off. Loaded values are type-checked and clamped to the catalog. The current arrangement of removed cubes is not saved; reopening starts that level from its original definition. Settings and campaign progress are local to the app install; there is no cloud sync or account system. The file has no explicit schema version or migration path.
+Missing/unreadable data defaults to level 1, with sound and haptics on and reduced motion off. Loaded values are type-checked and clamped to the catalog. The current arrangement of removed cubes is not saved; reopening starts that level from its original definition. Settings and campaign progress are local to the app install; there is no cloud sync or account system. The file records `meta/schema_version` (currently 1), writes atomically through a temporary file, keeps the previous save as `.bak`, and recovers from an unreadable primary file. There is no migration path for older key layouts yet.
 
 ## Full campaign structure
 

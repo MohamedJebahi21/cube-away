@@ -47,7 +47,7 @@ The ad manager has no provider implementation. Its rewarded placeholder can sign
 
 ### P3 — Save migration and content variety
 
-Local saves have no schema version or migration path. Procedural content uses five repeating motif families; solver completeness does not measure perceived variety. Consider versioning saves before changing fields and use human playtests to tune levels.
+Local saves record a schema version and keep a backup copy, but there is no migration path for older key layouts. Procedural content uses five repeating motif families; solver completeness does not measure perceived variety. Keep the schema version current before changing fields and use human playtests to tune levels.
 
 ## 5. Tests and checks recorded
 

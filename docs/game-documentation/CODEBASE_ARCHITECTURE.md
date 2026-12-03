@@ -16,7 +16,7 @@
 | `scripts/camera/` | Campaign orbit rig and Arrow Hunt trackball math |
 | `scripts/input/` | Tap/drag/pinch classification and physical touch metrics |
 | `scripts/ui/` | Home menu, two HUDs, overlays, shared semantic palette |
-| `scripts/visuals/` | Campaign room backdrop and Arrow Hunt batched renderer |
+| `scripts/visuals/` | Arrow Hunt batched renderer and generated arrow-path geometry |
 | `scripts/monetization/` | Disabled/incomplete ad adapter |
 | `shaders/` | Sky gradient and UI vignette |
 | `tests/` | Rules, campaign, scene smoke, gestures, and tap stress checks |
