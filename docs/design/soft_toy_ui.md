@@ -128,6 +128,10 @@ review. Captures are from Godot 4.7.2 on desktop Vulkan, not Android devices.
   synthetic; the generated-board rules test exercises the reachable fail
   condition.
 - TalkBack and Android touch behavior still need physical-device validation.
+- The Accessibility setting “Assist: remove an arrow” is off by default and applies
+  only for the current app session. When enabled, it reveals one free arrow removal
+  in the Arrow Hunt HUD. Using it makes that level's star result zero. Assisted
+  runs are not resumed after relaunch so the existing save schema remains unchanged.
 
 ### Added beyond the mockups
 

@@ -61,6 +61,8 @@ var _mouse_press_msec := 0
 var _reduced_motion := false
 var _out_of_moves_pending := false
 var _out_of_moves_shown := false
+var _assist_used := false
+var _assist_removal_in_progress := false
 var _hint_view: MeshInstance3D
 # Godot can emulate mouse events from touch. Native touch is authoritative, so
 # ignore the duplicates the same way the campaign input path does.
@@ -276,6 +278,8 @@ func _load_level(resume_state: Dictionary = {}) -> void:
 	_combo.reset()
 	_out_of_moves_pending = false
 	_out_of_moves_shown = false
+	_assist_used = false
+	_assist_removal_in_progress = false
 	_level = GENERATOR_SCRIPT.build_daily_level(_daily_date_key) if _is_daily_run else GENERATOR_SCRIPT.build_level(_level_index)
 	_move_count = int(resume_state.get("move_count", 0))
 	_move_limit = SCORING_SCRIPT.move_limit(_level.arrows.size(), _level_index)
@@ -298,6 +302,7 @@ func _load_level(resume_state: Dictionary = {}) -> void:
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	set_process(false)
 	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit, _is_daily_run, _daily_date_key, _level.shape.display_name)
+	_hud.set_assist_clear_enabled(HOME_MENU_SCRIPT.assist_remove_arrow_enabled)
 	_hud.set_style_progress(_total_stars, _selected_skin)
 	_maybe_show_arrow_type_intro()
 	if _grid.remaining_count() == 0 and not resume_state.is_empty():
@@ -346,12 +351,15 @@ func _try_remove(arrow_id: int) -> void:
 	if _grid == null or _out_of_moves_pending or _out_of_moves_shown or not _grid.is_active(arrow_id) or _animating_arrow_ids.has(arrow_id):
 		return
 	var free_now := _grid.is_free(arrow_id)
+	var assisted_removal := _assist_removal_in_progress
+	_assist_removal_in_progress = false
 	if not _zen_mode:
-		if _move_count >= _move_limit:
+		if _move_count >= _move_limit and not assisted_removal:
 			_show_out_of_moves()
 			return
-		_move_count += 1
-	elif free_now:
+		if not assisted_removal:
+			_move_count += 1
+	elif free_now and not assisted_removal:
 		_move_count += 1
 	var outcome := _grid.try_remove(arrow_id)
 	var arrow := outcome.arrow as SurfaceArrow
@@ -368,6 +376,9 @@ func _try_remove(arrow_id: int) -> void:
 		return
 	if int(outcome.result) != ArrowHuntGrid.RemovalResult.REMOVED:
 		return
+	if assisted_removal:
+		_assist_used = true
+		_hud.set_assist_clear_enabled(false)
 	_persist_current_run()
 	_out_of_moves_pending = SCORING_SCRIPT.is_out_of_moves(_move_count, _move_limit, _grid.remaining_count(), _zen_mode)
 	var flight := _acquire_flying_view(arrow, MOVING_ARROW_COLOR)
@@ -438,7 +449,7 @@ func _complete_level() -> void:
 	# Zen has no move limit, so it certifies completion only. Awarding three
 	# stars there would unlock every skin without ever playing Challenge mode.
 	var blocked_taps := maxi(0, _move_count - _grid.removed_ids_sorted().size())
-	var awarded_stars := SCORING_SCRIPT.stars_for_completion(_level.arrows.size(), _move_count, _zen_mode, blocked_taps, _move_limit)
+	var awarded_stars := SCORING_SCRIPT.stars_for_completion(_level.arrows.size(), _move_count, _zen_mode, blocked_taps, _move_limit, _assist_used)
 	var daily_streak := 0
 	var new_best := false
 	var gained_stars := 0
@@ -463,6 +474,9 @@ func _complete_level() -> void:
 
 
 func _persist_current_run() -> void:
+	if _assist_used:
+		SaveManager.clear_arrow_hunt_run()
+		return
 	if _grid == null or _grid.remaining_count() <= 0:
 		return
 	SaveManager.save_arrow_hunt_run(_level_index, _grid.removed_ids_sorted(), _move_count, _zen_mode, _is_daily_run, _daily_date_key)
@@ -551,11 +565,12 @@ func _on_hint_requested() -> void:
 
 
 func _on_accessible_clear_move_requested() -> void:
-	if _grid == null:
+	if not HOME_MENU_SCRIPT.assist_remove_arrow_enabled or _assist_used or _grid == null or _out_of_moves_pending or _out_of_moves_shown:
 		return
 	var free_arrows := _grid.free_arrows_sorted()
 	if free_arrows.is_empty():
 		return
+	_assist_removal_in_progress = true
 	_try_remove(free_arrows[0])
 
 

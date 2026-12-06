@@ -3,6 +3,8 @@ extends Control
 ## Soft Toy home and progression pages. The existing game models remain authoritative.
 
 static var open_settings_on_next_ready := false
+## Session-only assist toggle. It deliberately stays outside the save schema.
+static var assist_remove_arrow_enabled := false
 
 const UI := preload("res://scripts/ui/soft_toy_ui.gd")
 const P := preload("res://ui/theme/palette.gd")
@@ -788,6 +790,7 @@ func _open_settings() -> void:
 	_add_toggle_card(content, "High-contrast Classic palette", "high_contrast_palette_enabled", false)
 	_add_toggle_card(content, "Larger text", "large_text_enabled", false)
 	_add_toggle_card(content, "Reduce motion", "reduced_motion_enabled", false)
+	_add_assist_toggle_card(content)
 	content.add_child(UI.heading("Game", P.SIZE_H2))
 	var mode_card := UI.panel()
 	var mode_column := VBoxContainer.new()
@@ -840,6 +843,34 @@ func _add_toggle_card(parent: Control, label: String, key: String, default_value
 	toggle.pressed.connect(func() -> void:
 		SaveManager.save_setting(key, not state)
 		_progress = SaveManager.load_progress()
+		_open_settings()
+	)
+	row.add_child(toggle)
+	card.add_child(row)
+	parent.add_child(card)
+
+
+func _add_assist_toggle_card(parent: Control) -> void:
+	var card := UI.panel()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 12)
+	var label_control := UI.heading("Assist: remove an arrow", P.SIZE_META)
+	label_control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label_control.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(label_control)
+	var toggle := UI.button("", &"SecondaryButton", Callable(), Vector2(132, P.TOUCH_TARGET))
+	toggle.accessibility_name = "Assist: remove an arrow"
+	toggle.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var enabled := HomeMenu.assist_remove_arrow_enabled
+	toggle.text = "On" if enabled else "Off"
+	var fill := P.MINT if enabled else P.SURFACE_SUNK
+	var edge := P.MINT_EDGE if enabled else P.EDGE_SOFT
+	toggle.add_theme_stylebox_override("normal", UI.block_style(fill, edge, P.RADIUS_PILL, P.EDGE_BUTTON))
+	toggle.add_theme_stylebox_override("hover", UI.block_style(fill.lightened(0.04), edge, P.RADIUS_PILL, P.EDGE_BUTTON))
+	toggle.pressed.connect(func() -> void:
+		HomeMenu.assist_remove_arrow_enabled = not HomeMenu.assist_remove_arrow_enabled
 		_open_settings()
 	)
 	row.add_child(toggle)

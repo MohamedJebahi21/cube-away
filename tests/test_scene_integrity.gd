@@ -173,6 +173,12 @@ func _check_arrow_hunt_overlays(scene_root: Node, size: Vector2i) -> void:
 	var hud := scene_root.get_node_or_null("HUD") as CanvasLayer
 	if hud == null:
 		return
+	var assist_clear := hud.get("_assist_clear_action") as Control
+	hud.call("set_assist_clear_enabled", false)
+	_check(assist_clear != null and not assist_clear.visible, "Arrow Hunt free-arrow assist is hidden when its setting is off")
+	hud.call("set_assist_clear_enabled", true)
+	_check(assist_clear != null and assist_clear.visible, "Arrow Hunt free-arrow assist can be shown by its setting")
+	hud.call("set_assist_clear_enabled", false)
 	var tutorial := hud.get("_tutorial_overlay") as Control
 	if tutorial != null and tutorial.visible:
 		hud.call("_skip_tutorial")
@@ -219,7 +225,7 @@ func _check_overlay_card_sizes(label: String, size: Vector2i, panel: Control, bo
 	var content := panel.get_child(0) as Control
 	var scale := clampf(minf(float(size.x) / 720.0, float(size.y) / 1280.0), 0.65, 2.0)
 	var vertical_surplus := panel.size.y - content.get_combined_minimum_size().y
-	_check(vertical_surplus >= 36.0 * scale and vertical_surplus <= 64.0 * scale, "Arrow Hunt %s card wraps its content without excess space at %dx%d" % [label, size.x, size.y])
+	_check(vertical_surplus >= 36.0 * scale and vertical_surplus <= 64.0 * scale, "Arrow Hunt %s card wraps its content without excess space at %dx%d (surplus %.1f, expected %.1f–%.1f)" % [label, size.x, size.y, vertical_surplus, 36.0 * scale, 64.0 * scale])
 	var rect := panel.get_global_rect()
 	if bottom_anchored:
 		_check(absf(float(size.y) - rect.end.y) <= 36.0 * scale, "Arrow Hunt tutorial stays bottom-anchored at %dx%d" % [size.x, size.y])
@@ -273,6 +279,22 @@ func _check_home_pages(scene_root: Node, size: Vector2i) -> void:
 			var scroll := page.get_node_or_null("PageScroll") as ScrollContainer
 			_check(scroll != null and Rect2(Vector2.ZERO, Vector2(size)).encloses(scroll.get_global_rect()), "%s page body fits viewport at %dx%d (%s)" % [method_name.trim_prefix("_open_"), size.x, size.y, str(scroll.get_global_rect()) if scroll != null else "missing"])
 			_check_buttons("home %s" % method_name.trim_prefix("_open_"), size, scene_root)
+			if method_name == "_open_settings" and size == Vector2i(720, 1280):
+				var assist_label_found := false
+				var assist_toggle: Button
+				for node in _all_nodes(page):
+					var label := node as Label
+					if label != null and label.text == "Assist: remove an arrow":
+						assist_label_found = true
+					var button := node as Button
+					if button != null and button.accessibility_name == "Assist: remove an arrow":
+						assist_toggle = button
+				_check(assist_label_found and assist_toggle != null, "Accessibility settings expose the optional arrow-removal assist")
+				if assist_toggle != null:
+					var was_enabled := HomeMenu.assist_remove_arrow_enabled
+					assist_toggle.pressed.emit()
+					_check(HomeMenu.assist_remove_arrow_enabled != was_enabled, "arrow-removal assist setting toggles without save data")
+					HomeMenu.assist_remove_arrow_enabled = false
 		menu.call("_close_page")
 		await process_frame
 
