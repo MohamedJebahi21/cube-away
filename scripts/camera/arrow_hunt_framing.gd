@@ -78,6 +78,34 @@ static func fit_distance(
 	return required_distance
 
 
+static func preview_fit_distance(
+	level: ArrowHuntLevel,
+	viewport_size: Vector2,
+	orientation: Quaternion = Quaternion.IDENTITY,
+	fov_degrees: float = 38.0,
+	keep_width: bool = true,
+	fill_fraction: float = 0.82
+) -> float:
+	if level == null or level.shape == null:
+		return 7.0
+	var aspect := maxf(0.01, viewport_size.x / maxf(1.0, viewport_size.y))
+	var tan_horizontal := tan(deg_to_rad(fov_degrees * 0.5))
+	var tan_vertical := tan_horizontal / aspect if keep_width else tan_horizontal
+	if not keep_width:
+		tan_horizontal *= aspect
+	var fill := clampf(fill_fraction, 0.1, 1.0)
+	var inverse_basis := Basis(orientation).inverse()
+	var half_bounds := shape_bounds_size(level.shape) * 0.5
+	var required_distance := 1.0
+	for x_sign in [-1.0, 1.0]:
+		for y_sign in [-1.0, 1.0]:
+			for z_sign in [-1.0, 1.0]:
+				var corner := inverse_basis * Vector3(half_bounds.x * x_sign, half_bounds.y * y_sign, half_bounds.z * z_sign)
+				required_distance = maxf(required_distance, corner.z + absf(corner.x) / (tan_horizontal * fill))
+				required_distance = maxf(required_distance, corner.z + absf(corner.y) / (tan_vertical * fill))
+	return required_distance
+
+
 static func play_area_center_fraction() -> float:
 	return (PLAY_AREA_TOP_FRACTION + PLAY_AREA_BOTTOM_FRACTION) * 0.5
 

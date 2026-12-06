@@ -33,6 +33,9 @@ const SIZE_META := 22
 const SIZE_BUTTON := 34
 const TOUCH_TARGET := 96
 const LARGE_TOUCH_TARGET := 120
+const ICON_BUTTON_SIDE := 104
+const ICON_GLYPH_SIZE := 34
+const ICON_CAPTION_SIZE := 22
 
 const EDGE_BUTTON := 12
 const EDGE_CARD := 8

@@ -138,8 +138,10 @@ review. Captures are from Godot 4.7.2 on desktop Vulkan, not Android devices.
 - The interface uses one palette/theme helper across the home menu, progression
   pages, settings, splash, and Arrow Hunt HUD, including focus styles and
   accessibility names for the dynamic controls.
+- Arrow Hunt round controls and home icon controls use a 104 px base size, 34 px
+  glyphs, and 22 px captions. Shape names on the level map use ink text for contrast.
 - The home hero reflects the selected palette, and the daily page renders the
-  current generated puzzle as a live 3D preview.
+  current generated puzzle as a live 3D preview framed to use about 82% of its card.
 - Arrow Hunt frames the exact shape bounds to 85% of the space between the top
   gameplay HUD and bottom actions. The fit follows the camera's `KEEP_WIDTH`
   field of view on portrait devices, centers the shape in that play area, and is

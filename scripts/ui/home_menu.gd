@@ -4,7 +4,7 @@ extends Control
 
 static var open_settings_on_next_ready := false
 ## Session-only assist toggle. It deliberately stays outside the save schema.
-static var assist_remove_arrow_enabled := false
+static var _assist_remove_arrow_enabled := false
 
 const UI := preload("res://scripts/ui/soft_toy_ui.gd")
 const P := preload("res://ui/theme/palette.gd")
@@ -14,12 +14,21 @@ const ARROW_GENERATOR := preload("res://scripts/core/arrow_hunt_generator.gd")
 const ARROW_GLYPH_MESH := preload("res://scripts/visuals/arrow_glyph_mesh.gd")
 const ARROW_GRID := preload("res://scripts/core/arrow_hunt_grid.gd")
 const ARROW_RENDERER := preload("res://scripts/visuals/arrow_hunt_renderer.gd")
+const ARROW_HUNT_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
 
 const SKIN_NAMES: Array[String] = ["Classic", "Mint", "Coral", "Gold"]
 const SKIN_COLORS: Array[Color] = [Color("#4A3A33"), P.MINT, P.CORAL, P.BUTTER]
 const CHAPTERS: Array[String] = ["1–25", "26–50", "51–75", "76–100"]
 const WEEKDAYS: Array[String] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const MONTHS: Array[String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+static func is_assist_remove_arrow_enabled() -> bool:
+	return _assist_remove_arrow_enabled
+
+
+static func set_assist_remove_arrow_enabled(enabled: bool) -> void:
+	_assist_remove_arrow_enabled = enabled
 
 var _progress: Dictionary = {}
 var _header: HBoxContainer
@@ -120,10 +129,10 @@ func _build_header() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_header.add_child(spacer)
-	var settings := UI.button("☼", &"IconButton", Callable(self, "_open_settings"))
+	var settings := UI.button("☼", &"IconButton", Callable(self, "_open_settings"), Vector2(P.ICON_BUTTON_SIDE, P.ICON_BUTTON_SIDE))
 	settings.name = "SettingsButton"
 	settings.accessibility_name = "Open settings"
-	settings.add_theme_font_size_override("font_size", P.SIZE_H2)
+	settings.add_theme_font_size_override("font_size", P.ICON_GLYPH_SIZE)
 	_header.add_child(settings)
 
 
@@ -281,14 +290,20 @@ func _create_board_preview(level: ArrowHuntLevel, height: float) -> Control:
 	world.add_child(light)
 	var grid := ARROW_GRID.new(level) as ArrowHuntGrid
 	var renderer := ARROW_RENDERER.new() as Node3D
+	renderer.name = "DailyPreviewRenderer"
 	renderer.call("setup", level, grid)
 	renderer.call("set_skin", _skin_selected)
 	world.add_child(renderer)
 	var camera := Camera3D.new()
+	camera.name = "DailyPreviewCamera"
 	camera.position = Vector3(5.0, 9.0, 7.5)
 	camera.fov = 38.0
+	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.current = true
-	camera.look_at_from_position(camera.position, Vector3(0.0, 5.5, 0.0), Vector3.UP)
+	var preview_center := Vector3(0.0, 5.5, 0.0)
+	camera.look_at_from_position(camera.position, preview_center, Vector3.UP)
+	var fit_distance := ARROW_HUNT_FRAMING.preview_fit_distance(level, Vector2(viewport.size), camera.quaternion, camera.fov, camera.keep_aspect == Camera3D.KEEP_WIDTH)
+	camera.position = preview_center + camera.basis.z * fit_distance
 	world.add_child(camera)
 	return container
 
@@ -336,13 +351,13 @@ func _nav_button(icon: String, label: String, action: Callable) -> Control:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 4)
-	var button := UI.button(icon, &"IconButton", action, Vector2(P.TOUCH_TARGET, P.TOUCH_TARGET))
+	var button := UI.button(icon, &"IconButton", action, Vector2(P.ICON_BUTTON_SIDE, P.ICON_BUTTON_SIDE))
 	button.name = "Nav%sButton" % label
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	button.accessibility_name = "Open %s" % label
-	button.add_theme_font_size_override("font_size", P.SIZE_H2)
+	button.add_theme_font_size_override("font_size", P.ICON_GLYPH_SIZE)
 	column.add_child(button)
-	var title := UI.heading(label, P.SIZE_META)
+	var title := UI.heading(label, P.ICON_CAPTION_SIZE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 	return column
@@ -418,8 +433,8 @@ func _build_page(title: String) -> VBoxContainer:
 	back.accessibility_name = "Back to home"
 	back.anchor_right = 0.0
 	back.anchor_bottom = 0.0
-	back.offset_right = P.TOUCH_TARGET
-	back.offset_bottom = P.TOUCH_TARGET
+	back.offset_right = P.ICON_BUTTON_SIDE
+	back.offset_bottom = P.ICON_BUTTON_SIDE
 	page_header.add_child(back)
 	var page_title := UI.heading(title, P.SIZE_H1, P.CORAL)
 	page_title.anchor_left = 0.16
@@ -531,7 +546,7 @@ func _open_level_map() -> void:
 		cell.alignment = BoxContainer.ALIGNMENT_CENTER
 		cell.add_theme_constant_override("separation", 0)
 		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var shape_icon := UI.heading(level.shape.display_name.replace("_", " "), P.SIZE_META, P.SKY if not is_current else Color.WHITE)
+		var shape_icon := UI.heading(level.shape.display_name.replace("_", " "), P.SIZE_META, P.INK)
 		shape_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		shape_icon.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		shape_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -863,14 +878,14 @@ func _add_assist_toggle_card(parent: Control) -> void:
 	var toggle := UI.button("", &"SecondaryButton", Callable(), Vector2(132, P.TOUCH_TARGET))
 	toggle.accessibility_name = "Assist: remove an arrow"
 	toggle.size_flags_horizontal = Control.SIZE_SHRINK_END
-	var enabled := HomeMenu.assist_remove_arrow_enabled
+	var enabled := HomeMenu.is_assist_remove_arrow_enabled()
 	toggle.text = "On" if enabled else "Off"
 	var fill := P.MINT if enabled else P.SURFACE_SUNK
 	var edge := P.MINT_EDGE if enabled else P.EDGE_SOFT
 	toggle.add_theme_stylebox_override("normal", UI.block_style(fill, edge, P.RADIUS_PILL, P.EDGE_BUTTON))
 	toggle.add_theme_stylebox_override("hover", UI.block_style(fill.lightened(0.04), edge, P.RADIUS_PILL, P.EDGE_BUTTON))
 	toggle.pressed.connect(func() -> void:
-		HomeMenu.assist_remove_arrow_enabled = not HomeMenu.assist_remove_arrow_enabled
+		HomeMenu.set_assist_remove_arrow_enabled(not HomeMenu.is_assist_remove_arrow_enabled())
 		_open_settings()
 	)
 	row.add_child(toggle)
