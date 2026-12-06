@@ -5,6 +5,7 @@ extends Node3D
 const PALETTE := preload("res://ui/theme/palette.gd")
 const BLOCK_MESH_BUILDER := preload("res://scripts/visuals/rounded_arrow_block_mesh.gd")
 const GLYPH_MESH_BUILDER := preload("res://scripts/visuals/arrow_glyph_mesh.gd")
+const ARROW_HUNT_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
 const BODY_COLOR := PALETTE.SURFACE
 const ARROW_COLOR := PALETTE.CORAL
 const REMOVED_TRACE_COLOR := PALETTE.SKY
@@ -47,7 +48,7 @@ func setup(p_level: ArrowHuntLevel, p_grid: ArrowHuntGrid) -> void:
 	_instance_ids_by_key.clear()
 	_glyph_multimesh_by_key.clear()
 	_glyph_instance_ids_by_key.clear()
-	var center := (Vector3(level.shape.bounds_min) + Vector3(level.shape.bounds_max + Vector3i.ONE)) * 0.5
+	var center: Vector3 = ARROW_HUNT_FRAMING.shape_bounds_center(level.shape)
 	position = Vector3(-center.x, 5.5 - center.y, -center.z)
 	_body_material = _material(BODY_COLOR, false)
 	_arrow_material = _material(Color.WHITE, false)
