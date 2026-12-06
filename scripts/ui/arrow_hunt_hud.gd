@@ -67,6 +67,8 @@ var _style_button: Button
 var _star_label: Label
 var _completion_copy: Label
 var _fail_overlay: Control
+var _fail_panel: PanelContainer
+var _fail_content: VBoxContainer
 var _style_overlay: Control
 var _style_buttons: Array[Button] = []
 var _hint_button: Button
@@ -75,8 +77,11 @@ var _top_panel: PanelContainer
 var _top_buttons: Array[Button] = []
 var _complete_overlay: Control
 var _complete_panel: PanelContainer
+var _complete_content: VBoxContainer
 var _complete_title: Label
 var _tutorial_overlay: Control
+var _tutorial_panel: PanelContainer
+var _tutorial_content: VBoxContainer
 var _tutorial_title: Label
 var _tutorial_body: Label
 var _tutorial_button: Button
@@ -88,6 +93,7 @@ var _next_button: Button
 var _daily_share_button: Button
 var _pause_overlay: Control
 var _pause_panel: PanelContainer
+var _pause_content: VBoxContainer
 var _pause_actions: GridContainer
 var _pause_toggles: GridContainer
 var _pause_summary: Label
@@ -156,6 +162,7 @@ func set_level(level_index: int, total: int, remaining: int, unlocked_level: int
 	_fail_overlay.visible = false
 	if _tutorial_overlay != null and _tutorial_overlay.visible:
 		_complete_overlay.visible = false
+	_schedule_overlay_panel_layout()
 
 
 func set_remaining(remaining: int, total: int, move_count: int = 0, move_limit: int = 0) -> void:
@@ -193,6 +200,7 @@ func set_failed(move_count: int, move_limit: int, remaining: int = -1) -> void:
 	var zen_button := _fail_overlay.get_node_or_null("Panel/Content/FinishZen") as Button
 	if zen_button != null:
 		zen_button.visible = not _is_daily
+	_schedule_overlay_panel_layout()
 
 
 func continue_in_zen(move_count: int) -> void:
@@ -263,6 +271,7 @@ func set_completion(stars: int, total_stars: int, was_zen: bool = false, daily: 
 		_complete_title.text = "Daily cleared!" if daily else "Cleared!"
 	_daily_share_button.visible = daily
 	_refresh_styles()
+	_schedule_overlay_panel_layout()
 
 
 func show_daily_share_feedback() -> void:
@@ -280,6 +289,7 @@ func show_first_run_tutorial() -> void:
 	_tutorial_step = 0
 	_update_tutorial_step()
 	_tutorial_overlay.visible = true
+	_schedule_overlay_panel_layout()
 
 
 func show_arrow_type_intro(arrow_type: int) -> void:
@@ -336,6 +346,7 @@ func _update_tutorial_step() -> void:
 		var color := P.CORAL if index == _tutorial_step else P.SURFACE_SUNK
 		_tutorial_dots[index].add_theme_stylebox_override("panel", SOFT_TOY_UI.block_style(color, P.CORAL_EDGE if index == _tutorial_step else P.EDGE_SOFT, P.RADIUS_PILL, P.EDGE_CARD))
 	tutorial_step_changed.emit(_tutorial_step)
+	_schedule_overlay_panel_layout()
 
 
 func set_tutorial_target(screen_position: Vector2) -> void:
@@ -445,8 +456,8 @@ func _build() -> void:
 	_build_result_overlay(root, false)
 	_build_first_run_tutorial(root)
 	_build_type_intro(root)
-	_apply_text_size(root)
 	_build_pause_overlay(root)
+	_apply_text_size(root)
 
 
 func _build_completion_overlay(root: Control) -> void:
@@ -483,6 +494,7 @@ func _build_completion_overlay(root: Control) -> void:
 	_complete_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_complete_overlay.add_child(_complete_panel)
 	var complete_row := VBoxContainer.new()
+	_complete_content = complete_row
 	complete_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	complete_row.add_theme_constant_override("separation", roundi(8 * ui_scale))
 	_complete_panel.add_child(complete_row)
@@ -521,6 +533,8 @@ func _build_completion_overlay(root: Control) -> void:
 	_completion_copy = SOFT_TOY_UI.meta("Every route is clear.")
 	_completion_copy.add_theme_font_size_override("font_size", roundi(P.SIZE_META * ui_scale))
 	_completion_copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_completion_copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_completion_copy.autowrap_mode = TextServer.AUTOWRAP_OFF
 	complete_row.add_child(_completion_copy)
 	_daily_share_button = _button("Copy daily result", false)
 	_daily_share_button.visible = false
@@ -584,6 +598,7 @@ func _build_pause_overlay(root: Control) -> void:
 	_pause_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_pause_overlay.add_child(_pause_panel)
 	var content := VBoxContainer.new()
+	_pause_content = content
 	content.alignment = BoxContainer.ALIGNMENT_CENTER
 	content.add_theme_constant_override("separation", roundi(12 * ui_scale))
 	_pause_panel.add_child(content)
@@ -667,6 +682,7 @@ func _build_first_run_tutorial(root: Control) -> void:
 	_tutorial_overlay.add_child(_tutorial_skip_button)
 	var panel := PanelContainer.new()
 	panel.name = "TutorialPanel"
+	_tutorial_panel = panel
 	panel.anchor_left = 0.04
 	panel.anchor_top = 0.62 if ui_scale < 0.8 else 0.655
 	panel.anchor_right = 0.96
@@ -675,6 +691,7 @@ func _build_first_run_tutorial(root: Control) -> void:
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_tutorial_overlay.add_child(panel)
 	var content := VBoxContainer.new()
+	_tutorial_content = content
 	content.alignment = BoxContainer.ALIGNMENT_CENTER
 	content.add_theme_constant_override("separation", roundi(12 * ui_scale))
 	panel.add_child(content)
@@ -685,6 +702,7 @@ func _build_first_run_tutorial(root: Control) -> void:
 	content.add_child(_tutorial_title)
 	_tutorial_body = Label.new()
 	_tutorial_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tutorial_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tutorial_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tutorial_body.add_theme_color_override("font_color", P.MUTED)
 	_tutorial_body.add_theme_font_size_override("font_size", roundi(P.SIZE_BODY * ui_scale))
@@ -766,6 +784,7 @@ func _build_result_overlay(root: Control, unused: bool) -> void:
 	_fail_overlay.add_child(backdrop)
 	var panel := PanelContainer.new()
 	panel.name = "Panel"
+	_fail_panel = panel
 	panel.anchor_left = 0.04
 	panel.anchor_top = 0.04 if ui_scale < 0.8 else 0.14
 	panel.anchor_right = 0.96
@@ -774,6 +793,7 @@ func _build_result_overlay(root: Control, unused: bool) -> void:
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_fail_overlay.add_child(panel)
 	var content := VBoxContainer.new()
+	_fail_content = content
 	content.name = "Content"
 	content.alignment = BoxContainer.ALIGNMENT_CENTER
 	content.add_theme_constant_override("separation", roundi(6 * ui_scale))
@@ -806,6 +826,7 @@ func _build_result_overlay(root: Control, unused: bool) -> void:
 	copy.name = "Copy"
 	copy.add_theme_font_size_override("font_size", roundi(P.SIZE_BODY * ui_scale))
 	copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(copy)
 	_fail_move_label = SOFT_TOY_UI.meta("0 / 0 moves")
 	_fail_move_label.name = "MoveCount"
@@ -948,23 +969,6 @@ func _apply_responsive_layout() -> void:
 		_tutorial_skip_button.offset_right = -12.0 * overlay_scale
 		_tutorial_skip_button.offset_top = 12.0 * overlay_scale
 		_tutorial_skip_button.offset_bottom = 92.0 * overlay_scale
-	if _pause_panel != null:
-		_pause_panel.anchor_left = 0.04 if narrow else 0.08
-		_pause_panel.anchor_top = 0.08 if overlay_scale < 0.8 else 0.20
-		_pause_panel.anchor_right = 0.96 if narrow else 0.92
-		_pause_panel.anchor_bottom = 0.92 if overlay_scale < 0.8 else 0.80
-	var result_panel := _fail_overlay.get_node_or_null("Panel") as Control if _fail_overlay != null else null
-	if result_panel != null:
-		result_panel.anchor_left = 0.04
-		result_panel.anchor_top = 0.04 if overlay_scale < 0.8 else 0.14
-		result_panel.anchor_right = 0.96
-		result_panel.anchor_bottom = 0.96 if overlay_scale < 0.8 else 0.90
-	if _complete_panel != null:
-		_complete_panel.anchor_top = 0.02 if overlay_scale < 0.8 else 0.12
-		_complete_panel.anchor_bottom = 0.98 if overlay_scale < 0.8 else 0.91
-	var tutorial_panel := _tutorial_overlay.get_node_or_null("TutorialPanel") as Control if _tutorial_overlay != null else null
-	if tutorial_panel != null:
-		tutorial_panel.anchor_top = 0.62 if overlay_scale < 0.8 else 0.655
 	var pause_button := get_node_or_null("SoftToyArrowHuntHUD/PauseButton") as Button
 	if pause_button != null:
 		pause_button.position = Vector2(safe_insets.x + 24.0 * scale, safe_insets.y + 18.0 * scale)
@@ -1022,6 +1026,98 @@ func _apply_responsive_layout() -> void:
 		_progress_bar.anchor_bottom = 0.145
 		_progress_bar.offset_top = 0.0
 		_progress_bar.offset_bottom = 16.0 * scale
+	_layout_overlay_panels()
+	_schedule_overlay_panel_layout()
+
+
+func _schedule_overlay_panel_layout() -> void:
+	call_deferred("_layout_overlay_panels_after_frame")
+
+
+func _layout_overlay_panels_after_frame() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_layout_overlay_panels()
+
+
+func _layout_overlay_panels() -> void:
+	var viewport_size := get_viewport().get_visible_rect().size
+	var safe_insets := TOUCH_METRICS.safe_area_insets(get_viewport())
+	var scale := _responsive_scale()
+	if _pause_panel != null and _pause_content != null:
+		_fit_centered_content_panel(_pause_panel, _pause_content, 0.88 if viewport_size.x >= 480.0 else 0.92, 0.94, safe_insets, scale)
+	if _complete_panel != null and _complete_content != null:
+		_fit_centered_content_panel(_complete_panel, _complete_content, 0.88 if viewport_size.x >= 480.0 else 0.92, 0.94, safe_insets, scale)
+	if _fail_panel != null and _fail_content != null:
+		_fit_centered_content_panel(_fail_panel, _fail_content, 0.92, 0.96, safe_insets, scale)
+	if _tutorial_panel != null and _tutorial_content != null:
+		_fit_bottom_content_panel(_tutorial_panel, _tutorial_content, 0.92, 0.52, safe_insets, scale)
+
+
+func _fit_centered_content_panel(
+	panel: PanelContainer,
+	content: VBoxContainer,
+	width_fraction: float,
+	max_height_fraction: float,
+	safe_insets: Vector4,
+	scale: float
+) -> void:
+	var viewport_size := get_viewport().get_visible_rect().size
+	var safe_width := maxf(1.0, viewport_size.x - safe_insets.x - safe_insets.z)
+	var width := safe_width * width_fraction
+	panel.custom_minimum_size = Vector2(width, 0.0)
+	var content_width := maxf(1.0, width - 52.0 * scale)
+	content.custom_minimum_size.x = content_width
+	for child in content.get_children():
+		if child is Label:
+			var label := child as Label
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			label.custom_minimum_size.x = content_width
+	var content_minimum := content.get_combined_minimum_size()
+	var desired_height := maxf(panel.get_combined_minimum_size().y, content_minimum.y + 48.0 * scale)
+	var height := minf(desired_height, maxf(1.0, (viewport_size.y - safe_insets.y - safe_insets.w) * max_height_fraction))
+	var center := Vector2((safe_insets.x + viewport_size.x - safe_insets.z) * 0.5, (safe_insets.y + viewport_size.y - safe_insets.w) * 0.5)
+	panel.anchor_left = 0.0
+	panel.anchor_right = 0.0
+	panel.anchor_top = 0.0
+	panel.anchor_bottom = 0.0
+	panel.offset_left = center.x - width * 0.5
+	panel.offset_right = center.x + width * 0.5
+	panel.offset_top = center.y - height * 0.5
+	panel.offset_bottom = center.y + height * 0.5
+
+
+func _fit_bottom_content_panel(
+	panel: PanelContainer,
+	content: VBoxContainer,
+	width_fraction: float,
+	max_height_fraction: float,
+	safe_insets: Vector4,
+	scale: float
+) -> void:
+	var viewport_size := get_viewport().get_visible_rect().size
+	var safe_width := maxf(1.0, viewport_size.x - safe_insets.x - safe_insets.z)
+	var width := safe_width * width_fraction
+	panel.custom_minimum_size = Vector2(width, 0.0)
+	var content_width := maxf(1.0, width - 52.0 * scale)
+	content.custom_minimum_size.x = content_width
+	for child in content.get_children():
+		if child is Label:
+			var label := child as Label
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			label.custom_minimum_size.x = content_width
+	var content_minimum := content.get_combined_minimum_size()
+	var desired_height := maxf(panel.get_combined_minimum_size().y, content_minimum.y + 48.0 * scale)
+	var height := minf(desired_height, maxf(1.0, (viewport_size.y - safe_insets.y - safe_insets.w) * max_height_fraction))
+	var side_margin := (safe_width - width) * 0.5
+	panel.anchor_left = 0.0
+	panel.anchor_right = 1.0
+	panel.anchor_top = 1.0
+	panel.anchor_bottom = 1.0
+	panel.offset_left = safe_insets.x + side_margin
+	panel.offset_right = -safe_insets.z - side_margin
+	panel.offset_top = -height - safe_insets.w - 16.0 * scale
+	panel.offset_bottom = -safe_insets.w - 16.0 * scale
 
 
 func _panel_style() -> StyleBoxFlat:

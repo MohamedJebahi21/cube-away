@@ -8,9 +8,9 @@ captures or release evidence.
 The harness uses an isolated save fixture: Arrow Hunt level 27 and Classic
 level 58 are unlocked, while recorded stars and daily history remain at their
 fresh-profile values. Pause, completion, failure, and tutorial overlays are
-opened through the live HUD for display. The failure view is a synthetic
-preview because Challenge mode's current move allowance cannot be exhausted
-before all arrows are removed.
+opened through the live HUD for display. The failure view is a synthetic HUD
+preview; normal blocked taps are separately exercised by the Challenge rules
+test to reach the out-of-moves condition.
 
 | Screen | 720 × 1280 | 1080 × 2400 | 1440 × 3200 |
 |---|---|---|---|

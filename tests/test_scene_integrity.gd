@@ -179,25 +179,52 @@ func _check_arrow_hunt_overlays(scene_root: Node, size: Vector2i) -> void:
 	var screen := Rect2(Vector2.ZERO, Vector2(size))
 	var pause_overlay := hud.get("_pause_overlay") as Control
 	hud.call("show_pause")
-	await process_frame
+	for _frame in 4:
+		await process_frame
 	var pause_panel := pause_overlay.get_node_or_null("PausePanel") as Control
 	_check(pause_panel != null and screen.encloses(pause_panel.get_global_rect()), "Arrow Hunt pause card fits viewport at %dx%d" % [size.x, size.y])
+	_check_overlay_card_sizes("pause", size, pause_panel, false)
 	_check_buttons("Arrow Hunt pause", size, scene_root)
 	hud.call("handle_back_action")
 	hud.call("set_mode_state", false, 12, 18)
 	hud.call("set_failed", 12, 18, 20)
-	await process_frame
+	for _frame in 4:
+		await process_frame
 	var fail_panel := hud.get_node_or_null("SoftToyArrowHuntHUD/FailOverlay/Panel") as Control
 	_check(fail_panel != null and screen.encloses(fail_panel.get_global_rect()), "Arrow Hunt failure card fits viewport at %dx%d" % [size.x, size.y])
+	_check_overlay_card_sizes("failure", size, fail_panel, false)
 	_check_buttons("Arrow Hunt failure", size, scene_root)
 	hud.call("handle_back_action")
 	hud.call("set_completion", 2, 12, false, false, 0, 15, 2, true)
 	hud.call("set_level", 26, 52, 0, 27, false, 15, 18, false, "", "Pyramid")
-	await process_frame
+	for _frame in 4:
+		await process_frame
 	var complete_panel := hud.get("_complete_panel") as Control
 	_check(complete_panel != null and screen.encloses(complete_panel.get_global_rect()), "Arrow Hunt completion card fits viewport at %dx%d" % [size.x, size.y])
+	_check_overlay_card_sizes("completion", size, complete_panel, false)
 	_check_buttons("Arrow Hunt completion", size, scene_root)
 	hud.call("handle_back_action")
+	hud.call("show_first_run_tutorial")
+	for _frame in 4:
+		await process_frame
+	var tutorial_panel := hud.get("_tutorial_panel") as Control
+	_check(tutorial_panel != null and screen.encloses(tutorial_panel.get_global_rect()), "Arrow Hunt tutorial card fits viewport at %dx%d" % [size.x, size.y])
+	_check_overlay_card_sizes("tutorial", size, tutorial_panel, true)
+	hud.call("_skip_tutorial")
+
+
+func _check_overlay_card_sizes(label: String, size: Vector2i, panel: Control, bottom_anchored: bool) -> void:
+	if panel == null or panel.get_child_count() == 0:
+		return
+	var content := panel.get_child(0) as Control
+	var scale := clampf(minf(float(size.x) / 720.0, float(size.y) / 1280.0), 0.65, 2.0)
+	var vertical_surplus := panel.size.y - content.get_combined_minimum_size().y
+	_check(vertical_surplus >= 36.0 * scale and vertical_surplus <= 64.0 * scale, "Arrow Hunt %s card wraps its content without excess space at %dx%d" % [label, size.x, size.y])
+	var rect := panel.get_global_rect()
+	if bottom_anchored:
+		_check(absf(float(size.y) - rect.end.y) <= 36.0 * scale, "Arrow Hunt tutorial stays bottom-anchored at %dx%d" % [size.x, size.y])
+	else:
+		_check(absf(rect.get_center().y - float(size.y) * 0.5) <= 3.0, "Arrow Hunt %s card is vertically centered at %dx%d" % [label, size.x, size.y])
 
 
 func _check_daily_arrow_hunt_route() -> void:
