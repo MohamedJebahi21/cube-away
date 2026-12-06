@@ -17,6 +17,7 @@ signal next_requested
 signal zen_mode_toggled(enabled: bool)
 signal style_selected(skin_index: int)
 signal tutorial_completed
+signal daily_share_requested
 
 var _level_label: Label
 var _count_label: Label
@@ -34,12 +35,14 @@ var _top_panel: PanelContainer
 var _top_buttons: Array[Button] = []
 var _complete_overlay: Control
 var _complete_panel: PanelContainer
+var _complete_title: Label
 var _tutorial_overlay: Control
 var _tutorial_title: Label
 var _tutorial_body: Label
 var _tutorial_button: Button
 var _tutorial_step := 0
 var _next_button: Button
+var _daily_share_button: Button
 var _unlocked_level := 0
 var _large_text := false
 var _zen_mode := true
@@ -55,13 +58,15 @@ func _ready() -> void:
 	_apply_responsive_layout()
 
 
-func set_level(level_index: int, total: int, remaining: int, unlocked_level: int, zen_mode: bool = true, move_count: int = 0, move_limit: int = 0) -> void:
+func set_level(level_index: int, total: int, remaining: int, unlocked_level: int, zen_mode: bool = true, move_count: int = 0, move_limit: int = 0, daily: bool = false, date_key: String = "") -> void:
 	_unlocked_level = unlocked_level
-	_level_label.text = "ARROW HUNT  ·  %02d" % (level_index + 1)
+	_level_label.text = "DAILY ARROW HUNT  ·  %s" % date_key if daily else "ARROW HUNT  ·  %02d" % (level_index + 1)
 	_count_label.text = "%d  /  %d arrows" % [remaining, total]
 	_complete_panel.visible = remaining <= 0
 	if _complete_overlay != null: _complete_overlay.visible = remaining <= 0
-	_next_button.visible = level_index + 1 <= unlocked_level
+	_next_button.visible = not daily and level_index + 1 <= unlocked_level
+	_daily_share_button.visible = daily and remaining <= 0
+	_mode_button.visible = not daily
 	set_mode_state(zen_mode, move_count, move_limit)
 	_complete_overlay.visible = remaining <= 0
 	_fail_overlay.visible = false
@@ -92,13 +97,21 @@ func set_failed(move_count: int, move_limit: int) -> void:
 		label.text = "Move limit reached (%d / %d). Try again or switch to Zen." % [move_count, move_limit]
 
 
-func set_completion(stars: int, total_stars: int, was_zen: bool = false) -> void:
+func set_completion(stars: int, total_stars: int, was_zen: bool = false, daily: bool = false, daily_streak: int = 0) -> void:
 	_total_stars = total_stars
 	_star_label.text = "★".repeat(clampi(stars, 0, 3)) + "☆".repeat(3 - clampi(stars, 0, 3))
 	_star_label.tooltip_text = "%d total stars" % total_stars
 	if _completion_copy != null:
-		_completion_copy.text = "Play Challenge to earn up to 3 ★" if was_zen else "Every route is clear."
+		_completion_copy.text = ("A new daily arrives at 00:00 UTC · %d-day streak" % daily_streak) if daily else ("Play Challenge to earn up to 3 ★" if was_zen else "Every route is clear.")
+	if _complete_title != null:
+		_complete_title.text = "DAILY ARROWS CLEARED" if daily else "SURFACE CLEARED"
+	_daily_share_button.visible = daily
 	_refresh_styles()
+
+
+func show_daily_share_feedback() -> void:
+	if _daily_share_button != null:
+		_daily_share_button.text = "RESULT COPIED"
 
 
 func set_style_progress(total_stars: int, selected_skin: int) -> void:
@@ -238,12 +251,12 @@ func _build() -> void:
 	complete_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	complete_row.add_theme_constant_override("separation", 12)
 	_complete_panel.add_child(complete_row)
-	var complete_title := Label.new()
-	complete_title.text = "SURFACE CLEARED"
-	complete_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	complete_title.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
-	complete_title.add_theme_font_size_override("font_size", 25)
-	complete_row.add_child(complete_title)
+	_complete_title = Label.new()
+	_complete_title.text = "SURFACE CLEARED"
+	_complete_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_complete_title.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
+	_complete_title.add_theme_font_size_override("font_size", 25)
+	complete_row.add_child(_complete_title)
 	_completion_copy = Label.new()
 	_completion_copy.text = "Every route is clear."
 	_completion_copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -255,6 +268,10 @@ func _build() -> void:
 	_star_label.add_theme_color_override("font_color", UI_PALETTE.ACCENT)
 	_star_label.add_theme_font_size_override("font_size", 28)
 	complete_row.add_child(_star_label)
+	_daily_share_button = _button("COPY DAILY RESULT", false)
+	_daily_share_button.visible = false
+	_daily_share_button.pressed.connect(func() -> void: daily_share_requested.emit())
+	complete_row.add_child(_daily_share_button)
 	_next_button = _button("NEXT LEVEL", true)
 	_next_button.pressed.connect(func() -> void: next_requested.emit())
 	complete_row.add_child(_next_button)

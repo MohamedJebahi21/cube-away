@@ -43,6 +43,7 @@ func _run() -> void:
 	for scene_path in SCENES:
 		for size in VIEWPORTS:
 			await _check_layout(scene_path, size)
+	await _check_daily_arrow_hunt_route()
 	SaveFixture.cleanup()
 	print("")
 	if _failures.is_empty():
@@ -127,6 +128,28 @@ func _check_arrow_hunt_tutorial(scene_root: Node) -> void:
 		_check(str(hud.get("_tutorial_title").text) == topic, "tutorial teaches %s" % topic.to_lower())
 		(hud.get("_tutorial_button") as Button).pressed.emit()
 	_check(bool(SaveManager.load_progress().get("arrow_hunt_tutorial_completed", false)), "finishing the Arrow Hunt tutorial saves its own completion state")
+
+
+func _check_daily_arrow_hunt_route() -> void:
+	SaveManager.pending_launch_mode = "daily_arrow_hunt"
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(720, 1280)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+	var scene := (load("res://scenes/arrow_hunt.tscn") as PackedScene).instantiate()
+	viewport.add_child(scene)
+	for frame in 6:
+		await process_frame
+	var level: ArrowHuntLevel = scene.get("_level")
+	var hud := scene.get_node_or_null("HUD") as CanvasLayer
+	var level_label := hud.get("_level_label") as Label if hud != null else null
+	_check(bool(scene.get("_is_daily_run")), "daily menu launch selects the Arrow Hunt daily runtime path")
+	_check(level != null and level.seed == PlayerRecords.daily_seed(PlayerRecords.current_date_key()), "daily runtime uses today's UTC date seed")
+	_check(level_label != null and level_label.text.begins_with("DAILY ARROW HUNT"), "daily HUD identifies the UTC daily instead of a campaign level")
+	if hud != null:
+		_check(not bool(hud.get("_next_button").visible), "daily completion cannot advance campaign progression")
+	viewport.queue_free()
+	await process_frame
 
 
 func _check_main_menu_order(scene_root: Node) -> void:

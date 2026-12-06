@@ -37,6 +37,7 @@ const KEY_MASTER_VOLUME := "master_volume"
 const DEFAULT_MASTER_VOLUME := 0.8
 const KEY_DAILY_STREAK := "daily_streak"
 const KEY_DAILY_STREAK_DATE := "daily_streak_date"
+const KEY_DAILY_ARROWS_REMOVED := "daily_arrows_removed"
 const ARROW_HUNT_LEVEL_COUNT := 36
 const ARROW_HUNT_SKIN_UNLOCKS: Array[int] = [0, 5, 20, 45]
 
@@ -88,6 +89,7 @@ static func load_progress() -> Dictionary:
 	var last_clear_zen_value: Variant = config.get_value(SECTION_ARROW_HUNT, KEY_ARROW_HUNT_LAST_CLEAR_ZEN, false)
 	var volume_value: Variant = config.get_value(SECTION_SETTINGS, KEY_MASTER_VOLUME, DEFAULT_MASTER_VOLUME)
 	var streak_value: Variant = config.get_value(SECTION_RECORDS, KEY_DAILY_STREAK, 0)
+	var daily_arrows_value: Variant = config.get_value(SECTION_RECORDS, KEY_DAILY_ARROWS_REMOVED, 0)
 	var skin_value: Variant = config.get_value(SECTION_ARROW_HUNT, KEY_ARROW_HUNT_SKIN, 0)
 	var selected_skin := clampi(int(skin_value), 0, ARROW_HUNT_SKIN_UNLOCKS.size() - 1) if typeof(skin_value) == TYPE_INT else 0
 	while selected_skin > 0 and arrow_hunt_total_stars < ARROW_HUNT_SKIN_UNLOCKS[selected_skin]:
@@ -112,6 +114,7 @@ static func load_progress() -> Dictionary:
 		"arrow_hunt_skin": selected_skin,
 		"master_volume": clampf(float(volume_value), 0.0, 1.0) if typeof(volume_value) in [TYPE_FLOAT, TYPE_INT] else DEFAULT_MASTER_VOLUME,
 		"daily_streak": _safe_nonnegative_int(streak_value),
+		"daily_arrows_removed": _safe_nonnegative_int(daily_arrows_value),
 	}
 
 
@@ -171,6 +174,7 @@ static func player_stats() -> Dictionary:
 		"cubes_removed": _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_CUBES_REMOVED, 0)),
 		"daily_clears": _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_DAILY_CLEARS, 0)),
 		"daily_streak": _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_DAILY_STREAK, 0)),
+		"daily_arrows_removed": _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_DAILY_ARROWS_REMOVED, 0)),
 		"unique_levels": unique_levels,
 	}
 	stats["achievements"] = PlayerRecords.unlocked_achievements(stats)
@@ -180,6 +184,23 @@ static func player_stats() -> Dictionary:
 static func is_daily_complete_today() -> bool:
 	var config := _load_config()
 	return str(config.get_value(SECTION_RECORDS, KEY_LAST_DAILY_DATE, "")) == PlayerRecords.current_date_key()
+
+
+static func record_arrow_hunt_daily_completion(date_key: String, arrow_count: int) -> int:
+	var completion_date := date_key if not date_key.is_empty() else PlayerRecords.current_date_key()
+	var config := _load_config()
+	var last_date := str(config.get_value(SECTION_RECORDS, KEY_LAST_DAILY_DATE, ""))
+	if last_date != completion_date:
+		var previous_streak := _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_DAILY_STREAK, 0))
+		var streak_date := str(config.get_value(SECTION_RECORDS, KEY_DAILY_STREAK_DATE, ""))
+		config.set_value(SECTION_RECORDS, KEY_DAILY_CLEARS, _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_DAILY_CLEARS, 0)) + 1)
+		config.set_value(SECTION_RECORDS, KEY_LAST_DAILY_DATE, completion_date)
+		config.set_value(SECTION_RECORDS, KEY_DAILY_STREAK, PlayerRecords.streak_after(previous_streak, streak_date, completion_date))
+		config.set_value(SECTION_RECORDS, KEY_DAILY_STREAK_DATE, completion_date)
+		config.set_value(SECTION_RECORDS, KEY_TOTAL_CLEARS, _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_TOTAL_CLEARS, 0)) + 1)
+		config.set_value(SECTION_RECORDS, KEY_DAILY_ARROWS_REMOVED, _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_DAILY_ARROWS_REMOVED, 0)) + maxi(0, arrow_count))
+	_save_config(config, "Arrow Hunt daily completion")
+	return _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_DAILY_STREAK, 0))
 
 
 static func daily_challenge_level(highest_unlocked: int) -> int:

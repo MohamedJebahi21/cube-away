@@ -3,6 +3,7 @@ extends RefCounted
 ## Deterministic Arrow Hunt level generator with guaranteed solvability.
 
 const FACETED_BUILDER := preload("res://scripts/core/arrow_hunt_faceted_builder.gd")
+const PLAYER_RECORDS := preload("res://scripts/core/player_records.gd")
 const RECIPE_NAMES: Array[String] = [
 	"cube", "elbow", "staircase", "cross", "bridge", "towers",
 	"heart", "duck", "cup",
@@ -22,6 +23,10 @@ static func build_level(level_index: int, seed_value: int = -1) -> ArrowHuntLeve
 	while _default_levels.size() <= safe_index:
 		_append_default_level(_default_levels.size())
 	return _default_levels[safe_index]
+
+
+static func build_daily_level(utc_date_key: String) -> ArrowHuntLevel:
+	return _build_level_with_seed(8, PLAYER_RECORDS.daily_seed(utc_date_key))
 
 
 static func _build_level_with_seed(safe_index: int, seed_value: int) -> ArrowHuntLevel:

@@ -50,7 +50,7 @@ The recipe builder grows a connected shape using a six-neighbor frontier. A moti
 
 Difficulty labels now come from rule-derived structural metrics: dependency depth, initial-choice scarcity, blocker density, horizontal direction variety, and branching. The model is deterministic and solver-based, but still needs human playtesting to calibrate labels. `docs/LEVEL_CATALOG.md` lists per-level measurements and scores.
 
-`GameManager` stores zero-based `_current_level_index` and `_highest_unlocked`. Completing a level unlocks the next; the player advances explicitly via Next. The level selector disables indices greater than highest unlocked. `SaveManager` (`scripts/core/save_manager.gd`) stores campaign indices, sound/haptics settings, unique campaign clears, lifetime clear/cube totals, daily completions, and the current daily puzzle in `user://progress.cfg`. Values are validated and campaign indices clamped. Reopening rebuilds the selected level from its original cube array; individual removed cubes and camera angle are not saved. Records stay on this device; there is no cloud save or schema version/migration.
+`GameManager` stores zero-based `_current_level_index` and `_highest_unlocked`. Completing a level unlocks the next; the player advances explicitly via Next. The level selector disables indices greater than highest unlocked. `SaveManager` (`scripts/core/save_manager.gd`) stores campaign indices, sound/haptics settings, unique campaign clears, lifetime clear/cube totals, and UTC Arrow Hunt daily completion/streak data in `user://progress.cfg`. The daily is generated from the UTC `YYYYMMDD` date and does not select from or advance campaign levels. Values are validated and campaign indices clamped. Reopening campaign rebuilds the selected level from its original cube array; individual removed cubes and camera angle are not saved. Records stay on this device; there is no cloud save.
 
 ## 5. 3D presentation and Android renderer
 
@@ -101,7 +101,7 @@ Important exact APIs and details are in [FUNCTION_REFERENCE.md](FUNCTION_REFEREN
 | `LevelDefinition.validate()` | `scripts/core/level_definition.gd` | Validate inclusive bounds, cells, IDs, and campaign direction constraints. |
 | `CampaignLevelBuilder.build()` / `_build_exit_directions()` | `scripts/core/campaign_level_builder.gd` | Build deterministic 6–100 recipes and assign horizontal directions. |
 | `LevelCatalog.get_level()` / `get_difficulty_name()` | `scripts/core/level_catalog.gd` | Select authored/generated definition and apply metadata. |
-| `PlayerRecords` / `SaveManager.player_stats()` / `record_completion()` / `daily_challenge_level()` | `scripts/core/player_records.gd`, `scripts/core/save_manager.gd` | Deterministic local daily selection, daily selection rules, achievement thresholds, and persistence. |
+| `PlayerRecords.current_date_key()` / `daily_seed()` / `ArrowHuntGenerator.build_daily_level()` | `scripts/core/player_records.gd`, `scripts/core/arrow_hunt_generator.gd` | UTC date seed, separate medium Arrow Hunt daily template, streak calculation, spoiler-free share text, and local persistence. |
 | `SaveManager.load_progress()` / `save_progress()` / `save_setting()` | `scripts/core/save_manager.gd` | Load, validate, clamp, and persist indices/settings. |
 | `Board.build()` / `request_remove()` / `cell_to_world()` | `scripts/game/board.gd` | Construct view/grid state, resolve model result to visual response, convert coordinates. |
 | `CubeView.play_blocked()` / `fly_out()` / `set_hovered()` | `scripts/game/cube_view.gd` | Invalid move feedback, successful move presentation, hover. |
@@ -121,8 +121,8 @@ Important exact APIs and details are in [FUNCTION_REFERENCE.md](FUNCTION_REFEREN
 - `tests/test_tap_stress.gd`: 300 deterministic input-classifier-to-raycast/board taps passed (142 removals and 14 clears in the latest run). It also verifies underside bottom-row ray-picking and the complete blocked response: reaches safe touching distance, red state, fixed blocker, exact return, animation guard, material restoration.
 - Android debug APK exported to `build/cube-away-debug.apk`, installed/launched over ADB on Samsung SM-G991B. Manual blocked selection showed a red cube and HUD warning, kept the count at 35/35, then returned the cube to its original position.
 - Screenshots during earlier phone checks showed the camera can look below the board and the cubes render as solid colors.
-- The player journal opens from the HUD, shows an unlocked daily puzzle, saved records, and milestone states. The daily run restores the prior campaign level.
-- Daily/date and achievement-threshold rules, player journal state, and daily campaign return are covered by automated checks.
+- The player journal opens from the HUD and shows saved records and milestone states. The previous campaign-backed daily behavior is historical; on 2026-12-06 the home menu daily route moved to the separate UTC-seeded Arrow Hunt scene.
+- UTC daily date/seed rules, streak idempotency, spoiler-free result text, and the Arrow Hunt daily scene/HUD route are covered by the 2026-12-06 test run. Earlier daily campaign-return checks describe the retired route.
 
 ### Partial, missing, or unverified
 
@@ -181,6 +181,6 @@ Source edits on 2026-12-03 added responsive controls, density-aware touch thresh
 
 ### Arrow Hunt architecture
 
-Arrow Hunt is a separate game path, not a variant of `PuzzleGrid`. `ArrowHuntMode` obtains deterministic generated content from `ArrowHuntGenerator`, tracks removals in `ArrowHuntGrid`, resolves surface-arrow picking with `ArrowHuntPicking`, and sends packed geometry to `ArrowHuntRenderer`. The mode has 36 persisted levels, Zen/challenge state, stars, unlocked cosmetic styles, pooled removal views, and its own HUD. `ArrowHuntGrid` owns clear-path legality. Its accessible clear-move action chooses a free arrow from the model; UI and renderer are not rule authorities.
+Arrow Hunt is a separate game path, not a variant of `PuzzleGrid`. `ArrowHuntMode` obtains deterministic generated content from `ArrowHuntGenerator`, tracks removals in `ArrowHuntGrid`, resolves surface-arrow picking with `ArrowHuntPicking`, and sends packed geometry to `ArrowHuntRenderer`. The mode has an endless deterministic level path, a UTC-seeded medium daily puzzle, Zen/challenge state, stars, unlocked cosmetic styles, pooled removal views, and its own HUD. `ArrowHuntGrid` owns clear-path legality. Its accessible clear-move action chooses a free arrow from the model; UI and renderer are not rule authorities.
 
-The launch scene is `scenes/home_menu.tscn`. It switches into `scenes/main.tscn` for campaign/daily/6-SIDE play and `scenes/arrow_hunt.tscn` for Arrow Hunt. No project autoloads are declared; shared services are static/ref-counted classes or children created by the active mode. Shared interface colors live in `scripts/ui/ui_palette.gd`; consumers explicitly preload this script as `UI_PALETTE` rather than depending on global class-cache registration.
+The launch scene is `scenes/home_menu.tscn`. It switches into `scenes/main.tscn` for Classic Blocks and internal 6-SIDE demonstrations, and `scenes/arrow_hunt.tscn` for Arrow Hunt campaign and UTC daily play. No project autoloads are declared; shared services are static/ref-counted classes or children created by the active mode. Shared interface colors live in `scripts/ui/ui_palette.gd`; consumers explicitly preload this script as `UI_PALETTE` rather than depending on global class-cache registration.

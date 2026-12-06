@@ -14,8 +14,15 @@ const ACHIEVEMENTS: Array[Dictionary] = [
 
 
 static func current_date_key() -> String:
-	var date := Time.get_date_dict_from_system()
+	var date := Time.get_datetime_dict_from_system(true)
 	return "%04d-%02d-%02d" % [int(date.year), int(date.month), int(date.day)]
+
+
+static func daily_seed(date_key: String) -> int:
+	var normalized := date_key.replace("-", "")
+	if normalized.length() != 8 or normalized.to_int() <= 0 or day_number(date_key) < 0:
+		return 20260101
+	return normalized.to_int()
 
 
 static func day_number(date_key: String) -> int:
@@ -64,8 +71,8 @@ static func streak_after(previous_streak: int, last_date: String, completion_dat
 	return 1
 
 
-static func daily_share_text(date_key: String, level_number: int, streak: int = 0) -> String:
-	var text := "Cube Away · Daily Challenge %s\nLevel %d cleared! Can you solve today’s puzzle?" % [date_key, maxi(1, level_number)]
+static func daily_share_text(date_key: String, _level_number: int = 1, streak: int = 0) -> String:
+	var text := "Daily Arrow Hunt · %s\nPuzzle cleared! Can you solve today’s arrows?" % date_key
 	if streak > 1:
 		text += "\n%d-day daily streak." % streak
 	return text

@@ -352,7 +352,7 @@ func _build_daily_card() -> PanelContainer:
 	row.add_child(text_col)
 
 	var title := Label.new()
-	title.text = "TODAY'S DAILY PUZZLE"
+	title.text = "TODAY'S DAILY ARROW HUNT"
 	title.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
 	title.add_theme_font_size_override("font_size", 14)
 	text_col.add_child(title)
@@ -372,8 +372,8 @@ func _build_daily_card() -> PanelContainer:
 	var click := Button.new()
 	click.set_anchors_preset(Control.PRESET_FULL_RECT)
 	click.focus_mode = Control.FOCUS_ALL
-	click.accessibility_name = "Today's daily puzzle"
-	click.accessibility_description = "Opens today's daily puzzle."
+	click.accessibility_name = "Today's daily Arrow Hunt puzzle"
+	click.accessibility_description = "Opens today's UTC-seeded Arrow Hunt puzzle."
 	var daily_focus := StyleBoxFlat.new()
 	daily_focus.bg_color = Color(0, 0, 0, 0)
 	daily_focus.set_border_width_all(3)
@@ -516,6 +516,7 @@ func _update_labels() -> void:
 	var sound_enabled := bool(progress.get("sound_enabled", true))
 	var haptics_enabled := bool(progress.get("haptics_enabled", true))
 	var daily_done := SaveManager.is_daily_complete_today()
+	var daily_streak := int(progress.get("daily_streak", 0))
 
 	if _stats_summary_label != null:
 		_stats_summary_label.text = "Classic: %d/100  ·  Arrow Hunt: Level %d  ·  ★ %d Stars" % [
@@ -544,10 +545,10 @@ func _update_labels() -> void:
 
 	if _daily_status_label != null:
 		if daily_done:
-			_daily_status_label.text = "Completed Today ✓"
+			_daily_status_label.text = "Completed Today ✓  ·  %d-day streak" % daily_streak
 			_daily_status_label.add_theme_color_override("font_color", UI_PALETTE.SUCCESS)
 		else:
-			_daily_status_label.text = "Ready to play · Tap to start"
+			_daily_status_label.text = "UTC daily · %d-day streak · Tap to play" % daily_streak
 			_daily_status_label.add_theme_color_override("font_color", UI_PALETTE.ACCENT)
 
 	if _sound_button != null:
@@ -588,8 +589,8 @@ func _on_arrow_hunt_pressed() -> void:
 
 
 func _on_daily_pressed() -> void:
-	SaveManager.pending_launch_mode = "daily"
-	get_tree().change_scene_to_file("res://scenes/main.tscn")
+	SaveManager.pending_launch_mode = "daily_arrow_hunt"
+	get_tree().change_scene_to_file("res://scenes/arrow_hunt.tscn")
 
 
 func _on_viewport_size_changed() -> void:
