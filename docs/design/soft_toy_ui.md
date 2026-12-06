@@ -121,10 +121,12 @@ review. Captures are from Godot 4.7.2 on desktop Vulkan, not Android devices.
   sliders, rotation sensitivity, drag inversion, and the mock's full settings
   inventory are not implemented. The privacy URL remains blank until the
   publisher supplies a public policy.
-- The “Out of moves” overlay exists, but normal gameplay currently cannot reach
-  it: Challenge permits more moves than the level contains arrows, and blocked
-  taps do not spend a move. Its screenshot is a synthetic HUD preview, not proof
-  of a playable fail route.
+- Challenge counts every arrow tap, including blocked arrows. Its move buffer
+  shrinks from 30% early in progression to 10% late, with a minimum of three;
+  a clean clear earns three stars and a clear with blocked taps earns two.
+  Running out of moves offers a one-star Zen continuation. The HUD preview is
+  synthetic; the generated-board rules test exercises the reachable fail
+  condition.
 - TalkBack and Android touch behavior still need physical-device validation.
 
 ### Added beyond the mockups
