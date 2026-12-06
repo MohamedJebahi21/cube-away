@@ -107,6 +107,10 @@ review. Captures are from Godot 4.7.2 on desktop Vulkan, not Android devices.
   test profile therefore shows zeros rather than the example totals in the art.
 - The in-game Arrow Hunt board retains its real shape, arrows, move counts,
   input, and scoring. Soft Toy geometry and colors are presentation changes.
+- Arrow Hunt generation follows the requested count curve as a target. Its
+  canonical 720×1280 projection sizes tiles to at least 96 px; levels with less
+  surface capacity use fewer arrows, and every generated board remains
+  solvable by construction.
 
 ### Missing features
 

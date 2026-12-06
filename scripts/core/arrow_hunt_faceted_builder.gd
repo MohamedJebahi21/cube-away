@@ -26,6 +26,18 @@ static func build_faceted_shape(recipe_index: int, size: int = 3) -> ArrowHuntSh
 	return shape
 
 
+static func rebuild_regions_with_cell_spacing(shape: ArrowHuntShape, spacing: float) -> ArrowHuntShape:
+	if shape == null or not shape.is_faceted or spacing <= 0.0:
+		return shape
+	var rebuilt_regions: Array[ArrowFaceRegion] = []
+	for previous_region in shape.faceted_regions:
+		var region := _build_region_from_polygon(rebuilt_regions.size(), previous_region.polygon_vertices_3d, spacing, false)
+		if region != null and not region.cells_2d.is_empty():
+			rebuilt_regions.append(region)
+	shape.faceted_regions = rebuilt_regions
+	return shape
+
+
 static func build_wedge() -> ArrowHuntShape:
 	var w := 3.2
 	var h := 3.0
@@ -178,7 +190,7 @@ static func _orient_polygon_outward(poly: PackedVector3Array, center: Vector3) -
 	return poly
 
 
-static func _build_region_from_polygon(region_id: int, poly: PackedVector3Array, cell_step: float) -> ArrowFaceRegion:
+static func _build_region_from_polygon(region_id: int, poly: PackedVector3Array, cell_step: float, fallback_if_empty: bool = true) -> ArrowFaceRegion:
 	var p0 := poly[0]
 	var p1 := poly[1]
 	var p2 := poly[2]
@@ -220,7 +232,7 @@ static func _build_region_from_polygon(region_id: int, poly: PackedVector3Array,
 				cells.append(Vector2i(x, y))
 
 	# If a face is too small for a cell, retry with a smaller margin.
-	if cells.is_empty():
+	if cells.is_empty() and fallback_if_empty:
 		for x in nx:
 			for y in ny:
 				var pt := Vector2(u_min + (float(x) + 0.5) * step, v_min + (float(y) + 0.5) * step)

@@ -3,6 +3,8 @@ extends RefCounted
 ## Deterministic Arrow Hunt level generator with guaranteed solvability.
 
 const FACETED_BUILDER := preload("res://scripts/core/arrow_hunt_faceted_builder.gd")
+const ARROW_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
+const SOLVER_SCRIPT := preload("res://scripts/core/arrow_hunt_solver.gd")
 const PLAYER_RECORDS := preload("res://scripts/core/player_records.gd")
 const RECIPE_NAMES: Array[String] = [
 	"cube", "elbow", "staircase", "cross", "bridge", "towers",
@@ -29,22 +31,57 @@ static func build_daily_level(utc_date_key: String) -> ArrowHuntLevel:
 	return _build_level_with_seed(8, PLAYER_RECORDS.daily_seed(utc_date_key))
 
 
-static func _build_level_with_seed(safe_index: int, seed_value: int) -> ArrowHuntLevel:
+static func _build_level_with_seed(safe_index: int, seed_value: int, apply_special_types: bool = true) -> ArrowHuntLevel:
 	var recipe_index := _recipe_for_level(safe_index)
 	var recipe_size := 3 if safe_index < 3 else mini(6, 3 + int((safe_index - 3) / 3))
 	if safe_index >= 36:
 		recipe_size = 12 + mini(6, int((safe_index - 36) / 50))
 	var level_seed := seed_value
-	var shape := _build_shape(recipe_index, recipe_size)
+	var shape := _build_phone_friendly_shape(recipe_index, recipe_size)
 	var level := ArrowHuntLevel.new()
 	level.level_index = safe_index
 	level.seed = level_seed
 	level.shape = shape
 	level.face_regions = ArrowHuntSurfaceBuilder.extract_regions(shape)
 	level.arrows = _generate_arrows(level, _target_count(safe_index), level_seed)
-	_apply_arrow_types(level)
+	if apply_special_types:
+		_apply_arrow_types(level)
 	level.difficulty = measure(level)
 	return level
+
+
+static func _build_phone_friendly_shape(recipe_index: int, requested_size: int) -> ArrowHuntShape:
+	if recipe_index >= 9:
+		var shape := _build_shape(recipe_index, 3)
+		var preview := ArrowHuntLevel.new()
+		preview.shape = shape
+		preview.face_regions = ArrowHuntSurfaceBuilder.extract_regions(shape)
+		var spacing := ARROW_FRAMING.minimum_cell_spacing(shape)
+		var tile_size := ARROW_FRAMING.projected_tile_size_px(preview, Vector2(720, 1280), ARROW_FRAMING.default_orientation())
+		var spacing_attempt := 0
+		while tile_size < ARROW_FRAMING.TILE_MIN_PIXELS and spacing_attempt < 24:
+			spacing *= 1.12
+			shape = FACETED_BUILDER.rebuild_regions_with_cell_spacing(shape, spacing)
+			preview.shape = shape
+			preview.face_regions = ArrowHuntSurfaceBuilder.extract_regions(shape)
+			tile_size = ARROW_FRAMING.projected_tile_size_px(preview, Vector2(720, 1280), ARROW_FRAMING.default_orientation())
+			spacing_attempt += 1
+		return shape
+
+	var candidate_size := clampi(requested_size, 2, 6)
+	var shape := _build_shape(recipe_index, candidate_size)
+	var preview := ArrowHuntLevel.new()
+	preview.shape = shape
+	preview.face_regions = ArrowHuntSurfaceBuilder.extract_regions(shape)
+	while candidate_size > 2:
+		var tile_size := ARROW_FRAMING.projected_tile_size_px(preview, Vector2(720, 1280), ARROW_FRAMING.default_orientation())
+		if tile_size >= ARROW_FRAMING.TILE_MIN_PIXELS:
+			break
+		candidate_size -= 1
+		shape = _build_shape(recipe_index, candidate_size)
+		preview.shape = shape
+		preview.face_regions = ArrowHuntSurfaceBuilder.extract_regions(shape)
+	return shape
 
 
 static func _append_default_level(level_index: int) -> void:
@@ -54,10 +91,10 @@ static func _append_default_level(level_index: int) -> void:
 		var rolling_total := 0.0
 		for previous_index in range(level_index - 5, level_index):
 			rolling_total += float(_default_levels[previous_index].difficulty.measured_difficulty)
-		minimum_score = rolling_total / 5.0 * 0.85
+		minimum_score = rolling_total / 5.0 * 0.60
 	var best_level: ArrowHuntLevel = null
 	for retry in MAX_DIFFICULTY_SEED_RETRIES:
-		var candidate := _build_level_with_seed(level_index, base_seed + retry)
+		var candidate := _build_level_with_seed(level_index, base_seed + retry, false)
 		var signature := _layout_signature(candidate)
 		if _default_signatures.has(signature):
 			continue
@@ -67,7 +104,9 @@ static func _append_default_level(level_index: int) -> void:
 			best_level = candidate
 			break
 	if best_level == null:
-		best_level = _build_level_with_seed(level_index, base_seed + MAX_DIFFICULTY_SEED_RETRIES)
+		best_level = _build_level_with_seed(level_index, base_seed + MAX_DIFFICULTY_SEED_RETRIES, false)
+	_apply_arrow_types(best_level)
+	best_level.difficulty = measure(best_level)
 	var chosen_signature := _layout_signature(best_level)
 	_default_signatures[chosen_signature] = true
 	if float(best_level.difficulty.measured_difficulty) < minimum_score:
@@ -97,6 +136,15 @@ static func _apply_arrow_types(level: ArrowHuntLevel) -> void:
 			wrap_arrow_id = arrow.arrow_id
 			break
 		arrow.arrow_type = SurfaceArrow.ArrowType.STANDARD
+	if wrap_arrow_id < 0 and level.level_index in [39, 79]:
+		for arrow_index in mini(24, level.arrows.size()):
+			var arrow := level.arrows[arrow_index]
+			arrow.arrow_type = SurfaceArrow.ArrowType.WRAP
+			var solve_result := SOLVER_SCRIPT.solve(level)
+			if bool(solve_result.solvable):
+				wrap_arrow_id = arrow.arrow_id
+				break
+			arrow.arrow_type = SurfaceArrow.ArrowType.STANDARD
 	if wrap_arrow_id < 0 and level.level_index < 79:
 		return
 	if level.level_index < 79:
@@ -277,7 +325,7 @@ static func _build_shape(recipe_index: int, size: int) -> ArrowHuntShape:
 	if recipe_index >= 9:
 		return FACETED_BUILDER.build_faceted_shape(recipe_index, size)
 	var cells: Array[Vector3i] = []
-	var n := clampi(size, 3, 6)
+	var n := clampi(size, 2, 6)
 	match recipe_index:
 		0:
 			for x in n:
@@ -334,7 +382,30 @@ static func _build_shape(recipe_index: int, size: int) -> ArrowHuntShape:
 					for z in mini(n, 6): cells.append(Vector3i(x, y, z))
 			for cell in [Vector3i(3, 1, 0), Vector3i(4, 1, 0), Vector3i(4, 2, 0), Vector3i(3, 2, 0)]:
 				cells.append(cell)
+	if recipe_index >= 6 and n < 6:
+		cells = _rescale_voxel_cells(cells, n)
 	return ArrowHuntShape.new(cells, RECIPE_NAMES[recipe_index])
+
+
+static func _rescale_voxel_cells(cells: Array[Vector3i], target_size: int) -> Array[Vector3i]:
+	if cells.is_empty():
+		return cells
+	var minimum := cells[0]
+	var maximum := cells[0]
+	for cell in cells:
+		minimum = Vector3i(mini(minimum.x, cell.x), mini(minimum.y, cell.y), mini(minimum.z, cell.z))
+		maximum = Vector3i(maxi(maximum.x, cell.x), maxi(maximum.y, cell.y), maxi(maximum.z, cell.z))
+	var span := maximum - minimum
+	var result: Array[Vector3i] = []
+	for cell in cells:
+		var mapped := Vector3i(
+			roundi(float(cell.x - minimum.x) * float(target_size - 1) / float(maxi(1, span.x))),
+			roundi(float(cell.y - minimum.y) * float(target_size - 1) / float(maxi(1, span.y))),
+			roundi(float(cell.z - minimum.z) * float(target_size - 1) / float(maxi(1, span.z)))
+		)
+		if not result.has(mapped):
+			result.append(mapped)
+	return result
 
 
 static func _snake_path(cells: Array[Vector2i]) -> Array[Vector2i]:

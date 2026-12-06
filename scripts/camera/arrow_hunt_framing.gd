@@ -1,0 +1,117 @@
+extends RefCounted
+## Canonical portrait camera fit and projected arrow-tile sizing.
+
+const FOV_DEGREES := 42.0
+const FIT_FRACTION := 0.85
+const SAFE_WIDTH_FRACTION := 0.92
+const PLAY_AREA_TOP_FRACTION := 0.17
+const PLAY_AREA_BOTTOM_FRACTION := 0.82
+const TILE_WIDTH_FRACTION := 1.10
+const TILE_MIN_PIXELS := 96.0
+
+
+static func default_orientation() -> Quaternion:
+	return Basis.from_euler(Vector3(deg_to_rad(-34.0), deg_to_rad(-32.0), 0.0)).get_rotation_quaternion()
+
+
+static func minimum_cell_spacing(shape: ArrowHuntShape) -> float:
+	var spacing := INF
+	if shape == null:
+		return 0.0
+	for region in shape.faceted_regions:
+		if region.is_faceted:
+			spacing = minf(spacing, region.cell_spacing)
+	return 1.0 if is_inf(spacing) else spacing
+
+
+static func shape_bounds_size(shape: ArrowHuntShape) -> Vector3:
+	if shape == null:
+		return Vector3.ZERO
+	if not shape.is_faceted or shape.mesh_triangles.is_empty():
+		return Vector3(shape.dimensions())
+	var minimum := shape.mesh_triangles[0]
+	var maximum := minimum
+	for vertex in shape.mesh_triangles:
+		minimum = Vector3(minf(minimum.x, vertex.x), minf(minimum.y, vertex.y), minf(minimum.z, vertex.z))
+		maximum = Vector3(maxf(maximum.x, vertex.x), maxf(maximum.y, vertex.y), maxf(maximum.z, vertex.z))
+	return maximum - minimum
+
+
+static func shape_bounds_center(shape: ArrowHuntShape) -> Vector3:
+	if shape == null:
+		return Vector3.ZERO
+	if not shape.is_faceted or shape.mesh_triangles.is_empty():
+		return (Vector3(shape.bounds_min) + Vector3(shape.bounds_max + Vector3i.ONE)) * 0.5
+	var minimum := shape.mesh_triangles[0]
+	var maximum := minimum
+	for vertex in shape.mesh_triangles:
+		minimum = Vector3(minf(minimum.x, vertex.x), minf(minimum.y, vertex.y), minf(minimum.z, vertex.z))
+		maximum = Vector3(maxf(maximum.x, vertex.x), maxf(maximum.y, vertex.y), maxf(maximum.z, vertex.z))
+	return (minimum + maximum) * 0.5
+
+
+static func fit_distance(level: ArrowHuntLevel, viewport_size: Vector2, orientation: Quaternion = Quaternion.IDENTITY) -> float:
+	if level == null or level.shape == null:
+		return 7.0
+	var safe_width := maxf(1.0, viewport_size.x * SAFE_WIDTH_FRACTION * FIT_FRACTION)
+	var usable_height := maxf(1.0, viewport_size.y * (PLAY_AREA_BOTTOM_FRACTION - PLAY_AREA_TOP_FRACTION) * FIT_FRACTION)
+	var aspect := maxf(0.01, viewport_size.x / maxf(1.0, viewport_size.y))
+	var tan_horizontal := tan(deg_to_rad(FOV_DEGREES * 0.5))
+	var tan_vertical := tan_horizontal / aspect
+	var inverse_basis := Basis(orientation).inverse()
+	var half_bounds := shape_bounds_size(level.shape) * 0.5
+	var required_distance := 1.0
+	for x_sign in [-1.0, 1.0]:
+		for y_sign in [-1.0, 1.0]:
+			for z_sign in [-1.0, 1.0]:
+				var corner := inverse_basis * Vector3(half_bounds.x * x_sign, half_bounds.y * y_sign, half_bounds.z * z_sign)
+				required_distance = maxf(required_distance, corner.z + absf(corner.x) * viewport_size.x / (safe_width * tan_horizontal))
+				required_distance = maxf(required_distance, corner.z + absf(corner.y) * viewport_size.y / (usable_height * tan_vertical))
+	return required_distance
+
+
+static func projected_tile_size_px(level: ArrowHuntLevel, viewport_size: Vector2, orientation: Quaternion = Quaternion.IDENTITY) -> float:
+	if level == null or level.face_regions.is_empty():
+		return 0.0
+	var distance := fit_distance(level, viewport_size, orientation)
+	var basis := Basis(orientation)
+	var inverse_basis := basis.inverse()
+	var bounds_center := shape_bounds_center(level.shape)
+	var aspect := maxf(0.01, viewport_size.x / maxf(1.0, viewport_size.y))
+	var tan_horizontal := tan(deg_to_rad(FOV_DEGREES * 0.5))
+	var tan_vertical := tan_horizontal / aspect
+	var smallest_visible := INF
+	for region in level.face_regions:
+		var normal := region.normal_3d if region.is_faceted else Vector3(region.normal)
+		if normal.dot(basis.z) <= 0.02:
+			continue
+		var local_u := region.local_u_3d if region.is_faceted else Vector3(region.local_u)
+		var direction := local_u.normalized()
+		var tile_up := normal.cross(direction).normalized()
+		var spacing := region.cell_spacing if region.is_faceted else 1.0
+		for cell in region.cells_2d:
+			var center := region.local_cell_center(cell) - bounds_center
+			var min_x := INF
+			var max_x := -INF
+			var min_y := INF
+			var max_y := -INF
+			var valid := true
+			for along in [-1.0, 1.0]:
+				for across in [-1.0, 1.0]:
+					var point: Vector3 = center + direction * (along * spacing * TILE_WIDTH_FRACTION * 0.5) + tile_up * (across * spacing * 0.46)
+					var camera_point: Vector3 = inverse_basis * point - Vector3(0.0, 0.0, distance)
+					var depth: float = -camera_point.z
+					if depth <= 0.01:
+						valid = false
+						break
+					var screen_x: float = viewport_size.x * (0.5 + camera_point.x / (2.0 * depth * tan_horizontal))
+					var screen_y: float = viewport_size.y * (0.5 - camera_point.y / (2.0 * depth * tan_vertical))
+					min_x = minf(min_x, screen_x)
+					max_x = maxf(max_x, screen_x)
+					min_y = minf(min_y, screen_y)
+					max_y = maxf(max_y, screen_y)
+				if not valid:
+					break
+			if valid:
+				smallest_visible = minf(smallest_visible, maxf(max_x - min_x, max_y - min_y))
+	return 0.0 if is_inf(smallest_visible) else smallest_visible

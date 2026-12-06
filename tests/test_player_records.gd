@@ -20,7 +20,7 @@ static func run() -> Array[String]:
 	_check(failures, PlayerRecords.daily_seed("not-a-date") == PlayerRecords.daily_seed("2026-01-01"), "invalid daily dates use a stable safe seed")
 	var daily_level := ArrowHuntGenerator.build_daily_level("2026-12-06")
 	var tomorrow_level := ArrowHuntGenerator.build_daily_level("2026-12-07")
-	_check(failures, daily_level.level_index == 8 and daily_level.arrows.size() == ArrowHuntGenerator._target_count(8), "daily puzzle uses a fixed medium Arrow Hunt level template")
+	_check(failures, daily_level.level_index == 8 and daily_level.arrows.size() > 0 and daily_level.arrows.size() <= ArrowHuntGenerator._target_count(8), "daily puzzle uses a fixed, phone-fit-aware medium Arrow Hunt template")
 	_check(failures, daily_level.seed == 20261206 and daily_level.seed != tomorrow_level.seed, "daily puzzles use date seeds rather than campaign level selection")
 	_check(failures, ArrowHuntSolver.solve(daily_level).solvable, "date-seeded daily Arrow Hunt is solver-complete")
 	_check(failures, PlayerRecords.daily_level_index("bad", 10) == 0, "invalid daily dates fall back safely")

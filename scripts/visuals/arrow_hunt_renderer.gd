@@ -9,6 +9,7 @@ const BODY_COLOR := PALETTE.SURFACE
 const ARROW_COLOR := PALETTE.CORAL
 const REMOVED_TRACE_COLOR := PALETTE.SKY
 const ARROW_PICK_LAYER := 2
+const ARROW_TILE_SIZE_SCALE := 1.12
 
 var level: ArrowHuntLevel
 var grid: ArrowHuntGrid
@@ -123,8 +124,8 @@ func arrow_local_transform(arrow: SurfaceArrow) -> Transform3D:
 	var face_region := region(arrow.region_id)
 	var spacing := face_region.cell_spacing if face_region.is_faceted else 1.0
 	var basis := arrow_world_basis(arrow)
-	basis.x *= spacing
-	basis.y *= spacing
+	basis.x *= spacing * ARROW_TILE_SIZE_SCALE
+	basis.y *= spacing * ARROW_TILE_SIZE_SCALE
 	return Transform3D(basis, arrow_local_position(arrow))
 
 
@@ -179,7 +180,7 @@ func _build_arrow_pick_areas() -> void:
 		area.input_ray_pickable = false
 		area.transform = Transform3D(arrow_world_basis(arrow), arrow_local_position(arrow))
 		var hit_shape := BoxShape3D.new()
-		hit_shape.size = Vector3(spacing * 1.04, spacing * 0.72, spacing * 0.16)
+		hit_shape.size = Vector3(spacing * 1.12, spacing * 0.90, spacing * 0.16)
 		var collision := CollisionShape3D.new()
 		collision.name = "PickCollision"
 		collision.shape = hit_shape

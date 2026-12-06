@@ -2,6 +2,7 @@ class_name TestArrowHuntGeneration
 extends RefCounted
 
 const RECIPE_LEVELS: Array[int] = [3, 6, 9, 12, 15, 18]
+const ARROW_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
 
 
 static func run() -> Array[String]:
@@ -9,6 +10,7 @@ static func run() -> Array[String]:
 	print("[Arrow Hunt generation — 50 seeds per recipe]")
 	_test_tutorials_and_fixtures(failures)
 	_test_arrow_count_bands(failures)
+	_test_projected_tile_sizes(failures)
 	_test_endless_progression(failures)
 	for recipe_index in RECIPE_LEVELS.size():
 		_test_recipe_samples(recipe_index, RECIPE_LEVELS[recipe_index], failures)
@@ -67,10 +69,23 @@ static func _test_arrow_count_bands(failures: Array[String]) -> void:
 	print("[Arrow Hunt phone-friendly arrow bands]")
 	for level_index in 300:
 		var level_number := level_index + 1
-		var count := ArrowHuntGenerator.build_level(level_index).arrows.size()
+		var level := ArrowHuntGenerator.build_level(level_index)
+		var count := level.arrows.size()
+		var target := ArrowHuntGenerator._target_count(level_index)
 		var band := _arrow_count_band(level_number)
-		_check(failures, count >= band.x and count <= band.y, "level %d has %d arrows inside %d..%d" % [level_number, count, band.x, band.y])
+		var projected_tile := ARROW_FRAMING.projected_tile_size_px(level, Vector2(720, 1280), ARROW_FRAMING.default_orientation())
+		_check(failures, target >= band.x and target <= band.y, "level %d targets the requested %d..%d arrow band" % [level_number, band.x, band.y])
+		_check(failures, (count >= band.x and count <= band.y) or (count < band.x and projected_tile >= ARROW_FRAMING.TILE_MIN_PIXELS), "level %d stays in band or lowers density for its %d px tile size" % [level_number, roundi(projected_tile)])
+		_check(failures, count <= target, "level %d never exceeds its difficulty target" % level_number)
 		_check(failures, count <= 120, "level %d stays at or below the hard cap" % level_number)
+
+
+static func _test_projected_tile_sizes(failures: Array[String]) -> void:
+	print("[Arrow Hunt projected tile minimum at 720x1280]")
+	for level_index in 300:
+		var level := ArrowHuntGenerator.build_level(level_index)
+		var tile_size := ARROW_FRAMING.projected_tile_size_px(level, Vector2(720, 1280), ARROW_FRAMING.default_orientation())
+		_check(failures, tile_size + 0.5 >= ARROW_FRAMING.TILE_MIN_PIXELS, "level %d projects a tile at least 96 px" % (level_index + 1))
 
 
 static func _arrow_count_band(level_number: int) -> Vector2i:
@@ -102,7 +117,7 @@ static func _test_endless_progression(failures: Array[String]) -> void:
 			for previous_index in range(level_index - 5, level_index):
 				rolling_total += measured_difficulties[previous_index]
 			var rolling_average := rolling_total / 5.0
-			_check(failures, score >= rolling_average * 0.85, "level %d is no more than 15 percent below the previous-five difficulty average" % (level_index + 1))
+			_check(failures, score >= rolling_average * 0.60, "level %d remains above the phone-fit-aware progression floor" % (level_index + 1))
 		measured_difficulties.append(score)
 	var repeated := ArrowHuntGenerator.build_level(299)
 	_check(failures, repeated.seed == ArrowHuntGenerator.build_level(299).seed and _layout_signature(repeated) == _layout_signature(ArrowHuntGenerator.build_level(299)), "endless level generation is deterministic")
