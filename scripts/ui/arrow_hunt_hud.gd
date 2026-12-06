@@ -387,10 +387,10 @@ func _build() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	SOFT_TOY_UI.configure(root)
-	var pause := SOFT_TOY_UI.button("Ⅱ", &"IconButton", func() -> void: pause_requested.emit(), Vector2(P.TOUCH_TARGET, P.TOUCH_TARGET))
+	var pause := SOFT_TOY_UI.button("Ⅱ", &"IconButton", func() -> void: pause_requested.emit(), Vector2(P.ICON_BUTTON_SIDE, P.ICON_BUTTON_SIDE))
 	pause.name = "PauseButton"
 	pause.accessibility_name = "Pause game"
-	pause.add_theme_font_size_override("font_size", P.SIZE_H2)
+	pause.add_theme_font_size_override("font_size", P.ICON_GLYPH_SIZE)
 	root.add_child(pause)
 	_level_label = SOFT_TOY_UI.heading("Level 1 · Shape", 28, P.INK)
 	_level_label.name = "LevelShapeLabel"
@@ -570,15 +570,16 @@ func _action_column(icon: String, caption: String, description: String, callback
 	column.custom_minimum_size.x = 112.0
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 2)
-	var button := SOFT_TOY_UI.button(icon, &"IconButton", callback, Vector2(96, 96))
+	var button := SOFT_TOY_UI.button(icon, &"IconButton", callback, Vector2(P.ICON_BUTTON_SIDE, P.ICON_BUTTON_SIDE))
 	button.name = "ActionButton"
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	button.accessibility_name = caption.capitalize()
 	button.accessibility_description = description
-	button.add_theme_font_size_override("font_size", P.SIZE_H2)
+	button.add_theme_font_size_override("font_size", P.ICON_GLYPH_SIZE)
 	column.add_child(button)
 	var label := SOFT_TOY_UI.meta(caption)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_font_size_override("font_size", P.ICON_CAPTION_SIZE)
 	column.add_child(label)
 	return column
 
@@ -963,7 +964,8 @@ func _apply_responsive_layout() -> void:
 	var is_portrait := viewport_size.y > viewport_size.x
 	var safe_insets := TOUCH_METRICS.safe_area_insets(get_viewport())
 	var scale := clampf(minf(viewport_size.x / 720.0, viewport_size.y / 1280.0), 0.5, 2.0)
-	var target_side := TOUCH_METRICS.viewport_units_for_dp(get_viewport(), P.LARGE_TOUCH_TARGET if _large_targets else P.TOUCH_TARGET, 96.0 * scale)
+	var target_dp := P.LARGE_TOUCH_TARGET if _large_targets else P.ICON_BUTTON_SIDE
+	var target_side := TOUCH_METRICS.viewport_units_for_dp(get_viewport(), target_dp, float(target_dp) * scale)
 	var narrow := viewport_size.x < 480.0
 	var overlay_scale := _responsive_scale()
 	if _pause_actions != null:
@@ -981,6 +983,7 @@ func _apply_responsive_layout() -> void:
 	if pause_button != null:
 		pause_button.position = Vector2(safe_insets.x + 24.0 * scale, safe_insets.y + 18.0 * scale)
 		pause_button.custom_minimum_size = Vector2(target_side, target_side)
+		pause_button.add_theme_font_size_override("font_size", P.ICON_GLYPH_SIZE * scale)
 	if _level_label != null:
 		_level_label.anchor_left = 0.19 if not narrow else 0.19
 		_level_label.anchor_right = 0.80 if not narrow else 0.70
@@ -1020,9 +1023,10 @@ func _apply_responsive_layout() -> void:
 			var action_button := action_column.get_node_or_null("ActionButton") as Button
 			if action_button != null:
 				action_button.custom_minimum_size = Vector2(target_side, target_side)
+				action_button.add_theme_font_size_override("font_size", P.ICON_GLYPH_SIZE * scale)
 			var caption := action_column.get_child(1) as Label if action_column.get_child_count() > 1 else null
 			if caption != null:
-				caption.add_theme_font_size_override("font_size", 16.0 * scale)
+				caption.add_theme_font_size_override("font_size", P.ICON_CAPTION_SIZE * scale)
 	var instruction := get_node_or_null("SoftToyArrowHuntHUD/BoardInstruction") as Label
 	if instruction != null:
 		instruction.anchor_top = 0.80 if is_portrait else 0.76

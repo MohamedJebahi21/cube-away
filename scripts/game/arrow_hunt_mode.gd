@@ -302,7 +302,7 @@ func _load_level(resume_state: Dictionary = {}) -> void:
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	set_process(false)
 	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit, _is_daily_run, _daily_date_key, _level.shape.display_name)
-	_hud.set_assist_clear_enabled(HOME_MENU_SCRIPT.assist_remove_arrow_enabled)
+	_hud.set_assist_clear_enabled(HOME_MENU_SCRIPT.is_assist_remove_arrow_enabled())
 	_hud.set_style_progress(_total_stars, _selected_skin)
 	_maybe_show_arrow_type_intro()
 	if _grid.remaining_count() == 0 and not resume_state.is_empty():
@@ -565,7 +565,7 @@ func _on_hint_requested() -> void:
 
 
 func _on_accessible_clear_move_requested() -> void:
-	if not HOME_MENU_SCRIPT.assist_remove_arrow_enabled or _assist_used or _grid == null or _out_of_moves_pending or _out_of_moves_shown:
+	if not HOME_MENU_SCRIPT.is_assist_remove_arrow_enabled() or _assist_used or _grid == null or _out_of_moves_pending or _out_of_moves_shown:
 		return
 	var free_arrows := _grid.free_arrows_sorted()
 	if free_arrows.is_empty():

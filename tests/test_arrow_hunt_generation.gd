@@ -12,6 +12,7 @@ static func run() -> Array[String]:
 	_test_arrow_count_bands(failures)
 	_test_projected_tile_sizes(failures)
 	_test_camera_framing(failures)
+	_test_daily_preview_framing(failures)
 	_test_endless_progression(failures)
 	for recipe_index in RECIPE_LEVELS.size():
 		_test_recipe_samples(recipe_index, RECIPE_LEVELS[recipe_index], failures)
@@ -97,6 +98,35 @@ static func _test_camera_framing(failures: Array[String]) -> void:
 	var keep_height := ARROW_FRAMING.fit_distance(level, Vector2(720, 1280), orientation, 42.0, false)
 	_check(failures, not is_equal_approx(portrait, keep_height), "KEEP_WIDTH fit uses the horizontal field of view on portrait screens")
 	_check(failures, is_equal_approx(ARROW_FRAMING.play_area_center_fraction(), 0.5125), "camera target is centered between the gameplay HUD and bottom actions")
+
+
+static func _test_daily_preview_framing(failures: Array[String]) -> void:
+	var level := ArrowHuntGenerator.build_daily_level("2026-12-07")
+	var viewport_size := Vector2(520, 360)
+	var orientation := Basis.from_euler(Vector3(deg_to_rad(-42.0), deg_to_rad(34.0), 0.0)).get_rotation_quaternion()
+	var fov := 38.0
+	var fill_fraction := 0.82
+	var distance := ARROW_FRAMING.preview_fit_distance(level, viewport_size, orientation, fov, true, fill_fraction)
+	var inverse_basis := Basis(orientation).inverse()
+	var half_bounds := ARROW_FRAMING.shape_bounds_size(level.shape) * 0.5
+	var tan_horizontal := tan(deg_to_rad(fov * 0.5))
+	var tan_vertical := tan_horizontal / (viewport_size.x / viewport_size.y)
+	var largest_fraction := 0.0
+	var all_corners_fit := true
+	for x_sign in [-1.0, 1.0]:
+		for y_sign in [-1.0, 1.0]:
+			for z_sign in [-1.0, 1.0]:
+				var camera_corner := inverse_basis * Vector3(half_bounds.x * x_sign, half_bounds.y * y_sign, half_bounds.z * z_sign) - Vector3(0.0, 0.0, distance)
+				var depth := -camera_corner.z
+				if depth <= 0.0:
+					all_corners_fit = false
+					continue
+				var horizontal_fraction := absf(camera_corner.x) / (depth * tan_horizontal)
+				var vertical_fraction := absf(camera_corner.y) / (depth * tan_vertical)
+				largest_fraction = maxf(largest_fraction, maxf(horizontal_fraction, vertical_fraction))
+				all_corners_fit = all_corners_fit and horizontal_fraction <= fill_fraction + 0.01 and vertical_fraction <= fill_fraction + 0.01
+	_check(failures, all_corners_fit, "the daily 3D preview keeps the projected shape inside its card")
+	_check(failures, largest_fraction >= fill_fraction - 0.01, "the daily preview frames the shape to fill about 82% of its card")
 
 
 static func _arrow_count_band(level_number: int) -> Vector2i:

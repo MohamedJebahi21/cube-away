@@ -25,6 +25,8 @@ const VIEWPORTS: Array[Vector2i] = [
 const CONTENT_DIRECTORIES: Array[String] = [
 	"res://scripts", "res://scenes", "res://tests",
 ]
+const ARROW_HUNT_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
+const P := preload("res://ui/theme/palette.gd")
 const MIN_BUTTON_SIDE := 32.0
 const EDGE_TOLERANCE := 1.0
 const SaveFixture = preload("res://tests/test_support.gd")
@@ -179,6 +181,17 @@ func _check_arrow_hunt_overlays(scene_root: Node, size: Vector2i) -> void:
 	hud.call("set_assist_clear_enabled", true)
 	_check(assist_clear != null and assist_clear.visible, "Arrow Hunt free-arrow assist can be shown by its setting")
 	hud.call("set_assist_clear_enabled", false)
+	if size == Vector2i(720, 1280):
+		var pause_button := hud.get_node_or_null("SoftToyArrowHuntHUD/PauseButton") as Button
+		var bottom_actions := hud.get("_bottom_actions") as HBoxContainer
+		var hint_column := bottom_actions.get_node_or_null("HINTAction") as VBoxContainer if bottom_actions != null else null
+		var hint_button := hint_column.get_node_or_null("ActionButton") as Button if hint_column != null else null
+		var hint_caption := hint_column.get_child(1) as Label if hint_column != null and hint_column.get_child_count() > 1 else null
+		_check(pause_button != null and pause_button.size.is_equal_approx(Vector2(104, 104)), "Arrow Hunt pause button is 104 px square")
+		var hint_size := str(hint_button.size) if hint_button != null else "missing"
+		var hint_font_size := hint_button.get_theme_font_size("font_size") if hint_button != null else -1
+		_check(hint_button != null and hint_button.size.is_equal_approx(Vector2(104, 104)) and hint_font_size == 34, "Arrow Hunt round action buttons use 104 px buttons and 34 px icons (%s, %d)" % [hint_size, hint_font_size])
+		_check(hint_caption != null and hint_caption.get_theme_font_size("font_size") == 22, "Arrow Hunt round action captions use 22 px labels")
 	var tutorial := hud.get("_tutorial_overlay") as Control
 	if tutorial != null and tutorial.visible:
 		hud.call("_skip_tutorial")
@@ -264,6 +277,9 @@ func _check_main_menu_order(scene_root: Node) -> void:
 	_check(daily_button != null and daily_button.accessibility_name.begins_with("Daily puzzle"), "daily puzzle is directly reachable from home")
 	_check(map_button != null, "Arrow Hunt level map is reachable from home")
 	_check(classic_button != null, "Classic campaign is reachable from home")
+	for icon_name in ["SettingsButton", "NavClassicButton", "NavJournalButton", "NavSkinsButton"]:
+		var icon_button := scene_root.find_child(icon_name, true, false) as Button
+		_check(icon_button != null and icon_button.size.is_equal_approx(Vector2(P.ICON_BUTTON_SIDE, P.ICON_BUTTON_SIDE)), "home %s uses the 104 px round icon-button size" % icon_name)
 
 
 func _check_home_pages(scene_root: Node, size: Vector2i) -> void:
@@ -279,6 +295,26 @@ func _check_home_pages(scene_root: Node, size: Vector2i) -> void:
 			var scroll := page.get_node_or_null("PageScroll") as ScrollContainer
 			_check(scroll != null and Rect2(Vector2.ZERO, Vector2(size)).encloses(scroll.get_global_rect()), "%s page body fits viewport at %dx%d (%s)" % [method_name.trim_prefix("_open_"), size.x, size.y, str(scroll.get_global_rect()) if scroll != null else "missing"])
 			_check_buttons("home %s" % method_name.trim_prefix("_open_"), size, scene_root)
+			if size == Vector2i(720, 1280) and method_name == "_open_daily":
+				var preview := page.find_child("DailyBoardPreview", true, false) as SubViewportContainer
+				var preview_viewport := preview.get_child(0) as SubViewport if preview != null and preview.get_child_count() > 0 else null
+				var preview_world := preview_viewport.get_node_or_null("DailyPreviewWorld") as Node3D if preview_viewport != null else null
+				var preview_camera := preview_world.get_node_or_null("DailyPreviewCamera") as Camera3D if preview_world != null else null
+				var preview_renderer := preview_world.get_node_or_null("DailyPreviewRenderer") if preview_world != null else null
+				var preview_level: ArrowHuntLevel = preview_renderer.get("level") if preview_renderer != null else null
+				var preview_center := Vector3(0.0, 5.5, 0.0)
+				var expected_distance := ARROW_HUNT_FRAMING.preview_fit_distance(preview_level, Vector2(520, 360), preview_camera.quaternion, preview_camera.fov, true) if preview_level != null and preview_camera != null else -1.0
+				_check(preview != null and preview.size.y >= 280.0, "daily 3D preview fills its card area")
+				var actual_distance := preview_camera.position.distance_to(preview_center) if preview_camera != null else -1.0
+				_check(preview_camera != null and expected_distance > 0.0 and absf(actual_distance - expected_distance) <= 0.1, "daily 3D preview camera frames its actual generated board (%.2f vs %.2f)" % [actual_distance, expected_distance])
+			if size == Vector2i(720, 1280) and method_name == "_open_level_map":
+				var expected_shape := ArrowHuntGenerator.build_level(0).shape.display_name.replace("_", " ")
+				var shape_name_label: Label
+				for node in _all_nodes(page):
+					var label := node as Label
+					if label != null and label.text == expected_shape:
+						shape_name_label = label
+				_check(shape_name_label != null and shape_name_label.get_theme_color("font_color") == P.INK, "level-map shape names use cocoa ink text")
 			if method_name == "_open_settings" and size == Vector2i(720, 1280):
 				var assist_label_found := false
 				var assist_toggle: Button
@@ -291,10 +327,10 @@ func _check_home_pages(scene_root: Node, size: Vector2i) -> void:
 						assist_toggle = button
 				_check(assist_label_found and assist_toggle != null, "Accessibility settings expose the optional arrow-removal assist")
 				if assist_toggle != null:
-					var was_enabled := HomeMenu.assist_remove_arrow_enabled
+					var was_enabled := HomeMenu.is_assist_remove_arrow_enabled()
 					assist_toggle.pressed.emit()
-					_check(HomeMenu.assist_remove_arrow_enabled != was_enabled, "arrow-removal assist setting toggles without save data")
-					HomeMenu.assist_remove_arrow_enabled = false
+					_check(HomeMenu.is_assist_remove_arrow_enabled() != was_enabled, "arrow-removal assist setting toggles without save data")
+					HomeMenu.set_assist_remove_arrow_enabled(false)
 		menu.call("_close_page")
 		await process_frame
 
