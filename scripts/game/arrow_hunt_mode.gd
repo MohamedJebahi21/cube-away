@@ -57,6 +57,7 @@ var _hint_view: MeshInstance3D
 # Godot can emulate mouse events from touch. Native touch is authoritative, so
 # ignore the duplicates the same way the campaign input path does.
 var _ignore_mouse_until_msec := 0
+var _resume_run: Dictionary = {}
 
 
 func _touch_tap_threshold() -> float:
@@ -74,6 +75,18 @@ func _ready() -> void:
 	_total_stars = int(progress.get("arrow_hunt_total_stars", 0))
 	_selected_skin = int(progress.get("arrow_hunt_skin", 0))
 	_level_index = _unlocked_level
+	var saved_run := SaveManager.load_arrow_hunt_run()
+	if _is_daily_run:
+		if bool(saved_run.get("is_daily", false)) and str(saved_run.get("daily_date", "")) == _daily_date_key:
+			_resume_run = saved_run
+		else:
+			SaveManager.clear_arrow_hunt_run()
+	elif not saved_run.is_empty() and not bool(saved_run.get("is_daily", false)) and int(saved_run.get("level_index", -1)) <= _unlocked_level:
+		_resume_run = saved_run
+		_level_index = int(saved_run.level_index)
+		_zen_mode = bool(saved_run.zen_mode)
+	else:
+		SaveManager.clear_arrow_hunt_run()
 	_reduced_motion = bool(progress.get("reduced_motion_enabled", false))
 	_combo = COMBO_SCRIPT.new() as RemovalComboTracker
 	_audio = AUDIO_SCRIPT.new() as AudioManager
@@ -94,7 +107,8 @@ func _ready() -> void:
 	_hud.tutorial_completed.connect(_on_tutorial_completed)
 	_hud.daily_share_requested.connect(_on_daily_share_requested)
 	_hud.set_style_progress(_total_stars, _selected_skin)
-	_load_level()
+	_load_level(_resume_run)
+	_resume_run = {}
 	_build_flying_view_pool()
 	if not bool(progress.get("arrow_hunt_tutorial_completed", false)):
 		_hud.show_first_run_tutorial()
@@ -121,11 +135,12 @@ func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			_handle_back_request()
-		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
 			_touch_positions.clear()
 			_mouse_down = false
 			_gesture_distance = 0.0
 			_ignore_mouse_until_msec = 0
+			_persist_current_run()
 
 
 func _handle_back_request() -> void:
@@ -236,17 +251,25 @@ func _orbit(delta: Vector2) -> void:
 	set_process(true)
 
 
-func _load_level() -> void:
+func _load_level(resume_state: Dictionary = {}) -> void:
 	_clear_transient_views()
 	_combo.reset()
 	_level = GENERATOR_SCRIPT.build_daily_level(_daily_date_key) if _is_daily_run else GENERATOR_SCRIPT.build_level(_level_index)
-	_move_count = 0
+	_move_count = int(resume_state.get("move_count", 0))
 	_move_limit = SCORING_SCRIPT.move_limit(_level.arrows.size())
 	var validation := _level.validate()
 	if not validation.is_empty():
 		for issue in validation: push_error("Arrow Hunt content: %s" % issue)
 		return
 	_grid = GRID_SCRIPT.new(_level) as ArrowHuntGrid
+	if not resume_state.is_empty() and not _grid.restore_removed_ids(resume_state.get("removed_ids", [])):
+		push_warning("Ignored an Arrow Hunt run snapshot that does not match its generated level.")
+		SaveManager.clear_arrow_hunt_run()
+		_move_count = 0
+	if _move_count > _level.arrows.size() or (_move_count > _move_limit and not _zen_mode):
+		_move_count = 0
+		_grid = GRID_SCRIPT.new(_level) as ArrowHuntGrid
+		SaveManager.clear_arrow_hunt_run()
 	_renderer.setup(_level, _grid)
 	_renderer.set_skin(_selected_skin)
 	var dimensions := Vector3(_level.shape.dimensions())
@@ -259,6 +282,8 @@ func _load_level() -> void:
 	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit, _is_daily_run, _daily_date_key)
 	_hud.set_style_progress(_total_stars, _selected_skin)
 	_maybe_show_arrow_type_intro()
+	if _grid.remaining_count() == 0 and not resume_state.is_empty():
+		call_deferred("_complete_level")
 
 
 func _maybe_show_arrow_type_intro() -> void:
@@ -318,6 +343,7 @@ func _try_remove(arrow_id: int) -> void:
 		return
 	if int(outcome.result) != ArrowHuntGrid.RemovalResult.REMOVED:
 		return
+	_persist_current_run()
 	var flight := _acquire_flying_view(arrow, MOVING_ARROW_COLOR)
 	_renderer.show_removed_trace(arrow)
 	_renderer.refresh_arrows()
@@ -373,6 +399,7 @@ func _finish_free_arrow_animation(flight: MeshInstance3D, arrow_id: int, complet
 
 
 func _complete_level() -> void:
+	SaveManager.clear_arrow_hunt_run()
 	# Zen has no move limit, so it certifies completion only. Awarding three
 	# stars there would unlock every skin without ever playing Challenge mode.
 	var awarded_stars := SCORING_SCRIPT.stars_for_completion(_level.arrows.size(), _move_count, _zen_mode)
@@ -391,6 +418,12 @@ func _complete_level() -> void:
 		_camera_rig.position += Vector3(0.035, 0.02, 0.0)
 		var nudge := create_tween()
 		nudge.tween_property(_camera_rig, "position", Vector3(0.0, CAMERA_CENTER_Y, 0.0), 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _persist_current_run() -> void:
+	if _grid == null or _grid.remaining_count() <= 0:
+		return
+	SaveManager.save_arrow_hunt_run(_level_index, _grid.removed_ids_sorted(), _move_count, _zen_mode, _is_daily_run, _daily_date_key)
 
 
 func _play_blocked_bounce(arrow: SurfaceArrow, sweep: Dictionary) -> void:

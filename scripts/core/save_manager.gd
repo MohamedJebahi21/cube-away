@@ -32,6 +32,7 @@ const KEY_DAILY_CHALLENGE_DATE := "daily_challenge_date"
 const KEY_DAILY_CHALLENGE_LEVEL := "daily_challenge_level"
 const KEY_ARROW_HUNT_UNLOCKED_LEVEL := "arrow_hunt_unlocked_level"
 const SECTION_ARROW_HUNT := "arrow_hunt"
+const SECTION_ARROW_HUNT_RUN := "arrow_hunt_run"
 const KEY_ARROW_HUNT_ZEN := "arrow_hunt_zen_mode"
 const KEY_ARROW_HUNT_LAST_CLEAR_ZEN := "last_clear_was_zen"
 const KEY_ARROW_HUNT_SKIN := "arrow_hunt_skin"
@@ -128,6 +129,47 @@ static func save_arrow_hunt_progress(unlocked_level: int) -> void:
 	var config := _load_config()
 	config.set_value(SECTION_GAME, KEY_ARROW_HUNT_UNLOCKED_LEVEL, maxi(0, unlocked_level))
 	_save_config(config, "Arrow Hunt progress")
+
+
+## Persists the deterministic level identity and removed IDs for an active run.
+static func save_arrow_hunt_run(level_index: int, removed_ids: Array[int], move_count: int, zen_mode: bool, is_daily: bool = false, daily_date: String = "") -> void:
+	var config := _load_config()
+	config.set_value(SECTION_ARROW_HUNT_RUN, "level_index", maxi(0, level_index))
+	config.set_value(SECTION_ARROW_HUNT_RUN, "removed_ids", removed_ids.duplicate())
+	config.set_value(SECTION_ARROW_HUNT_RUN, "move_count", maxi(0, move_count))
+	config.set_value(SECTION_ARROW_HUNT_RUN, "zen_mode", zen_mode)
+	config.set_value(SECTION_ARROW_HUNT_RUN, "is_daily", is_daily)
+	config.set_value(SECTION_ARROW_HUNT_RUN, "daily_date", daily_date if is_daily else "")
+	_save_config(config, "Arrow Hunt run")
+
+
+static func load_arrow_hunt_run() -> Dictionary:
+	var config := _load_config()
+	if not config.has_section(SECTION_ARROW_HUNT_RUN):
+		return {}
+	var level_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "level_index", -1)
+	var removed_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "removed_ids", [])
+	var moves_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "move_count", -1)
+	var zen_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "zen_mode", true)
+	var daily_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "is_daily", false)
+	var date_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "daily_date", "")
+	if typeof(level_value) != TYPE_INT or typeof(removed_value) != TYPE_ARRAY or typeof(moves_value) != TYPE_INT or typeof(zen_value) != TYPE_BOOL or typeof(daily_value) != TYPE_BOOL or typeof(date_value) != TYPE_STRING:
+		clear_arrow_hunt_run()
+		return {}
+	var removed_ids: Array[int] = []
+	for value in removed_value:
+		if typeof(value) != TYPE_INT or value < 0 or removed_ids.has(value):
+			clear_arrow_hunt_run()
+			return {}
+		removed_ids.append(value)
+	return {"level_index": maxi(0, level_value), "removed_ids": removed_ids, "move_count": maxi(0, moves_value), "zen_mode": zen_value, "is_daily": daily_value, "daily_date": date_value}
+
+
+static func clear_arrow_hunt_run() -> void:
+	var config := _load_config()
+	if config.has_section(SECTION_ARROW_HUNT_RUN):
+		config.erase_section(SECTION_ARROW_HUNT_RUN)
+		_save_config(config, "Arrow Hunt run cleanup")
 
 
 static func record_arrow_hunt_result(level_index: int, stars: int, was_zen: bool = false) -> int:
