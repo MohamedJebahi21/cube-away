@@ -84,9 +84,16 @@ func _ready() -> void:
 	_hud.next_requested.connect(_next_level)
 	_hud.zen_mode_toggled.connect(_set_zen_mode)
 	_hud.style_selected.connect(_set_skin)
+	_hud.tutorial_completed.connect(_on_tutorial_completed)
 	_hud.set_style_progress(_total_stars, _selected_skin)
 	_load_level()
 	_build_flying_view_pool()
+	if not bool(progress.get("arrow_hunt_tutorial_completed", false)):
+		_hud.show_first_run_tutorial()
+
+
+func _on_tutorial_completed() -> void:
+	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_TUTORIAL_COMPLETED, true)
 
 
 func _process(delta: float) -> void:

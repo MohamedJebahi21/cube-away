@@ -52,7 +52,7 @@ There are no project autoload singletons. `SaveManager`, catalogs and data helpe
 
 ### Scene routes
 
-`project.godot` starts `scenes/home_menu.tscn`. `HomeMenu` launches:
+`project.godot` starts `scenes/home_menu.tscn`. `HomeMenu` presents Arrow Hunt as the primary PLAY card, Classic Blocks as the secondary campaign card, and the daily puzzle. It launches:
 
 - `scenes/main.tscn` for campaign, daily puzzle, and 6-SIDE demonstrations.
 - `scenes/arrow_hunt.tscn` for the separate Arrow Hunt game mode.
@@ -75,6 +75,7 @@ HomeMenu → Main/GameManager
 - `TapOrbitInput` distinguishes native touch or mouse tap/drag/pinch and emits screen positions. `GameManager` raycasts the camera into a pickable cube, then passes its logical cell to `Board`.
 - Daily mode reuses campaign rules and an already unlocked level selected for the date; it preserves the campaign's current level.
 - 6-SIDE demos reuse the campaign board/rule family with hand-authored demo content and separate completion/tutorial state.
+- The former 6-SIDE picker is not exposed in the player HUD. Arrow Hunt presents a first-run tutorial for rotation, free arrows, blockers, and hints.
 
 ### Arrow Hunt path
 

@@ -71,7 +71,6 @@ func _ready() -> void:
 	_hud.performance_debug_toggled.connect(_on_performance_debug_toggled)
 	_hud.hint_pressed.connect(_on_hint_pressed)
 	_hud.daily_share_pressed.connect(_on_daily_share_pressed)
-	_hud.multi_face_mode_pressed.connect(_on_multi_face_mode_pressed)
 	_hud.multi_face_demo_selected.connect(_on_multi_face_demo_selected)
 	_hud.multi_face_tutorial_completed.connect(_on_multi_face_tutorial_completed)
 	_hud.arrow_hunt_pressed.connect(_on_arrow_hunt_pressed)

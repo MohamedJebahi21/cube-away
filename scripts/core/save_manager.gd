@@ -19,6 +19,7 @@ const KEY_REDUCED_MOTION := "reduced_motion_enabled"
 const KEY_HIGH_CONTRAST_PALETTE := "high_contrast_palette_enabled"
 const KEY_LARGE_TEXT := "large_text_enabled"
 const KEY_TUTORIAL_COMPLETED := "tutorial_completed"
+const KEY_ARROW_HUNT_TUTORIAL_COMPLETED := "arrow_hunt_tutorial_completed"
 const SECTION_RECORDS := "records"
 const KEY_UNIQUE_LEVELS := "unique_campaign_levels"
 const KEY_TOTAL_CLEARS := "total_clears"
@@ -62,6 +63,7 @@ static func load_progress() -> Dictionary:
 	var high_contrast_value: Variant = config.get_value(SECTION_SETTINGS, KEY_HIGH_CONTRAST_PALETTE, false)
 	var large_text_value: Variant = config.get_value(SECTION_SETTINGS, KEY_LARGE_TEXT, false)
 	var tutorial_completed_value: Variant = config.get_value(SECTION_SETTINGS, KEY_TUTORIAL_COMPLETED, false)
+	var arrow_tutorial_completed_value: Variant = config.get_value(SECTION_SETTINGS, KEY_ARROW_HUNT_TUTORIAL_COMPLETED, false)
 	var arrow_hunt_unlocked_value: Variant = config.get_value(SECTION_GAME, KEY_ARROW_HUNT_UNLOCKED_LEVEL, 0)
 	var arrow_hunt_stars: Array[int] = []
 	var arrow_hunt_total_stars := 0
@@ -89,6 +91,7 @@ static func load_progress() -> Dictionary:
 		"high_contrast_palette_enabled": high_contrast_value if typeof(high_contrast_value) == TYPE_BOOL else false,
 		"large_text_enabled": large_text_value if typeof(large_text_value) == TYPE_BOOL else false,
 		"tutorial_completed": tutorial_completed_value if typeof(tutorial_completed_value) == TYPE_BOOL else false,
+		"arrow_hunt_tutorial_completed": arrow_tutorial_completed_value if typeof(arrow_tutorial_completed_value) == TYPE_BOOL else false,
 		"arrow_hunt_unlocked_level": clampi(int(arrow_hunt_unlocked_value), 0, ARROW_HUNT_LEVEL_COUNT - 1) if typeof(arrow_hunt_unlocked_value) == TYPE_INT else 0,
 		"arrow_hunt_stars": arrow_hunt_stars,
 		"arrow_hunt_total_stars": arrow_hunt_total_stars,
@@ -229,6 +232,7 @@ static func save_master_volume(value: float) -> void:
 static func save_setting(key: String, value: Variant) -> void:
 	if key != KEY_SOUND and key != KEY_HAPTICS and key != KEY_REDUCED_MOTION \
 		and key != KEY_HIGH_CONTRAST_PALETTE and key != KEY_LARGE_TEXT and key != KEY_TUTORIAL_COMPLETED \
+		and key != KEY_ARROW_HUNT_TUTORIAL_COMPLETED \
 		and key != KEY_ARROW_HUNT_ZEN:
 		push_warning("Ignoring unknown setting key: %s" % key)
 		return
