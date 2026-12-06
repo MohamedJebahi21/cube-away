@@ -318,6 +318,11 @@ static func _save_config(config: ConfigFile, label: String) -> void:
 	config.set_value(SECTION_META, KEY_SCHEMA_VERSION, SCHEMA_VERSION)
 	var target := _active_save_path
 	var temp := target + ".tmp"
+	var absolute_directory := ProjectSettings.globalize_path(target.get_base_dir())
+	var make_directory_err := DirAccess.make_dir_recursive_absolute(absolute_directory)
+	if make_directory_err != OK and make_directory_err != ERR_ALREADY_EXISTS:
+		push_error("Could not create the save directory for %s: %s" % [label, error_string(make_directory_err)])
+		return
 	var err := config.save(temp)
 	if err != OK:
 		push_error("Could not save %s: %s" % [label, error_string(err)])
