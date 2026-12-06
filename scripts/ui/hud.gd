@@ -32,6 +32,9 @@ signal home_menu_pressed
 signal multi_face_tutorial_completed
 signal multi_face_demo_selected(demo_index: int)
 signal multi_face_picker_closed
+signal volume_pressed
+signal leave_confirmed
+signal leave_cancelled
 
 const PANEL_COLOR := UI_PALETTE.SURFACE
 const OVERLAY_PANEL_COLOR := UI_PALETTE.SURFACE_RAISED
@@ -117,6 +120,10 @@ var _performance_metrics_label: Label = null
 var _multi_face_mode_button: Button = null
 var _arrow_hunt_mode_button: Button = null
 var _tutorial_title_label: Label = null
+var _volume_button: Button = null
+var _volume_percent := 80
+var _leave_confirm_root: Control = null
+var _leave_confirm_panel: PanelContainer = null
 var _high_contrast_palette_enabled := false
 var _large_text_enabled := false
 var _tutorial_step := 0
@@ -146,6 +153,7 @@ func _ready() -> void:
 	_build_journal_overlay()
 	_build_accessibility_overlay()
 	_build_tutorial_overlay()
+	_build_leave_confirm()
 	_build_indicator_debug_control()
 	_apply_responsive_layout()
 	get_viewport().size_changed.connect(_apply_responsive_layout)
@@ -169,7 +177,7 @@ func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
 	var overlay_height := maxf(0.0, viewport_size.y - overlay_margin.y)
 	# Modal overlays are full-rect; inset them so centered panels never sit under
 	# a notch, camera cutout or system gesture bar.
-	for overlay in [_complete_root, _level_select_root, _multi_face_picker_root, _journal_root, _accessibility_root, _tutorial_root]:
+	for overlay in [_complete_root, _level_select_root, _multi_face_picker_root, _journal_root, _accessibility_root, _tutorial_root, _leave_confirm_root]:
 		if overlay == null:
 			continue
 		overlay.offset_left = safe_insets.x
@@ -283,10 +291,16 @@ func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
 		var accessibility_panel := _accessibility_root.find_child("AccessibilityPanel", true, false) as Control
 		if accessibility_panel != null:
 			accessibility_panel.custom_minimum_size = Vector2(_fit_overlay_dimension(460.0, overlay_width, 40.0), _fit_overlay_dimension(400.0, overlay_height, 32.0))
-	if _tutorial_root != null:
-		var tutorial_panel := _tutorial_root.find_child("TutorialPanel", true, false) as Control
-		if tutorial_panel != null:
-			tutorial_panel.custom_minimum_size = Vector2(_fit_overlay_dimension(560.0, overlay_width, 40.0), _fit_overlay_dimension(330.0, overlay_height, 32.0))
+	if _indicator_debug_root != null:
+		var debug_panel := _indicator_debug_root.find_child("IndicatorPrototypePanel", true, false) as Control
+		if debug_panel != null:
+			# Never let the debug monitor start off the left edge of a narrow phone.
+			debug_panel.offset_left = -minf(410.0, maxf(0.0, viewport_size.x - 44.0))
+	if _leave_confirm_panel != null:
+		_leave_confirm_panel.custom_minimum_size = Vector2(
+			_fit_overlay_dimension(460.0, overlay_width, 40.0),
+			_fit_overlay_dimension(280.0, overlay_height, 40.0)
+		)
 
 
 func _fit_overlay_dimension(preferred: float, available: float, margin: float) -> float:
@@ -308,10 +322,11 @@ func _build_indicator_debug_control() -> void:
 	panel.anchor_top = 1.0
 	panel.anchor_right = 1.0
 	panel.anchor_bottom = 1.0
+	# Sit above the bottom-left instruction panel instead of covering it.
 	panel.offset_left = -410.0
-	panel.offset_top = -86.0
+	panel.offset_top = -150.0
 	panel.offset_right = -22.0
-	panel.offset_bottom = -18.0
+	panel.offset_bottom = -82.0
 	panel.add_theme_stylebox_override("panel", _panel_style(PANEL_COLOR, 10))
 	_indicator_debug_root.add_child(panel)
 	_gameplay_input_regions.append(panel)
@@ -540,7 +555,7 @@ func is_complete_visible() -> bool:
 ## Modal roots own the whole viewport; outside modals, only the top-bar controls
 ## block board gestures, leaving the instruction area and open board available.
 func blocks_gameplay_input_at(screen_position: Vector2) -> bool:
-	for overlay in [_complete_root, _level_select_root, _multi_face_picker_root, _journal_root, _accessibility_root, _tutorial_root]:
+	for overlay in [_complete_root, _level_select_root, _multi_face_picker_root, _journal_root, _accessibility_root, _tutorial_root, _leave_confirm_root]:
 		if overlay != null and overlay.visible:
 			return true
 	for region in _gameplay_input_regions:
@@ -1213,6 +1228,13 @@ func _build_accessibility_overlay() -> void:
 		large_text_toggled.emit(_large_text_enabled)
 	)
 	content.add_child(_large_text_toggle_button)
+	_volume_button = Button.new()
+	_volume_button.name = "VolumeButton"
+	_volume_button.custom_minimum_size.y = 48
+	_volume_button.focus_mode = Control.FOCUS_ALL
+	_style_button(_volume_button, Color(0.83, 0.90, 0.84, 0.075), TEXT_COLOR)
+	_volume_button.pressed.connect(func() -> void: volume_pressed.emit())
+	content.add_child(_volume_button)
 	_accessible_clear_move_button = Button.new()
 	_accessible_clear_move_button.name = "AccessibleClearMoveButton"
 	_accessible_clear_move_button.text = "Remove a clear-path cube"
@@ -1241,6 +1263,19 @@ func _build_accessibility_overlay() -> void:
 	close.pressed.connect(func() -> void: _accessibility_root.visible = false)
 	content.add_child(close)
 	_update_accessibility_labels()
+
+
+## Percent is the saved master volume, not a temporary UI value.
+func set_volume_percent(percent: int) -> void:
+	_volume_percent = clampi(percent, 0, 100)
+	update_volume_label(_volume_percent)
+
+
+func update_volume_label(percent: int) -> void:
+	_volume_percent = clampi(percent, 0, 100)
+	if _volume_button != null:
+		_volume_button.text = "Master volume: %d%%" % _volume_percent
+		_volume_button.accessibility_name = _volume_button.text
 
 
 func show_accessibility(high_contrast_enabled: bool, large_text_enabled: bool) -> void:
@@ -1278,6 +1313,83 @@ func _apply_large_text_overrides(node: Node) -> void:
 		control.add_theme_font_size_override("font_size", base_size + (3 if _large_text_enabled else 0))
 	for child in node.get_children():
 		_apply_large_text_overrides(child)
+
+
+func _build_leave_confirm() -> void:
+	_leave_confirm_root = Control.new()
+	_leave_confirm_root.name = "LeaveConfirm"
+	_leave_confirm_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_leave_confirm_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_leave_confirm_root.visible = false
+	add_child(_leave_confirm_root)
+	var dim := ColorRect.new()
+	dim.color = Color(OVERLAY_DIM, 0.86)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_leave_confirm_root.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_leave_confirm_root.add_child(center)
+	_leave_confirm_panel = PanelContainer.new()
+	_leave_confirm_panel.name = "LeaveConfirmPanel"
+	_leave_confirm_panel.custom_minimum_size = Vector2(460, 280)
+	_leave_confirm_panel.add_theme_stylebox_override("panel", _panel_style(OVERLAY_PANEL_COLOR, 18))
+	center.add_child(_leave_confirm_panel)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 14)
+	_leave_confirm_panel.add_child(content)
+	var title := Label.new()
+	title.text = "LEAVE THIS LEVEL?"
+	title.add_theme_color_override("font_color", ACCENT)
+	title.add_theme_font_size_override("font_size", 22)
+	content.add_child(title)
+	var body := Label.new()
+	body.text = "This board is not saved. Your campaign position is kept, but any cubes you already cleared will come back."
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_theme_color_override("font_color", MUTED_TEXT)
+	body.add_theme_font_size_override("font_size", 15)
+	content.add_child(body)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 10)
+	content.add_child(buttons)
+	var stay := Button.new()
+	stay.name = "StayButton"
+	stay.text = "Keep playing"
+	stay.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stay.custom_minimum_size.y = 48
+	stay.focus_mode = Control.FOCUS_ALL
+	_style_button(stay, Color(0.83, 0.90, 0.84, 0.10), TEXT_COLOR)
+	stay.pressed.connect(func() -> void: leave_cancelled.emit())
+	buttons.add_child(stay)
+	var leave := Button.new()
+	leave.name = "LeaveButton"
+	leave.text = "Leave level"
+	leave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	leave.custom_minimum_size.y = 48
+	leave.focus_mode = Control.FOCUS_ALL
+	_style_button(leave, WARNING, Color.WHITE)
+	leave.pressed.connect(func() -> void: leave_confirmed.emit())
+	buttons.add_child(leave)
+
+
+func show_leave_confirm() -> void:
+	if _leave_confirm_root == null:
+		return
+	_leave_confirm_root.visible = true
+	_apply_large_text_overrides(_leave_confirm_root)
+	var stay := _leave_confirm_root.find_child("StayButton", true, false) as Button
+	if stay != null:
+		stay.grab_focus()
+
+
+func hide_leave_confirm() -> void:
+	if _leave_confirm_root != null:
+		_leave_confirm_root.visible = false
+
+
+func is_leave_confirm_visible() -> bool:
+	return _leave_confirm_root != null and _leave_confirm_root.visible
 
 
 func _build_tutorial_overlay() -> void:
@@ -1397,14 +1509,15 @@ func show_journal(daily_level_index: int, stats: Dictionary, today_complete: boo
 		date_key,
 		definition.cubes.size() if definition != null else 0,
 		definition.difficulty_name if definition != null else "",
-		"\nAlready completed today. Replay any time." if today_complete else "\nNo timer, streak, or penalty. Play whenever you like.",
+		"\nAlready completed today. Replay any time." if today_complete else "\nNo timer and no penalty. Daily streaks are tracked locally.",
 	]
 	_daily_play_button.text = "Replay Today’s Puzzle" if today_complete else "Play Today’s Puzzle"
 	_daily_share_button.visible = today_complete
-	_journal_stats_label.text = "%d / %d campaign levels   ·   %d daily puzzles\n%d cubes cleared   ·   %d total clears" % [
+	_journal_stats_label.text = "%d / %d campaign levels   ·   %d daily puzzles   ·   %d-day streak\n%d cubes cleared   ·   %d total clears" % [
 		int(stats.get("unique_campaign_clears", 0)),
 		LevelCatalog.get_level_count(),
 		int(stats.get("daily_clears", 0)),
+		int(stats.get("daily_streak", 0)),
 		int(stats.get("cubes_removed", 0)),
 		int(stats.get("total_clears", 0)),
 	]

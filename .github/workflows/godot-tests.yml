@@ -1,0 +1,40 @@
+name: Godot checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: "4.7.2"
+    steps:
+      - name: Check out the project
+        uses: actions/checkout@v4
+
+      - name: Download Godot
+        run: |
+          curl -fsSL -o godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+
+      - name: Import project resources
+        run: ./godot --headless --path . --editor --quit-after 200
+
+      - name: Unit, campaign and save tests
+        run: ./godot --headless --path . --script res://tests/run_tests.gd
+
+      - name: Gameplay smoke test
+        run: ./godot --headless --path . --script res://tests/smoke_gameplay.gd
+
+      - name: Gesture tests
+        run: ./godot --headless --path . --script res://tests/test_gestures.gd
+
+      - name: Tap stress test
+        run: ./godot --headless --path . --script res://tests/test_tap_stress.gd
+
+      - name: Scene integrity and layout guardrail
+        run: ./godot --headless --path . --script res://tests/test_scene_integrity.gd

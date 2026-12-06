@@ -21,6 +21,14 @@ static func run() -> Array[String]:
 	_check(failures, ten.has("first_clear") and ten.has("ten_clears") and not ten.has("twenty_five"), "campaign milestones unlock at unique clear thresholds")
 	var daily := PlayerRecords.unlocked_achievements({"daily_clears": 1})
 	_check(failures, daily.has("daily_first"), "daily milestone unlocks from a completed optional puzzle")
+	_check(failures, PlayerRecords.streak_after(0, "", "2026-12-01") == 1, "the first daily clear starts a one-day streak")
+	_check(failures, PlayerRecords.streak_after(3, "2026-12-01", "2026-12-02") == 4, "a consecutive daily clear extends the streak")
+	_check(failures, PlayerRecords.streak_after(3, "2026-12-01", "2026-12-01") == 3, "replaying the same daily keeps the streak")
+	_check(failures, PlayerRecords.streak_after(4, "2026-12-01", "2026-12-03") == 1, "a missed day restarts the streak")
+	var streak_week := PlayerRecords.unlocked_achievements({"daily_clears": 8, "daily_streak": 7})
+	_check(failures, streak_week.has("daily_streak_7"), "the seven-day daily streak milestone unlocks")
+	var streak_share := PlayerRecords.daily_share_text("2026-12-01", 4, 6)
+	_check(failures, streak_share.contains("6-day daily streak"), "the daily share text can mention the streak")
 	var fresh_settings := SaveManager.load_progress()
 	_check(failures, not fresh_settings.get("reduced_motion_enabled", true), "reduced motion disabled by default when missing")
 	_check(failures, not fresh_settings.get("high_contrast_palette_enabled", true), "accessible palette defaults off when absent")
@@ -31,6 +39,11 @@ static func run() -> Array[String]:
 	SaveManager.save_setting(SaveManager.KEY_LARGE_TEXT, true)
 	_check(failures, SaveManager.load_progress().get("high_contrast_palette_enabled", false), "accessible palette preference persists")
 	_check(failures, SaveManager.load_progress().get("large_text_enabled", false), "larger text preference persists")
+	_check(failures, is_equal_approx(float(SaveManager.load_progress().get("master_volume", -1.0)), SaveManager.DEFAULT_MASTER_VOLUME), "master volume defaults to the documented level")
+	SaveManager.save_master_volume(0.35)
+	_check(failures, is_equal_approx(float(SaveManager.load_progress().get("master_volume", -1.0)), 0.35), "master volume saves and reloads")
+	SaveManager.save_master_volume(2.0)
+	_check(failures, is_equal_approx(float(SaveManager.load_progress().get("master_volume", -1.0)), 1.0), "master volume is clamped on save")
 	return failures
 
 

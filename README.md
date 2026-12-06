@@ -142,5 +142,32 @@ publication. To export without persisting signing secrets in the tracked preset,
 | `tests/` | Headless unit, integration, gesture, and stress tests |
 | `docs/PUZZLE_RULES.md` | Authoritative puzzle and campaign specification |
 
+## Automated checks
+
+Run the focused suite first, then the structural and runtime checks:
+
+```sh
+godot --headless --path . --script res://tests/run_tests.gd
+godot --headless --path . --script res://tests/smoke_gameplay.gd
+godot --headless --path . --script res://tests/test_gestures.gd
+godot --headless --path . --script res://tests/test_tap_stress.gd
+godot --headless --path . --script res://tests/test_scene_integrity.gd
+```
+
+`test_scene_integrity.gd` loads every script and scene and checks the three entry
+scenes at 360×640, 720×1280 and 1280×720, so a HUD control pushed off a narrow
+screen fails the build. `.github/workflows/godot-tests.yml` runs the same set on
+push and pull request.
+
+Capture the layouts for visual review (windowed, not `--headless`):
+
+```sh
+godot --path . --script res://tests/capture_layouts.gd
+```
+
+Images land in the Git-ignored `artifacts/layout-check/`. Before a release build,
+run `python scripts/release/preflight.py`; it reports repository-side blockers and
+never prints signing secrets.
+
 For the current system map, module boundaries, AI-agent instructions, and documentation
 index, start with [AGENTS.md](AGENTS.md) and [docs/AI_TOOL_GUIDE.md](docs/AI_TOOL_GUIDE.md).

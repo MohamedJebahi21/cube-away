@@ -31,6 +31,10 @@ const KEY_ARROW_HUNT_UNLOCKED_LEVEL := "arrow_hunt_unlocked_level"
 const SECTION_ARROW_HUNT := "arrow_hunt"
 const KEY_ARROW_HUNT_ZEN := "arrow_hunt_zen_mode"
 const KEY_ARROW_HUNT_SKIN := "arrow_hunt_skin"
+const KEY_MASTER_VOLUME := "master_volume"
+const DEFAULT_MASTER_VOLUME := 0.8
+const KEY_DAILY_STREAK := "daily_streak"
+const KEY_DAILY_STREAK_DATE := "daily_streak_date"
 const ARROW_HUNT_LEVEL_COUNT := 36
 const ARROW_HUNT_SKIN_UNLOCKS: Array[int] = [0, 5, 20, 45]
 
@@ -66,6 +70,8 @@ static func load_progress() -> Dictionary:
 		arrow_hunt_stars.append(safe_stars)
 		arrow_hunt_total_stars += safe_stars
 	var zen_value: Variant = config.get_value(SECTION_SETTINGS, KEY_ARROW_HUNT_ZEN, true)
+	var volume_value: Variant = config.get_value(SECTION_SETTINGS, KEY_MASTER_VOLUME, DEFAULT_MASTER_VOLUME)
+	var streak_value: Variant = config.get_value(SECTION_RECORDS, KEY_DAILY_STREAK, 0)
 	var skin_value: Variant = config.get_value(SECTION_ARROW_HUNT, KEY_ARROW_HUNT_SKIN, 0)
 	var selected_skin := clampi(int(skin_value), 0, ARROW_HUNT_SKIN_UNLOCKS.size() - 1) if typeof(skin_value) == TYPE_INT else 0
 	while selected_skin > 0 and arrow_hunt_total_stars < ARROW_HUNT_SKIN_UNLOCKS[selected_skin]:
@@ -86,6 +92,8 @@ static func load_progress() -> Dictionary:
 		"arrow_hunt_total_stars": arrow_hunt_total_stars,
 		"arrow_hunt_zen_mode": zen_value if typeof(zen_value) == TYPE_BOOL else true,
 		"arrow_hunt_skin": selected_skin,
+		"master_volume": clampf(float(volume_value), 0.0, 1.0) if typeof(volume_value) in [TYPE_FLOAT, TYPE_INT] else DEFAULT_MASTER_VOLUME,
+		"daily_streak": _safe_nonnegative_int(streak_value),
 	}
 
 
@@ -141,6 +149,7 @@ static func player_stats() -> Dictionary:
 		"total_clears": _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_TOTAL_CLEARS, 0)),
 		"cubes_removed": _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_CUBES_REMOVED, 0)),
 		"daily_clears": _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_DAILY_CLEARS, 0)),
+		"daily_streak": _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_DAILY_STREAK, 0)),
 		"unique_levels": unique_levels,
 	}
 	stats["achievements"] = PlayerRecords.unlocked_achievements(stats)
@@ -190,6 +199,10 @@ static func record_completion(level_index: int, cube_count: int, is_daily: bool 
 		if last_date != completion_date:
 			config.set_value(SECTION_RECORDS, KEY_DAILY_CLEARS, _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_DAILY_CLEARS, 0)) + 1)
 			config.set_value(SECTION_RECORDS, KEY_LAST_DAILY_DATE, completion_date)
+			var previous_streak := _safe_nonnegative_int(config.get_value(SECTION_RECORDS, KEY_DAILY_STREAK, 0))
+			var streak_date := str(config.get_value(SECTION_RECORDS, KEY_DAILY_STREAK_DATE, ""))
+			config.set_value(SECTION_RECORDS, KEY_DAILY_STREAK, PlayerRecords.streak_after(previous_streak, streak_date, completion_date))
+			config.set_value(SECTION_RECORDS, KEY_DAILY_STREAK_DATE, completion_date)
 	_save_config(config, "player records")
 	var after := player_stats()
 	var unlocked_before := PlayerRecords.unlocked_achievements(before)
@@ -199,6 +212,14 @@ static func record_completion(level_index: int, cube_count: int, is_daily: bool 
 		if not unlocked_before.has(achievement_id):
 			newly_unlocked.append(achievement_id)
 	return newly_unlocked
+
+
+## Volume is a float, so it has its own setter instead of the boolean-only
+## save_setting() whitelist.
+static func save_master_volume(value: float) -> void:
+	var config := _load_config()
+	config.set_value(SECTION_SETTINGS, KEY_MASTER_VOLUME, clampf(value, 0.0, 1.0))
+	_save_config(config, "master volume")
 
 
 static func save_setting(key: String, value: Variant) -> void:
@@ -232,12 +253,16 @@ static func clear_test_storage_path() -> void:
 static func _load_config() -> ConfigFile:
 	var config := ConfigFile.new()
 	var err := config.load(_active_save_path)
-	if err == ERR_FILE_NOT_FOUND:
+	# A crash between the backup rotation and the rename of the temporary file
+	# leaves no primary but an intact backup. Recover from it instead of
+	# resetting to defaults; a fresh install has neither file and stays quiet.
+	if err == ERR_FILE_NOT_FOUND and not FileAccess.file_exists(_backup_path()):
 		return config
 	# Some damaged files parse as an empty config without an error; a real save
 	# always has at least one section, so an empty non-empty file is treated as
 	# damaged rather than as a fresh install.
 	if err == OK and (not config.get_sections().is_empty() or _file_is_empty(_active_save_path)):
+		_migrate_if_needed(config)
 		return config
 	# A damaged file must not silently reset progression to defaults.
 	push_warning("Save file %s could not be read (%s); trying the backup."
@@ -245,6 +270,7 @@ static func _load_config() -> ConfigFile:
 	var backup := ConfigFile.new()
 	var backup_err := backup.load(_backup_path())
 	if backup_err == OK:
+		_migrate_if_needed(backup)
 		push_warning("Recovered progress from %s." % _backup_path())
 		# Repair the primary now, so the next save does not rotate the damaged
 		# file over the only readable copy.
@@ -254,6 +280,23 @@ static func _load_config() -> ConfigFile:
 		return backup
 	push_error("No readable save or backup at %s; using defaults." % _active_save_path)
 	return ConfigFile.new()
+
+
+## Forward-only save migrations. A save written by a newer build is left
+## untouched rather than guessed at or reset.
+static func _migrate_if_needed(config: ConfigFile) -> void:
+	var raw_version: Variant = config.get_value(SECTION_META, KEY_SCHEMA_VERSION, 0)
+	var version := int(raw_version) if typeof(raw_version) == TYPE_INT else 0
+	if version > SCHEMA_VERSION:
+		push_warning("Save schema version %d is newer than this build (%d); leaving it untouched."
+			% [version, SCHEMA_VERSION])
+		return
+	if version == SCHEMA_VERSION:
+		return
+	# Version 0 saves predate the meta section. No key has been renamed yet, so
+	# stamping the current version is the whole migration and the next save
+	# persists it.
+	config.set_value(SECTION_META, KEY_SCHEMA_VERSION, SCHEMA_VERSION)
 
 
 static func _backup_path() -> String:

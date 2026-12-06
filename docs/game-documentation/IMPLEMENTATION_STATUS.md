@@ -52,3 +52,26 @@ Status reflects source inspection and recorded QA through 2026-12-03. The automa
 ## Known discrepancies in existing documentation/comments
 
 Some older audit text predates the current source. Existing comments in `Directions` describe camera-projected badge helpers, but current `CubeView` uses fixed `badge_yaw()`. This knowledge base follows current executable source and tests.
+
+## Follow-up implementation (2026-12-06)
+
+Source changes and automated checks added after the 2026-12-06 audit. No item
+below has been re-verified on a physical Android device.
+
+| Area | State | Evidence and limit |
+|---|---|---|
+| Cube-removal effect pool | **Fixed** | `Board._clear_views()` previously freed the `RemovalEffectPool` on the first level build, so the burst particles never played. It now frees only `CubeView` children. Verified with a probe (pool valid, removal emits one burst) and the smoke suite. |
+| Save recovery with a missing primary | **Fixed** | A process kill between backup rotation and the temporary rename leaves no primary and an intact `.bak`; the loader now recovers from it instead of resetting. `TestSaveDurability` covers the interruption case. |
+| Save schema migration | **Implemented in source** | `meta/schema_version` is read on load. Legacy (version 0) saves keep their data and are stamped on the next save; a save from a newer build is left untouched and warned about. |
+| Android auto-backup | **Enabled in both presets** | `user_data_backup/allow=true`, so platform backup can restore local progress. The Play Data safety declaration must match this. |
+| Daily streak | **Implemented locally** | `daily_streak` and `daily_streak_date` update on the first daily clear of a date; a missed day restarts at one. The 7-day milestone, journal line and share text use it. |
+| Master volume and audio focus | **Implemented in source** | Four volume steps in the accessibility sheet, persisted as `settings/master_volume`, applied to the Master bus. Cues stop on `APPLICATION_PAUSED` / `FOCUS_OUT`. There is still no music. |
+| Leave-level confirmation | **Implemented in source** | Back during a campaign level opens a confirm panel instead of silently discarding the board; daily and multi-face modes still return directly. Not device-verified. |
+| Zen star award | **Fixed** | Zen clears award one star instead of three, so skins still require Challenge-mode clears. |
+| First-move guidance | **Implemented in source** | Closing the first-run tutorial on campaign level 1 triggers the existing hint pulse and copy instead of leaving the player to guess. |
+| Reduced-motion coverage | **Extended** | The sky colour tween is skipped when reduced motion is on, in addition to the existing animation and particle gates. |
+| Home-menu accessibility | **Improved** | Progress labels use the body colour instead of the accent, compact layouts keep the bottom controls on screen at 360×640, and disabled policy/privacy styling is legible. |
+| Layout guardrail | **Implemented** | `tests/test_scene_integrity.gd` loads every script and scene, then checks the three entry scenes at 360×640, 720×1280 and 1280×720 for on-screen, tappable buttons. It found and now covers the 360×640 menu overflow. |
+| CI | **Added** | `.github/workflows/godot-tests.yml` runs the unit, smoke, gesture, tap-stress and scene-integrity checks on push and pull request. It has not been executed on GitHub yet. |
+| Release preflight | **Added** | `python scripts/release/preflight.py` reports repository-side blockers. It currently fails only on the missing public privacy policy URL. |
+| Localization | **Foundation only** | `scripts/release/ui_strings_report.py` inventories 124 UI strings into `build/ui_strings.csv`; see `docs/LOCALIZATION.md`. No locale is translated. |
