@@ -2,6 +2,8 @@
 
 Status: local preparation only. Nothing has been uploaded or published.
 
+Repository preflight run on 2026-12-06 found the Android release preset, version, ABI, and store artwork valid. The only repository-side blocker is the intentionally blank public HTTPS privacy-policy URL.
+
 ## Project readiness
 
 | Area | Current state |

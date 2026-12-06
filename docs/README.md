@@ -31,6 +31,6 @@ Use this page to choose the current source of truth. Older audit and reconstruct
 
 ## Historical records
 
-`project-reconstruction/`, phase reports, and dated visual-validation artifacts preserve the reasoning and evidence from earlier work. Treat their results as snapshots, not a claim that the current working tree was rerun or re-profiled.
+`project-reconstruction/`, phase reports, and dated visual-validation artifacts preserve the reasoning and evidence from earlier work. Some use the former product name or Android application ID because they describe that dated build. Treat their results as snapshots, not a claim that the current working tree was rerun or re-profiled.
 
 The dated [codebase audit](CODEBASE_AUDIT.md), [final technical report](FINAL_TECHNICAL_REPORT.md), [technical audit](game-documentation/TECHNICAL_AUDIT.md), and Arrow Hunt design/TODO documents also contain historical findings or design targets. Their headers point to current source documents where a later change superseded them.

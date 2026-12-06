@@ -18,6 +18,8 @@
 | Arrow Hunt move count and run mode | `ArrowHuntMode` | Persisted with the active run; restored on relaunch. Camera orientation and gesture positions remain transient |
 | Arrow Hunt unlocked level, stars, Zen preference, selected style | `SaveManager` | Saved locally in `user://progress.cfg` |
 
+`project.godot` gives `user://` the stable custom directory name `exit_vector`. On first load, `SaveManager` looks for the previous project-title-based `progress.cfg` (or its backup) and migrates it into the new directory without deleting the original. Android backup is enabled by both export presets; it follows Android platform/account settings and is not a game-operated cloud-sync service.
+
 ## Tap-to-resolution trace
 
 ```mermaid

@@ -28,10 +28,11 @@ Changing the camera never changes an exit direction.
 
 Campaign levels keep the legacy rule mode by default; their definitions, generated
 layouts, solve behavior, and save format remain unchanged. Three hand-authored
-MultiFace demonstrations live in a separate catalog and are launched from the HUD's
-6-SIDE picker. A MultiFace arrow face is exposed in the initial occupancy, and each
-demo must pass level validation and the greedy clearability solver. Demo progress is
-session-only and does not alter campaign progression.
+Three MultiFace demonstrations remain in a separate internal catalog for compatibility
+and rule testing. They are not exposed through the current player-facing menu. A
+MultiFace arrow face is exposed in the initial occupancy, and each demo passes level
+validation and the greedy clearability solver. Demo progress is session-only and does
+not alter campaign progression.
 
 ## Blocking
 
