@@ -11,6 +11,7 @@ static func run() -> Array[String]:
 	_test_tutorials_and_fixtures(failures)
 	_test_arrow_count_bands(failures)
 	_test_projected_tile_sizes(failures)
+	_test_camera_framing(failures)
 	_test_endless_progression(failures)
 	for recipe_index in RECIPE_LEVELS.size():
 		_test_recipe_samples(recipe_index, RECIPE_LEVELS[recipe_index], failures)
@@ -86,6 +87,16 @@ static func _test_projected_tile_sizes(failures: Array[String]) -> void:
 		var level := ArrowHuntGenerator.build_level(level_index)
 		var tile_size := ARROW_FRAMING.projected_tile_size_px(level, Vector2(720, 1280), ARROW_FRAMING.default_orientation())
 		_check(failures, tile_size + 0.5 >= ARROW_FRAMING.TILE_MIN_PIXELS, "level %d projects a tile at least 96 px" % (level_index + 1))
+
+
+static func _test_camera_framing(failures: Array[String]) -> void:
+	print("[Arrow Hunt portrait camera framing]")
+	var level := ArrowHuntGenerator.build_level(0)
+	var orientation: Quaternion = ARROW_FRAMING.default_orientation()
+	var portrait := ARROW_FRAMING.fit_distance(level, Vector2(720, 1280), orientation, 42.0, true)
+	var keep_height := ARROW_FRAMING.fit_distance(level, Vector2(720, 1280), orientation, 42.0, false)
+	_check(failures, not is_equal_approx(portrait, keep_height), "KEEP_WIDTH fit uses the horizontal field of view on portrait screens")
+	_check(failures, is_equal_approx(ARROW_FRAMING.play_area_center_fraction(), 0.5125), "camera target is centered between the gameplay HUD and bottom actions")
 
 
 static func _arrow_count_band(level_number: int) -> Vector2i:

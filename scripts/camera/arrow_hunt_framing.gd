@@ -5,7 +5,7 @@ const FOV_DEGREES := 42.0
 const FIT_FRACTION := 0.85
 const SAFE_WIDTH_FRACTION := 0.92
 const PLAY_AREA_TOP_FRACTION := 0.17
-const PLAY_AREA_BOTTOM_FRACTION := 0.82
+const PLAY_AREA_BOTTOM_FRACTION := 0.855
 const TILE_WIDTH_FRACTION := 1.10
 const TILE_MIN_PIXELS := 96.0
 
@@ -50,14 +50,22 @@ static func shape_bounds_center(shape: ArrowHuntShape) -> Vector3:
 	return (minimum + maximum) * 0.5
 
 
-static func fit_distance(level: ArrowHuntLevel, viewport_size: Vector2, orientation: Quaternion = Quaternion.IDENTITY) -> float:
+static func fit_distance(
+	level: ArrowHuntLevel,
+	viewport_size: Vector2,
+	orientation: Quaternion = Quaternion.IDENTITY,
+	fov_degrees: float = FOV_DEGREES,
+	keep_width: bool = true
+) -> float:
 	if level == null or level.shape == null:
 		return 7.0
 	var safe_width := maxf(1.0, viewport_size.x * SAFE_WIDTH_FRACTION * FIT_FRACTION)
 	var usable_height := maxf(1.0, viewport_size.y * (PLAY_AREA_BOTTOM_FRACTION - PLAY_AREA_TOP_FRACTION) * FIT_FRACTION)
 	var aspect := maxf(0.01, viewport_size.x / maxf(1.0, viewport_size.y))
-	var tan_horizontal := tan(deg_to_rad(FOV_DEGREES * 0.5))
-	var tan_vertical := tan_horizontal / aspect
+	var tan_horizontal := tan(deg_to_rad(fov_degrees * 0.5))
+	var tan_vertical := tan_horizontal / aspect if keep_width else tan_horizontal
+	if not keep_width:
+		tan_horizontal *= aspect
 	var inverse_basis := Basis(orientation).inverse()
 	var half_bounds := shape_bounds_size(level.shape) * 0.5
 	var required_distance := 1.0
@@ -70,16 +78,28 @@ static func fit_distance(level: ArrowHuntLevel, viewport_size: Vector2, orientat
 	return required_distance
 
 
-static func projected_tile_size_px(level: ArrowHuntLevel, viewport_size: Vector2, orientation: Quaternion = Quaternion.IDENTITY) -> float:
+static func play_area_center_fraction() -> float:
+	return (PLAY_AREA_TOP_FRACTION + PLAY_AREA_BOTTOM_FRACTION) * 0.5
+
+
+static func projected_tile_size_px(
+	level: ArrowHuntLevel,
+	viewport_size: Vector2,
+	orientation: Quaternion = Quaternion.IDENTITY,
+	fov_degrees: float = FOV_DEGREES,
+	keep_width: bool = true
+) -> float:
 	if level == null or level.face_regions.is_empty():
 		return 0.0
-	var distance := fit_distance(level, viewport_size, orientation)
+	var distance := fit_distance(level, viewport_size, orientation, fov_degrees, keep_width)
 	var basis := Basis(orientation)
 	var inverse_basis := basis.inverse()
 	var bounds_center := shape_bounds_center(level.shape)
 	var aspect := maxf(0.01, viewport_size.x / maxf(1.0, viewport_size.y))
-	var tan_horizontal := tan(deg_to_rad(FOV_DEGREES * 0.5))
-	var tan_vertical := tan_horizontal / aspect
+	var tan_horizontal := tan(deg_to_rad(fov_degrees * 0.5))
+	var tan_vertical := tan_horizontal / aspect if keep_width else tan_horizontal
+	if not keep_width:
+		tan_horizontal *= aspect
 	var smallest_visible := INF
 	for region in level.face_regions:
 		var normal := region.normal_3d if region.is_faceted else Vector3(region.normal)

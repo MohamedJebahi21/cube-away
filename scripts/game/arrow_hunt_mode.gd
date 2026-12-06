@@ -11,6 +11,7 @@ const SCORING_SCRIPT := preload("res://scripts/core/arrow_hunt_scoring.gd")
 const TOUCH_METRICS := preload("res://scripts/input/touch_metrics.gd")
 const PLAYER_RECORDS := preload("res://scripts/core/player_records.gd")
 const HOME_MENU_SCRIPT := preload("res://scripts/ui/home_menu.gd")
+const ARROW_HUNT_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
 const P := preload("res://ui/theme/palette.gd")
 const CAMERA_CENTER_Y := 5.5
 const CAMERA_SPEED := 0.34
@@ -41,6 +42,7 @@ var _orientation_target := Quaternion.IDENTITY
 var _camera_distance := 12.0
 var _camera_distance_target := 12.0
 var _starting_camera_distance := 12.0
+var _starting_camera_center := Vector3(0.0, CAMERA_CENTER_Y, 0.0)
 var _combo: RemovalComboTracker
 var _audio: AudioManager
 var _effect_pool: Node
@@ -288,31 +290,8 @@ func _load_level(resume_state: Dictionary = {}) -> void:
 		SaveManager.clear_arrow_hunt_run()
 	_renderer.setup(_level, _grid)
 	_renderer.set_skin(_selected_skin)
-	_orientation_target = _default_orientation()
-	var camera_basis := Basis(_orientation_target)
-	var inverse_camera_basis := camera_basis.inverse()
-	var bounds_size := Vector3(_level.shape.dimensions())
-	var half_bounds := bounds_size * 0.5
-	var aspect := get_viewport().get_visible_rect().size.x / maxf(1.0, get_viewport().get_visible_rect().size.y)
-	var locked_tangent := tan(deg_to_rad(_camera.fov * 0.5)) * 0.72
-	var horizontal_tangent := locked_tangent
-	var vertical_tangent := locked_tangent / maxf(aspect, 0.01)
-	if _camera.keep_aspect == Camera3D.KEEP_HEIGHT:
-		vertical_tangent = locked_tangent
-		horizontal_tangent = locked_tangent * aspect
-	var fitted_distance := 7.0
-	for x_sign in [-1.0, 1.0]:
-		for y_sign in [-1.0, 1.0]:
-			for z_sign in [-1.0, 1.0]:
-				var corner := inverse_camera_basis * Vector3(half_bounds.x * x_sign, half_bounds.y * y_sign, half_bounds.z * z_sign)
-				fitted_distance = maxf(fitted_distance, corner.z + absf(corner.y) / maxf(vertical_tangent, 0.01))
-				fitted_distance = maxf(fitted_distance, corner.z + absf(corner.x) / maxf(horizontal_tangent, 0.01))
-	_camera_distance_target = clampf(fitted_distance * 0.62 + 0.6, 7.0, 28.0)
-	_starting_camera_distance = _camera_distance_target
-	_camera_distance = _camera_distance_target
-	_orientation = _orientation_target
-	_camera_rig.quaternion = _orientation
-	_camera.position = Vector3(0.0, 0.0, _camera_distance)
+	_fit_camera_to_play_area()
+	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	set_process(false)
 	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit, _is_daily_run, _daily_date_key, _level.shape.display_name)
 	_hud.set_style_progress(_total_stars, _selected_skin)
@@ -465,7 +444,7 @@ func _complete_level() -> void:
 	if not _reduced_motion:
 		_camera_rig.position += Vector3(0.035, 0.02, 0.0)
 		var nudge := create_tween()
-		nudge.tween_property(_camera_rig, "position", Vector3(0.0, CAMERA_CENTER_Y, 0.0), 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		nudge.tween_property(_camera_rig, "position", _starting_camera_center, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func _persist_current_run() -> void:
@@ -582,9 +561,39 @@ func _set_skin(skin_index: int) -> void:
 
 
 func _reset_view() -> void:
-	_orientation_target = _default_orientation()
-	_camera_distance_target = _starting_camera_distance
+	_fit_camera_to_play_area()
 	set_process(true)
+
+
+func _fit_camera_to_play_area() -> void:
+	_orientation_target = ARROW_HUNT_FRAMING.default_orientation()
+	var viewport_size := get_viewport().get_visible_rect().size
+	_camera_distance_target = ARROW_HUNT_FRAMING.fit_distance(
+		_level,
+		viewport_size,
+		_orientation_target,
+		_camera.fov,
+		_camera.keep_aspect == Camera3D.KEEP_WIDTH
+	)
+	_starting_camera_distance = _camera_distance_target
+	var aspect := maxf(0.01, viewport_size.x / maxf(1.0, viewport_size.y))
+	var tangent := tan(deg_to_rad(_camera.fov * 0.5))
+	var tangent_vertical := tangent / aspect if _camera.keep_aspect == Camera3D.KEEP_WIDTH else tangent
+	var center_offset_y := (ARROW_HUNT_FRAMING.play_area_center_fraction() - 0.5) * 2.0 * _camera_distance_target * tangent_vertical
+	_starting_camera_center = Vector3(0.0, CAMERA_CENTER_Y, 0.0) + Basis(_orientation_target) * Vector3(0.0, center_offset_y, 0.0)
+	_camera_rig.position = _starting_camera_center
+	_camera_rig.quaternion = _orientation_target
+	_orientation = _orientation_target
+	_camera_distance = _camera_distance_target
+	_camera.position = Vector3(0.0, 0.0, _camera_distance)
+
+
+func _on_viewport_size_changed() -> void:
+	_fit_camera_to_play_area()
+	_orientation = _orientation_target
+	_camera_distance = _camera_distance_target
+	_camera_rig.quaternion = _orientation
+	_camera.position = Vector3(0.0, 0.0, _camera_distance)
 
 
 func _set_sound_enabled(enabled: bool) -> void:
@@ -750,4 +759,4 @@ func _clear_dashed_trail(arrow_id: int) -> void:
 
 
 func _default_orientation() -> Quaternion:
-	return Basis.from_euler(Vector3(deg_to_rad(-34.0), deg_to_rad(-32.0), 0.0)).get_rotation_quaternion()
+	return ARROW_HUNT_FRAMING.default_orientation()

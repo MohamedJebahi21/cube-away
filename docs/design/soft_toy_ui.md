@@ -134,8 +134,9 @@ review. Captures are from Godot 4.7.2 on desktop Vulkan, not Android devices.
   accessibility names for the dynamic controls.
 - The home hero reflects the selected palette, and the daily page renders the
   current generated puzzle as a live 3D preview.
-- Arrow Hunt opens at its calculated starting camera angle and distance; the
-  startup transform is applied before processing is disabled. The portrait fit
-  uses Godot's `KEEP_WIDTH` field-of-view behavior.
+- Arrow Hunt frames the exact shape bounds to 85% of the space between the top
+  gameplay HUD and bottom actions. The fit follows the camera's `KEEP_WIDTH`
+  field of view on portrait devices, centers the shape in that play area, and is
+  reused by Reset view and viewport resize handling.
 - Capture-only result samples are generated without touching the user's normal
   `user://progress.cfg` save.
