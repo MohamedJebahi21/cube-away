@@ -97,18 +97,28 @@ static func _apply_arrow_types(level: ArrowHuntLevel) -> void:
 			wrap_arrow_id = arrow.arrow_id
 			break
 		arrow.arrow_type = SurfaceArrow.ArrowType.STANDARD
-	if wrap_arrow_id < 0:
+	if wrap_arrow_id < 0 and level.level_index < 79:
 		return
 	if level.level_index < 79:
 		return
+	var double_arrow_id := -1
 	for arrow_index in range(level.arrows.size() - 1, -1, -1):
 		var arrow := level.arrows[arrow_index]
 		if arrow.arrow_id == wrap_arrow_id:
 			continue
 		arrow.arrow_type = SurfaceArrow.ArrowType.DOUBLE_ENDED
 		if grid.is_free(arrow.arrow_id):
-			return
+			double_arrow_id = arrow.arrow_id
+			break
 		arrow.arrow_type = SurfaceArrow.ArrowType.STANDARD
+	if double_arrow_id >= 0:
+		return
+	# A double-ended arrow only adds an escape route, so it cannot invalidate
+	# the standard arrows' generated clear order even when it is not initially free.
+	for arrow in level.arrows:
+		if arrow.arrow_id != wrap_arrow_id:
+			arrow.arrow_type = SurfaceArrow.ArrowType.DOUBLE_ENDED
+			return
 
 
 static func build_validation_fixtures() -> Array[ArrowHuntLevel]:
@@ -239,13 +249,16 @@ static func _random_outward_direction(region: ArrowFaceRegion, cell: Vector2i, r
 	return outward[rng.randi_range(0, outward.size() - 1)]
 
 static func _target_count(level_index: int) -> int:
-	if level_index < 3:
-		return 36 + level_index * 6
-	if level_index < 20:
-		return 54 + (level_index - 3) * 6
-	if level_index < 36:
-		return mini(ArrowHuntLevel.MAX_ARROWS, 150 + (level_index - 20) * 5)
-	return mini(ArrowHuntLevel.MAX_ARROWS, 230 + (level_index - 36) * 2)
+	var level_number := level_index + 1
+	if level_number <= 5:
+		return 8 + (level_number - 1) * 3
+	if level_number <= 15:
+		return roundi(lerpf(22.0, 45.0, float(level_number - 6) / 9.0))
+	if level_number <= 30:
+		return roundi(lerpf(48.0, 75.0, float(level_number - 16) / 14.0))
+	if level_number <= 36:
+		return 80 + (level_number - 31) * 6
+	return mini(ArrowHuntLevel.MAX_ARROWS, 110 + ceili(float(level_number - 36) / 6.0))
 
 
 static func _recipe_for_level(level_index: int) -> int:
