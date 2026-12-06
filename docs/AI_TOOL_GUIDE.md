@@ -29,8 +29,8 @@ project.godot                 Godot settings; launches the home menu; no autoloa
 export_presets.cfg            Android debug APK and release AAB presets
 scenes/
   home_menu.tscn              Main menu scene
-  main.tscn                   Campaign, daily and 6-SIDE scene
-  arrow_hunt.tscn             Separate Arrow Hunt scene
+  main.tscn                   Classic campaign and 6-SIDE compatibility scene
+  arrow_hunt.tscn             Arrow Hunt campaign and UTC daily scene
   cube.tscn                   Pickable campaign cube scene
   hud.tscn                    Campaign HUD root
 scripts/
@@ -54,10 +54,10 @@ There are no project autoload singletons. `SaveManager`, catalogs and data helpe
 
 `project.godot` starts `scenes/home_menu.tscn`. `HomeMenu` presents Arrow Hunt as the primary PLAY card, Classic Blocks as the secondary campaign card, and the daily puzzle. It launches:
 
-- `scenes/main.tscn` for campaign, daily puzzle, and 6-SIDE demonstrations.
-- `scenes/arrow_hunt.tscn` for the separate Arrow Hunt game mode.
+- `scenes/main.tscn` for Classic Blocks and the internal 6-SIDE demonstrations.
+- `scenes/arrow_hunt.tscn` for Arrow Hunt campaign levels and the daily puzzle.
 
-### Campaign, daily, and 6-SIDE path
+### Campaign and 6-SIDE path
 
 ```text
 HomeMenu → Main/GameManager
@@ -73,7 +73,6 @@ HomeMenu → Main/GameManager
 - `Board` maps cells to cube views and delegates move legality to `PuzzleGrid`. It commits/removes model state before playing view effects.
 - `CubeView` owns cube visuals, picking collider, hover, blocked response, and removal animation. It never decides whether a move is legal.
 - `TapOrbitInput` distinguishes native touch or mouse tap/drag/pinch and emits screen positions. `GameManager` raycasts the camera into a pickable cube, then passes its logical cell to `Board`.
-- Daily mode reuses campaign rules and an already unlocked level selected for the date; it preserves the campaign's current level.
 - 6-SIDE demos reuse the campaign board/rule family with hand-authored demo content and separate completion/tutorial state.
 - The former 6-SIDE picker is not exposed in the player HUD. Arrow Hunt presents a first-run tutorial for rotation, free arrows, blockers, and hints.
 
@@ -91,10 +90,12 @@ HomeMenu → ArrowHuntMode
 
 Arrow Hunt's surface arrows are not `GridCube`s. Keep its model and solver (`ArrowHuntGrid`, `ArrowHuntSolver`) separate from campaign `PuzzleGrid`; only share neutral utilities such as `TouchMetrics` or persistence APIs. The renderer builds batches from the model and must not become a second rules engine. A clear move is selected from `ArrowHuntGrid.free_arrows_sorted()`.
 
+The daily puzzle uses this same Arrow Hunt scene and model. `PlayerRecords.current_date_key()` reads the UTC system date; `PlayerRecords.daily_seed()` derives a deterministic `YYYYMMDD` seed, and `ArrowHuntGenerator.build_daily_level()` builds a fixed medium template independently of campaign progress. Daily completion and the consecutive UTC-day streak are stored locally, and the completion HUD can copy spoiler-free text with the streak.
+
 ## State, saves, and external services
 
 - `SaveManager` stores campaign progress, settings, mode unlocks, and Arrow Hunt progression in local `user://progress.cfg`.
-- `PlayerRecords` records local clear totals, daily results, and achievements. Data is not synced to an account or server.
+- `PlayerRecords` records UTC daily dates, seed inputs, local clear totals, streaks, and achievements. Data is not synced to an account or server.
 - There is no analytics, login, cloud save, ad SDK, or active ad request path in the current source. `AdManager` is a stub; keep ads disabled.
 - The project privacy setting `application/config/privacy_policy_url` is blank. The home-menu policy button is enabled only for an HTTPS URL. The draft policy needs publisher review and publication before a store release.
 - Release preset signing fields are intentionally blank. `scripts/release/export_release.py` stages secrets only in a temporary project copy and expects an external keystore and local Godot/Android export setup.

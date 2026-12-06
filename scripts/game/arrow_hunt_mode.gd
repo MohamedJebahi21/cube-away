@@ -9,6 +9,7 @@ const EFFECT_POOL_SCRIPT := preload("res://scripts/game/removal_effect_pool.gd")
 const AUDIO_SCRIPT := preload("res://scripts/game/audio_manager.gd")
 const SCORING_SCRIPT := preload("res://scripts/core/arrow_hunt_scoring.gd")
 const TOUCH_METRICS := preload("res://scripts/input/touch_metrics.gd")
+const PLAYER_RECORDS := preload("res://scripts/core/player_records.gd")
 const CAMERA_CENTER_Y := 5.5
 const CAMERA_SPEED := 0.34
 const TOUCH_TAP_FALLBACK_PX := 12.0
@@ -23,6 +24,8 @@ const MOVING_ARROW_COLOR := Color("#328BFF")
 @onready var _hud: CanvasLayer = $HUD
 
 var _level_index := 0
+var _is_daily_run := false
+var _daily_date_key := ""
 var _unlocked_level := 0
 var _move_count := 0
 var _move_limit := 0
@@ -62,8 +65,12 @@ func _touch_tap_threshold() -> float:
 
 func _ready() -> void:
 	var progress := SaveManager.load_progress()
+	_is_daily_run = SaveManager.pending_launch_mode == "daily_arrow_hunt"
+	if _is_daily_run:
+		_daily_date_key = PLAYER_RECORDS.current_date_key()
+		SaveManager.pending_launch_mode = ""
 	_unlocked_level = int(progress.get("arrow_hunt_unlocked_level", 0))
-	_zen_mode = bool(progress.get("arrow_hunt_zen_mode", true))
+	_zen_mode = false if _is_daily_run else bool(progress.get("arrow_hunt_zen_mode", true))
 	_total_stars = int(progress.get("arrow_hunt_total_stars", 0))
 	_selected_skin = int(progress.get("arrow_hunt_skin", 0))
 	_level_index = _unlocked_level
@@ -85,6 +92,7 @@ func _ready() -> void:
 	_hud.zen_mode_toggled.connect(_set_zen_mode)
 	_hud.style_selected.connect(_set_skin)
 	_hud.tutorial_completed.connect(_on_tutorial_completed)
+	_hud.daily_share_requested.connect(_on_daily_share_requested)
 	_hud.set_style_progress(_total_stars, _selected_skin)
 	_load_level()
 	_build_flying_view_pool()
@@ -226,7 +234,7 @@ func _orbit(delta: Vector2) -> void:
 func _load_level() -> void:
 	_clear_transient_views()
 	_combo.reset()
-	_level = GENERATOR_SCRIPT.build_level(_level_index)
+	_level = GENERATOR_SCRIPT.build_daily_level(_daily_date_key) if _is_daily_run else GENERATOR_SCRIPT.build_level(_level_index)
 	_move_count = 0
 	_move_limit = SCORING_SCRIPT.move_limit(_level.arrows.size())
 	var validation := _level.validate()
@@ -243,7 +251,7 @@ func _load_level() -> void:
 	_orientation_target = _default_orientation()
 	_orientation = _orientation_target
 	set_process(false)
-	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit)
+	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit, _is_daily_run, _daily_date_key)
 	_hud.set_style_progress(_total_stars, _selected_skin)
 
 
@@ -329,11 +337,15 @@ func _complete_level() -> void:
 	# Zen has no move limit, so it certifies completion only. Awarding three
 	# stars there would unlock every skin without ever playing Challenge mode.
 	var awarded_stars := SCORING_SCRIPT.stars_for_completion(_level.arrows.size(), _move_count, _zen_mode)
-	_total_stars = SaveManager.record_arrow_hunt_result(_level_index, awarded_stars, _zen_mode)
-	_unlocked_level = maxi(_unlocked_level, _level_index + 1)
-	SaveManager.save_arrow_hunt_progress(_unlocked_level)
-	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit)
-	_hud.set_completion(awarded_stars, _total_stars, _zen_mode)
+	var daily_streak := 0
+	if _is_daily_run:
+		daily_streak = SaveManager.record_arrow_hunt_daily_completion(_daily_date_key, _level.arrows.size())
+	else:
+		_total_stars = SaveManager.record_arrow_hunt_result(_level_index, awarded_stars, _zen_mode)
+		_unlocked_level = maxi(_unlocked_level, _level_index + 1)
+		SaveManager.save_arrow_hunt_progress(_unlocked_level)
+	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit, _is_daily_run, _daily_date_key)
+	_hud.set_completion(awarded_stars, _total_stars, _zen_mode, _is_daily_run, daily_streak)
 	_hud.set_style_progress(_total_stars, _selected_skin)
 	_audio.play_complete()
 	if not _reduced_motion:
@@ -410,7 +422,7 @@ func _on_accessible_clear_move_requested() -> void:
 
 
 func _set_zen_mode(enabled: bool) -> void:
-	if _zen_mode == enabled:
+	if _is_daily_run or _zen_mode == enabled:
 		return
 	_zen_mode = enabled
 	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, enabled)
@@ -433,7 +445,7 @@ func _arrow_world_direction(arrow: SurfaceArrow) -> Vector3:
 
 
 func _next_level() -> void:
-	if _level_index + 1 > _unlocked_level:
+	if _is_daily_run or _level_index + 1 > _unlocked_level:
 		return
 	_level_index += 1
 	_combo.reset()
@@ -442,6 +454,14 @@ func _next_level() -> void:
 
 func _return_home() -> void:
 	get_tree().change_scene_to_file("res://scenes/home_menu.tscn")
+
+
+func _on_daily_share_requested() -> void:
+	if not _is_daily_run or not SaveManager.is_daily_complete_today():
+		return
+	var streak := int(SaveManager.load_progress().get("daily_streak", 0))
+	DisplayServer.clipboard_set(PLAYER_RECORDS.daily_share_text(_daily_date_key, 1, streak))
+	_hud.show_daily_share_feedback()
 
 
 func _build_flying_view_pool() -> void:

@@ -1,6 +1,6 @@
 # Implementation Status
 
-Status reflects source inspection and recorded QA through 2026-12-03. The automated test and Android device results listed below were recorded on 2026-12-02 or earlier and predate the latest source edits; they are not a pass for the current working tree. “Verified” means the specific behavior was exercised at the stated revision, not that the current checkout has been exhaustively validated.
+Status reflects source inspection and recorded QA through 2026-12-06. The complete Godot suite passed on 2026-12-06 after the endless generator and UTC daily Arrow Hunt changes, including a scene/HUD check of the daily route. Android device evidence below remains historical and predates the current source. “Verified” applies only to the specific behavior at the stated revision.
 
 | Feature | Status | Evidence and limit |
 |---|---|---|
@@ -11,7 +11,7 @@ Status reflects source inspection and recorded QA through 2026-12-03. The automa
 | Release exporter | **Prepared; signed artifact not created** | `scripts/release/export_release.py` stages signing values in a temporary project copy. No upload key was supplied and no AAB was exported in this task. |
 | Policy link | **UI implemented; release data missing** | Home menu reads `application/config/privacy_policy_url` and enables the link only for HTTPS. The setting remains blank pending a finalized public policy. |
 
-**Current parser-verification caveat:** A Godot 4.7.2 launch reported missing global identifiers for newly added helper scripts and one Arrow Hunt HUD indentation error. The helper references now use explicit `preload()` constants, `TouchMetrics` no longer relies on global-class registration, and the indentation was repaired. The launch has not yet been repeated, so a clean parse is pending.
+**Current verification note:** Godot 4.7.2 loaded the updated project and passed the full suite on 2026-12-06, including scene integrity and the daily Arrow Hunt runtime route. This does not replace physical Android device verification.
 | Cardinal direction data and exit-ray rule | **Fully implemented** | `PuzzleGrid` tests cover directions, first blocker, fixed bounds, off-axis cells, empty cells, and removal result. Campaign gameplay only allows X/Z exits. |
 | Successful cube removal | **Fully implemented** | Grid commit, board signal, count update, fly-out; smoke and 300-tap stress tests verify accounting. |
 | Blocked movement response | **Fully implemented** | Safe distance to first blocker, 0.22 s slide, 0.22 s red arrow hold, 0.24 s return, exact-position and arrow-material tests; physically exercised on Samsung with unchanged count. |
@@ -22,7 +22,7 @@ Status reflects source inspection and recorded QA through 2026-12-03. The automa
 | Directional cues | **Top-face arrows only** | The hybrid side-label/fallback-cue prototype was removed from current source on 2026-12-06. The 2026-12-02 screenshots and measurements below describe that historical prototype only and are not evidence for current builds. |
 | 100-level catalog and level validity | **Fully implemented** | `TestCampaign` validates all 100, uniqueness, increasing cube count, initial free set, and greedy solver completion. Generated levels rotate through ten structural motifs; chapter difficulty and solver checks pass. |
 | Difficulty progression | **Implemented with a proxy** | Labels now derive from solver metrics; human playtesting is still needed to calibrate perceived difficulty. |
-| Optional daily challenge | **Implemented** | A stable local-date puzzle is selected from unlocked levels, can be replayed, returns to the saved campaign position, and offers a spoiler-free copy-to-clipboard result after a clear. No timer, lives, online account, or ad gate. |
+| Optional daily challenge | **Implemented and tested in current run** | Arrow Hunt uses the UTC `YYYYMMDD` date as its deterministic seed and a fixed medium template independent of campaign levels. Daily completion, cleared-arrow total, and consecutive-day streak persist locally. The completion screen copies spoiler-free text with the streak; current-date, idempotency, generation, and live scene/HUD checks pass. No timer, lives, online account, or ad gate. |
 | Achievements and personal stats | **Implemented locally** | Unique campaign clears, total clears, cubes removed, daily completions, and six milestone badges persist in `user://progress.cfg`. |
 | Level selection and unlocks | **Fully implemented** | HUD selector states and smoke-test checks; persisted indices are clamped. |
 | Persistence | **Implemented for campaign indices and settings** | Tests read back and clamp campaign values and verify sound, haptics, reduced motion, high-contrast palette, large text, and tutorial completion settings. Saves record `meta/schema_version` (currently 1), write through a temporary file, keep the previous file as `.bak`, and recover from an unreadable primary file. Partial cube layouts, camera view, and cloud backup are not persisted. |
