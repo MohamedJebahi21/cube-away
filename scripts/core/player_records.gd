@@ -9,6 +9,7 @@ const ACHIEVEMENTS: Array[Dictionary] = [
 	{"id": "fifty_clears", "title": "Halfway There", "description": "Solve 50 different campaign levels."},
 	{"id": "campaign_complete", "title": "Century Club", "description": "Solve all 100 campaign levels."},
 	{"id": "daily_first", "title": "Daily Orbit", "description": "Complete a daily puzzle."},
+	{"id": "daily_streak_7", "title": "Seven Suns", "description": "Complete the daily puzzle 7 days in a row."},
 ]
 
 
@@ -47,8 +48,27 @@ static func daily_level_index(date_key: String, highest_unlocked: int) -> int:
 	return posmod(day * 37 + 11, maxi(1, highest_unlocked + 1))
 
 
-static func daily_share_text(date_key: String, level_number: int) -> String:
-	return "Cube Away · Daily Challenge %s\nLevel %d cleared! Can you solve today’s puzzle?" % [date_key, maxi(1, level_number)]
+## Consecutive-day streak rule. A same-day replay keeps the streak, the next
+## day extends it, and any gap restarts it at one.
+static func streak_after(previous_streak: int, last_date: String, completion_date: String) -> int:
+	var today := day_number(completion_date)
+	var last := day_number(last_date)
+	if today < 0:
+		return maxi(1, previous_streak)
+	if last < 0:
+		return 1
+	if today == last:
+		return maxi(1, previous_streak)
+	if today == last + 1:
+		return maxi(1, previous_streak) + 1
+	return 1
+
+
+static func daily_share_text(date_key: String, level_number: int, streak: int = 0) -> String:
+	var text := "Cube Away · Daily Challenge %s\nLevel %d cleared! Can you solve today’s puzzle?" % [date_key, maxi(1, level_number)]
+	if streak > 1:
+		text += "\n%d-day daily streak." % streak
+	return text
 
 
 static func unlocked_achievements(stats: Dictionary) -> Array[String]:
@@ -66,4 +86,6 @@ static func unlocked_achievements(stats: Dictionary) -> Array[String]:
 		unlocked.append("campaign_complete")
 	if int(stats.get("daily_clears", 0)) >= 1:
 		unlocked.append("daily_first")
+	if int(stats.get("daily_streak", 0)) >= 7:
+		unlocked.append("daily_streak_7")
 	return unlocked

@@ -51,6 +51,9 @@ var _touch_press_msec := 0
 var _mouse_press_msec := 0
 var _reduced_motion := false
 var _hint_view: MeshInstance3D
+# Godot can emulate mouse events from touch. Native touch is authoritative, so
+# ignore the duplicates the same way the campaign input path does.
+var _ignore_mouse_until_msec := 0
 
 
 func _touch_tap_threshold() -> float:
@@ -107,6 +110,7 @@ func _notification(what: int) -> void:
 			_touch_positions.clear()
 			_mouse_down = false
 			_gesture_distance = 0.0
+			_ignore_mouse_until_msec = 0
 
 
 func _handle_back_request() -> void:
@@ -126,11 +130,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		_handle_mouse_button(event as InputEventMouseButton)
 	elif event is InputEventMouseMotion and _mouse_down:
+		if Time.get_ticks_msec() < _ignore_mouse_until_msec:
+			return
 		var motion := event as InputEventMouseMotion
 		_update_drag(motion.position)
 
 
 func _handle_screen_touch(event: InputEventScreenTouch) -> void:
+	_ignore_mouse_until_msec = Time.get_ticks_msec() + 1000
+	get_viewport().set_input_as_handled()
 	var touch_id := event.index
 	if event.pressed:
 		_touch_positions[touch_id] = event.position
@@ -154,6 +162,8 @@ func _handle_screen_touch(event: InputEventScreenTouch) -> void:
 
 
 func _handle_screen_drag(event: InputEventScreenDrag) -> void:
+	_ignore_mouse_until_msec = Time.get_ticks_msec() + 1000
+	get_viewport().set_input_as_handled()
 	var touch_id := event.index
 	if not _touch_positions.has(touch_id):
 		return
@@ -175,6 +185,8 @@ func _handle_screen_drag(event: InputEventScreenDrag) -> void:
 
 
 func _handle_mouse_button(event: InputEventMouseButton) -> void:
+	if Time.get_ticks_msec() < _ignore_mouse_until_msec:
+		return
 	if event.button_index == MOUSE_BUTTON_LEFT:
 		_mouse_down = event.pressed
 		if event.pressed:
@@ -307,7 +319,9 @@ func _finish_free_arrow_animation(flight: MeshInstance3D, arrow_id: int, complet
 
 
 func _complete_level() -> void:
-	var awarded_stars := 3 if _zen_mode else SCORING_SCRIPT.stars_for_moves(_level.arrows.size(), _move_count)
+	# Zen has no move limit, so it certifies completion only. Awarding three
+	# stars there would unlock every skin without ever playing Challenge mode.
+	var awarded_stars := 1 if _zen_mode else SCORING_SCRIPT.stars_for_moves(_level.arrows.size(), _move_count)
 	_total_stars = SaveManager.record_arrow_hunt_result(_level_index, awarded_stars)
 	_unlocked_level = mini(SaveManager.ARROW_HUNT_LEVEL_COUNT - 1, maxi(_unlocked_level, _level_index + 1))
 	SaveManager.save_arrow_hunt_progress(_unlocked_level)

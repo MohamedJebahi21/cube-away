@@ -18,6 +18,9 @@ const TEST_REWARDED_ID := "ca-app-pub-3940256099942544/5224354917"
 const LEVELS_BETWEEN_INTERSTITIALS := 2
 
 var ads_enabled := false # Disabled until developer configures production IDs and enables monetization
+# No provider is integrated, so no verified reward callback exists. Without this
+# flag, enabling ads with a plugin present would leave HINT as a dead control.
+var rewarded_callback_connected := false
 var _levels_completed_since_ad := 0
 var _is_plugin_available := false
 
@@ -41,8 +44,9 @@ func on_level_completed() -> void:
 
 ## Player-initiated opt-in rewarded ad for a hint.
 func request_rewarded_hint() -> void:
-	if not ads_enabled or not _is_plugin_available:
-		# If ads are disabled, grant hint immediately so player is never penalized
+	if not ads_enabled or not _is_plugin_available or not rewarded_callback_connected:
+		# Without a provider that can report a verified reward, grant the hint
+		# immediately instead of leaving the control unresponsive.
 		rewarded_hint_completed.emit()
 		return
 	_show_rewarded()

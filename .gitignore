@@ -15,6 +15,10 @@ build/
 *.keystore
 *.jks
 
+# Python caches from release tooling
+__pycache__/
+*.pyc
+
 # OS noise
 .DS_Store
 Thumbs.db

@@ -261,14 +261,20 @@ static func _compute_center(grid: PuzzleGrid) -> Vector3:
 
 
 func _clear_views() -> void:
+	# Only cube views are rebuilt per level. The removal effect pool is created
+	# once in _ready() and must survive build(), or no removal ever bursts.
 	for child in get_children():
-		if is_instance_valid(child):
+		if child is CubeView and is_instance_valid(child):
 			child.queue_free()
 	_views.clear()
 
 
 func _refresh_face_exposure() -> void:
 	if _grid == null:
+		return
+	# Exposure data only feeds the debug hybrid indicators. Production removals
+	# must not pay for a board-wide scan on every cube they clear.
+	if not _hybrid_indicators_enabled:
 		return
 	for view in _views.values():
 		var cube_view := view as CubeView

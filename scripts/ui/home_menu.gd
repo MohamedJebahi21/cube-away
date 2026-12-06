@@ -24,6 +24,8 @@ var _rules_close_button: Button
 var _scroll_container: ScrollContainer
 var _content_vbox: VBoxContainer
 var _menu_margin: MarginContainer
+var _mode_cards: Array[PanelContainer] = []
+var _daily_card: PanelContainer = null
 var _bottom_controls: GridContainer
 var _base_font_sizes: Dictionary = {}
 var _large_text_enabled := false
@@ -143,6 +145,7 @@ func _build_ui() -> void:
 		true
 	)
 	_content_vbox.add_child(classic_card)
+	_mode_cards.append(classic_card)
 	_classic_progress_label = classic_card.find_child("ProgressLabel", true, false) as Label
 	_classic_progress_bar = classic_card.find_child("ProgressBar", true, false) as ProgressBar
 
@@ -158,11 +161,13 @@ func _build_ui() -> void:
 		false
 	)
 	_content_vbox.add_child(arrow_card)
+	_mode_cards.append(arrow_card)
 	_arrow_progress_label = arrow_card.find_child("ProgressLabel", true, false) as Label
 	_arrow_progress_bar = arrow_card.find_child("ProgressBar", true, false) as ProgressBar
 
 	# --- CARD 3: DAILY CHALLENGE BANNER ---
 	var daily_card := _build_daily_card()
+	_daily_card = daily_card
 	_content_vbox.add_child(daily_card)
 
 	# --- BOTTOM CONTROLS ---
@@ -283,7 +288,9 @@ func _build_mode_card(
 	var lbl_progress := Label.new()
 	lbl_progress.name = "ProgressLabel"
 	lbl_progress.text = ""
-	lbl_progress.add_theme_color_override("font_color", accent_color)
+	# Accent colours stay on the bars and badges; 12 px text needs the readable
+	# body colour to clear contrast on the blue card.
+	lbl_progress.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
 	lbl_progress.add_theme_font_size_override("font_size", 12)
 	prog_row.add_child(lbl_progress)
 
@@ -357,7 +364,7 @@ func _build_daily_card() -> PanelContainer:
 
 	var play_label := Label.new()
 	play_label.text = "PLAY  ➔"
-	play_label.add_theme_color_override("font_color", UI_PALETTE.ACCENT)
+	play_label.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
 	play_label.add_theme_font_size_override("font_size", 12)
 	row.add_child(play_label)
 
@@ -407,6 +414,11 @@ func _build_small_button(label_text: String, on_press: Callable) -> Button:
 	focus.border_color = UI_PALETTE.ACCENT
 	btn.add_theme_stylebox_override("focus", focus)
 	btn.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
+	btn.add_theme_color_override("font_disabled_color", Color("#46557F"))
+	var disabled := style.duplicate() as StyleBoxFlat
+	disabled.bg_color = Color(0.86, 0.89, 0.96, 0.55)
+	disabled.border_color = Color(0.55, 0.60, 0.72, 0.55)
+	btn.add_theme_stylebox_override("disabled", disabled)
 
 	btn.pressed.connect(on_press)
 	return btn
@@ -590,14 +602,24 @@ func _on_viewport_size_changed() -> void:
 	if _scroll_container != null:
 		var is_landscape := vp_size.x > vp_size.y
 		var safe_insets := TOUCH_METRICS.safe_area_insets(get_viewport())
-		var side_margin := maxf(minf(20.0, vp_size.x * 0.05), maxf(safe_insets.x, safe_insets.z))
-		var vertical_margin := maxf(minf(32.0, vp_size.y * 0.05), maxf(safe_insets.y, safe_insets.w))
+		var compact := vp_size.y < 720.0
+		var side_margin := maxf(minf(20.0 if not compact else 16.0, vp_size.x * 0.05), maxf(safe_insets.x, safe_insets.z))
+		var vertical_margin := maxf(minf(32.0 if not compact else 14.0, vp_size.y * 0.05), maxf(safe_insets.y, safe_insets.w))
 		if _menu_margin != null:
 			_menu_margin.add_theme_constant_override("margin_left", int(side_margin))
 			_menu_margin.add_theme_constant_override("margin_right", int(side_margin))
 			_menu_margin.add_theme_constant_override("margin_top", int(vertical_margin))
 			_menu_margin.add_theme_constant_override("margin_bottom", int(vertical_margin))
+		# Short phones need the menu cards and gaps to give way so the bottom
+		# controls are not pushed below the first screen.
+		if _content_vbox != null:
+			_content_vbox.add_theme_constant_override("separation", 8 if compact else 18)
+		for card in _mode_cards:
+			card.custom_minimum_size.y = 96.0 if compact else 130.0
+		if _daily_card != null:
+			_daily_card.custom_minimum_size.y = 64.0 if compact else 72.0
 		if _bottom_controls != null:
+			_bottom_controls.add_theme_constant_override("separation", 8 if compact else 12)
 			_bottom_controls.columns = 4 if is_landscape and vp_size.x >= 640.0 else 2
 			var column_count := _bottom_controls.columns
 			var button_width := maxf(44.0, minf(104.0, (vp_size.x - side_margin * 2.0 - 12.0 * float(column_count - 1)) / float(column_count)))

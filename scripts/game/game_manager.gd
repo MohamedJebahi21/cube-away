@@ -9,6 +9,8 @@ const CUBE_COLLISION_LAYER := 1
 const RAY_LENGTH := 500.0
 const REMOVAL_COMBO_TRACKER_SCRIPT: Script = preload("res://scripts/game/removal_combo_tracker.gd")
 const MASTERY_RATING_SCRIPT: Script = preload("res://scripts/game/mastery_rating.gd")
+## Cycled by the accessibility volume control. The last value is full volume.
+const VOLUME_STEPS: Array[float] = [0.35, 0.65, 0.85, 1.0]
 
 @onready var _board: Board = $Board
 @onready var _camera_rig: OrbitCamera = $CameraRig
@@ -53,6 +55,9 @@ func _ready() -> void:
 	_hud.haptics_toggle_pressed.connect(_on_haptics_toggled)
 	_hud.reduced_motion_toggle_pressed.connect(_on_reduced_motion_toggled)
 	_hud.accessibility_pressed.connect(_on_accessibility_pressed)
+	_hud.volume_pressed.connect(_on_volume_pressed)
+	_hud.leave_confirmed.connect(_on_leave_confirmed)
+	_hud.leave_cancelled.connect(_hud.hide_leave_confirm)
 	_hud.accessible_clear_move_pressed.connect(_on_accessible_clear_move_pressed)
 	_hud.high_contrast_palette_toggled.connect(_on_high_contrast_palette_toggled)
 	_hud.large_text_toggled.connect(_on_large_text_toggled)
@@ -110,6 +115,9 @@ func _handle_back_request() -> void:
 		if _hud.is_tutorial_visible():
 			_hud.complete_tutorial()
 			return
+		if _hud.is_leave_confirm_visible():
+			_hud.hide_leave_confirm()
+			return
 		if _hud.is_complete_visible():
 			if _is_multiface_demo:
 				if _active_demo_index + 1 < MultiFaceDemoCatalog.get_demo_count():
@@ -122,7 +130,11 @@ func _handle_back_request() -> void:
 			else:
 				_restart_level()
 			return
-	_on_home_menu_pressed()
+		if _is_daily_challenge or _is_multiface_demo:
+			_on_home_menu_pressed()
+			return
+		# A mid-level back press used to discard the board with no warning.
+		_hud.show_leave_confirm()
 
 
 
@@ -174,6 +186,10 @@ func _load_saved_progression() -> void:
 	_hud.update_haptics_label(haptics_on)
 	_hud.update_reduced_motion_label(reduced_motion_on)
 	_hud.set_large_text_enabled(large_text_on)
+	var volume := float(progress.get("master_volume", SaveManager.DEFAULT_MASTER_VOLUME))
+	if _audio != null:
+		_audio.master_volume = volume
+	_hud.set_volume_percent(int(round(volume * 100.0)))
 
 
 func _start_level() -> void:
@@ -227,6 +243,13 @@ func _apply_level_background() -> void:
 		return
 	if _background_tween != null and _background_tween.is_valid():
 		_background_tween.kill()
+	if _board.reduced_motion_enabled:
+		# Reduced motion means no colour drift between levels either.
+		sky_material.set_shader_parameter("zenith_color", top_color)
+		sky_material.set_shader_parameter("horizon_color", horizon_color)
+		sky_material.set_shader_parameter("nadir_color", ground_color)
+		sky_material.set_shader_parameter("arc_color", arc_color)
+		return
 	_background_tween = create_tween().set_parallel(true)
 	_background_tween.tween_property(sky_material, "shader_parameter/zenith_color", top_color, 0.48) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -343,6 +366,24 @@ func _on_reduced_motion_toggled() -> void:
 	_hud.update_reduced_motion_label(_board.reduced_motion_enabled)
 
 
+func _on_volume_pressed() -> void:
+	if _audio == null:
+		return
+	var next: float = VOLUME_STEPS[0]
+	for step in VOLUME_STEPS:
+		if step > _audio.master_volume + 0.001:
+			next = step
+			break
+	_audio.master_volume = next
+	SaveManager.save_master_volume(next)
+	_hud.update_volume_label(int(round(next * 100.0)))
+
+
+func _on_leave_confirmed() -> void:
+	_hud.hide_leave_confirm()
+	_on_home_menu_pressed()
+
+
 func _on_accessibility_pressed() -> void:
 	var progress := SaveManager.load_progress()
 	_hud.show_accessibility(
@@ -363,6 +404,10 @@ func _on_large_text_toggled(enabled: bool) -> void:
 
 func _on_tutorial_completed() -> void:
 	SaveManager.save_setting(SaveManager.KEY_TUTORIAL_COMPLETED, true)
+	# Teach by doing: the first campaign move after the tutorial highlights a
+	# cube that can actually leave instead of leaving the player to guess.
+	if not _is_daily_challenge and not _is_multiface_demo and _current_level_index == 0:
+		_on_rewarded_hint_completed()
 
 
 func _on_tutorial_replay_pressed() -> void:
@@ -416,7 +461,8 @@ func _on_daily_share_pressed() -> void:
 		return
 	var date_key := PlayerRecords.current_date_key()
 	var daily_index := SaveManager.daily_challenge_level(_highest_unlocked)
-	var share_text := PlayerRecords.daily_share_text(date_key, daily_index + 1)
+	var streak := int(SaveManager.load_progress().get("daily_streak", 0))
+	var share_text := PlayerRecords.daily_share_text(date_key, daily_index + 1, streak)
 	DisplayServer.clipboard_set(share_text)
 	_hud.show_share_feedback(true)
 

@@ -16,6 +16,12 @@ var sound_enabled := true:
 			stop_all()
 var haptics_enabled := true
 
+## 0..1, applied to the Master bus. Saved by SaveManager.
+var master_volume := 0.8:
+	set(value):
+		master_volume = clampf(value, 0.0, 1.0)
+		_apply_master_volume()
+
 var _player_remove: AudioStreamPlayer = null
 var _player_blocked: AudioStreamPlayer = null
 var _player_complete: AudioStreamPlayer = null
@@ -25,6 +31,7 @@ var _blocked_haptic_active := false
 
 
 func _ready() -> void:
+	_apply_master_volume()
 	_player_remove = AudioStreamPlayer.new()
 	_player_remove.name = "PlayerRemove"
 	_player_remove.max_polyphony = 4
@@ -46,6 +53,19 @@ func _ready() -> void:
 	_player_hint.name = "PlayerHint"
 	_player_hint.stream = _audio_stream_for("hint", _create_hint_pcm())
 	add_child(_player_hint)
+
+
+## A backgrounded app must not keep playing cues over a call or another app.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		stop_all()
+
+
+func _apply_master_volume() -> void:
+	if AudioServer.get_bus_count() == 0:
+		return
+	# -60 dB is effectively silent; linear_to_db(0) would be -inf.
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master_volume, 0.001)))
 
 
 func stop_all() -> void:

@@ -8,6 +8,8 @@ Use this page to choose the current source of truth. Older audit and reconstruct
 - [AI tool and architecture guide](AI_TOOL_GUIDE.md) — game map, data flow, tool setup, validation, and known limits.
 - [Current game documentation](game-documentation/MASTER_GAME_DOCUMENTATION.md) — mechanics and technical handoff.
 - [Implementation status](game-documentation/IMPLEMENTATION_STATUS.md) — implementation, test evidence dates, and open work.
+- [Follow-up checklist](FOLLOW_UP_TODO.md) — the post-audit follow-up list and what remains blocked.
+- [Localization foundation](LOCALIZATION.md) — string inventory, catalog format and locale workflow.
 
 ## Game and level design
 
@@ -19,6 +21,7 @@ Use this page to choose the current source of truth. Older audit and reconstruct
 ## Release, privacy, and testing
 
 - [Google Play release checklist](GOOGLE_PLAY_RELEASE_CHECKLIST.md)
+- [Release preflight](../scripts/release/preflight.py) — repository-side blockers before an upload.
 - [Android signing guide](RELEASE_SIGNING_GUIDE.md)
 - [Privacy policy draft](PRIVACY_POLICY_DRAFT.md) — not publication-ready until publisher/contact details and final data practices are confirmed.
 - [Android game audit](audits/ANDROID_GAME_AUDIT.md) — original findings plus a dated remediation follow-up.
