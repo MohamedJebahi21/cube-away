@@ -88,7 +88,7 @@ func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			_handle_back_request()
-		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
 			if _is_multiface_demo:
 				return
 			if _hud != null and _hud.is_complete_visible() and not _is_daily_challenge and LevelCatalog.has_next_level(_current_level_index):

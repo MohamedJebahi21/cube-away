@@ -37,6 +37,30 @@ func active_ids_sorted() -> Array[int]:
 	return result
 
 
+func removed_ids_sorted() -> Array[int]:
+	var result: Array[int] = []
+	for arrow_id in _arrows_by_id:
+		if not _active_ids.has(arrow_id):
+			result.append(int(arrow_id))
+	result.sort()
+	return result
+
+
+## Restores a snapshot only when every removed ID belongs to this level.
+func restore_removed_ids(removed_ids: Array) -> bool:
+	var seen: Dictionary = {}
+	for value in removed_ids:
+		if typeof(value) != TYPE_INT or not _arrows_by_id.has(value) or seen.has(value):
+			return false
+		seen[value] = true
+	_active_ids.clear()
+	for arrow_id in _arrows_by_id:
+		if not seen.has(arrow_id):
+			_active_ids[arrow_id] = true
+	_completion_emitted = false
+	return true
+
+
 func arrow_for_id(arrow_id: int) -> SurfaceArrow:
 	return _arrows_by_id.get(arrow_id, null) as SurfaceArrow
 

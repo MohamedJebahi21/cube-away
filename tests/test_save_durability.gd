@@ -18,6 +18,7 @@ static func run() -> Array[String]:
 	_test_corrupt_primary_recovers(failures, path)
 	_test_missing_primary_recovers(failures, path)
 	_test_legacy_save_migrates(failures, path)
+	_test_arrow_hunt_run_round_trip(failures, path)
 	_test_no_temp_file_left_behind(failures, path)
 	SaveFixture.cleanup()
 	return failures
@@ -112,6 +113,29 @@ static func _test_legacy_save_migrates(failures: Array[String], path: String) ->
 
 static func _test_no_temp_file_left_behind(failures: Array[String], path: String) -> void:
 	_check(failures, not FileAccess.file_exists(path + ".tmp"), "no temporary save file is left behind")
+
+
+static func _test_arrow_hunt_run_round_trip(failures: Array[String], path: String) -> void:
+	var removed: Array[int] = [2, 7]
+	SaveManager.save_arrow_hunt_run(4, removed, 2, false)
+	var run := SaveManager.load_arrow_hunt_run()
+	_check(failures, int(run.get("level_index", -1)) == 4, "an in-progress run keeps its campaign level")
+	_check(failures, run.get("removed_ids", []) == removed and int(run.get("move_count", -1)) == 2, "an in-progress run restores removed arrows and move count")
+	_check(failures, not bool(run.get("zen_mode", true)) and not bool(run.get("is_daily", true)), "an in-progress run restores its mode")
+	SaveManager.save_arrow_hunt_run(0, [3], 1, false, true, "20261206")
+	run = SaveManager.load_arrow_hunt_run()
+	_check(failures, bool(run.get("is_daily", false)) and str(run.get("daily_date", "")) == "20261206", "a daily run retains its date identity")
+	SaveManager.clear_arrow_hunt_run()
+	_check(failures, SaveManager.load_arrow_hunt_run().is_empty(), "completed or discarded run state can be cleared")
+	var malformed := ConfigFile.new()
+	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "level_index", 0)
+	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "removed_ids", ["not-an-arrow-id"])
+	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "move_count", 1)
+	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "zen_mode", true)
+	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "is_daily", false)
+	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "daily_date", "")
+	_check(failures, malformed.save(path) == OK, "a malformed run snapshot fixture can be written")
+	_check(failures, SaveManager.load_arrow_hunt_run().is_empty(), "malformed run data is discarded instead of trusted")
 
 
 static func _check(failures: Array[String], condition: bool, label: String) -> void:
