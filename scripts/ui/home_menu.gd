@@ -533,7 +533,9 @@ func _update_labels() -> void:
 		_classic_progress_bar.value = float(highest_unlocked + 1)
 
 	if _arrow_progress_label != null:
-		if arrow_unlocked >= SaveManager.ARROW_HUNT_LEVEL_COUNT - 1:
+		if bool(progress.get("arrow_hunt_last_clear_was_zen", false)):
+			_arrow_progress_label.text = "Play Challenge to earn up to 3 ★"
+		elif arrow_unlocked >= SaveManager.ARROW_HUNT_LEVEL_COUNT - 1:
 			_arrow_progress_label.text = "All 36 Shapes Unlocked · ★ %d" % arrow_stars
 		else:
 			_arrow_progress_label.text = "Shape %d of %d · ★ %d" % [

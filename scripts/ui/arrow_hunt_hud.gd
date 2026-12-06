@@ -23,6 +23,7 @@ var _move_label: Label
 var _mode_button: Button
 var _style_button: Button
 var _star_label: Label
+var _completion_copy: Label
 var _fail_overlay: Control
 var _style_overlay: Control
 var _style_buttons: Array[Button] = []
@@ -83,10 +84,12 @@ func set_failed(move_count: int, move_limit: int) -> void:
 		label.text = "Move limit reached (%d / %d). Try again or switch to Zen." % [move_count, move_limit]
 
 
-func set_completion(stars: int, total_stars: int) -> void:
+func set_completion(stars: int, total_stars: int, was_zen: bool = false) -> void:
 	_total_stars = total_stars
 	_star_label.text = "★".repeat(clampi(stars, 0, 3)) + "☆".repeat(3 - clampi(stars, 0, 3))
 	_star_label.tooltip_text = "%d total stars" % total_stars
+	if _completion_copy != null:
+		_completion_copy.text = "Play Challenge to earn up to 3 ★" if was_zen else "Every route is clear."
 	_refresh_styles()
 
 
@@ -206,11 +209,11 @@ func _build() -> void:
 	complete_title.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
 	complete_title.add_theme_font_size_override("font_size", 25)
 	complete_row.add_child(complete_title)
-	var complete_copy := Label.new()
-	complete_copy.text = "Every route is clear."
-	complete_copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	complete_copy.add_theme_color_override("font_color", UI_PALETTE.TEXT_SECONDARY)
-	complete_row.add_child(complete_copy)
+	_completion_copy = Label.new()
+	_completion_copy.text = "Every route is clear."
+	_completion_copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_completion_copy.add_theme_color_override("font_color", UI_PALETTE.TEXT_SECONDARY)
+	complete_row.add_child(_completion_copy)
 	_star_label = Label.new()
 	_star_label.text = "☆☆☆"
 	_star_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

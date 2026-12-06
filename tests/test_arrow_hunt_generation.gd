@@ -119,6 +119,8 @@ static func _test_scoring_rules(failures: Array[String]) -> void:
 	_check(failures, scoring.stars_for_moves(count, count + 3) == 3, "a few mistakes still earn three stars")
 	_check(failures, scoring.stars_for_moves(count, count + 6) == 2, "an average run earns two stars")
 	_check(failures, scoring.stars_for_moves(count, budget) == 1, "a run at the move limit earns one star")
+	_check(failures, scoring.stars_for_completion(count, count, true) == 1, "Zen completion awards one star regardless of moves")
+	_check(failures, scoring.stars_for_completion(count, count, false) == 3, "Challenge completion uses the move score")
 
 
 static func _test_arrow_hunt_save_namespace(failures: Array[String]) -> void:
@@ -136,6 +138,12 @@ static func _test_arrow_hunt_save_namespace(failures: Array[String]) -> void:
 	_check(failures, new_total >= previous_stars + 3, "Arrow Hunt stars are saved separately from campaign progress")
 	var replay_total := SaveManager.record_arrow_hunt_result(0, 1)
 	_check(failures, replay_total == new_total, "replaying does not lower the saved best score")
+	var replay_stars: int = SaveManager.load_progress().arrow_hunt_stars[0]
+	_check(failures, replay_stars == 3, "a lower-scoring replay preserves the level's best stars")
+	SaveManager.record_arrow_hunt_result(1, 1, true)
+	_check(failures, bool(SaveManager.load_progress().arrow_hunt_last_clear_was_zen), "the last Zen clear is remembered for the menu hint")
+	SaveManager.record_arrow_hunt_result(1, 3, false)
+	_check(failures, not bool(SaveManager.load_progress().arrow_hunt_last_clear_was_zen), "a Challenge clear clears the Zen menu hint")
 	_check(failures, SaveManager.set_arrow_hunt_skin(0), "the default style is always selectable")
 	_check(failures, not SaveManager.set_arrow_hunt_skin(3), "a premium style stays locked below its threshold")
 	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, false)

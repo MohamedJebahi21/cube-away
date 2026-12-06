@@ -321,12 +321,12 @@ func _finish_free_arrow_animation(flight: MeshInstance3D, arrow_id: int, complet
 func _complete_level() -> void:
 	# Zen has no move limit, so it certifies completion only. Awarding three
 	# stars there would unlock every skin without ever playing Challenge mode.
-	var awarded_stars := 1 if _zen_mode else SCORING_SCRIPT.stars_for_moves(_level.arrows.size(), _move_count)
-	_total_stars = SaveManager.record_arrow_hunt_result(_level_index, awarded_stars)
+	var awarded_stars := SCORING_SCRIPT.stars_for_completion(_level.arrows.size(), _move_count, _zen_mode)
+	_total_stars = SaveManager.record_arrow_hunt_result(_level_index, awarded_stars, _zen_mode)
 	_unlocked_level = mini(SaveManager.ARROW_HUNT_LEVEL_COUNT - 1, maxi(_unlocked_level, _level_index + 1))
 	SaveManager.save_arrow_hunt_progress(_unlocked_level)
 	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit)
-	_hud.set_completion(awarded_stars, _total_stars)
+	_hud.set_completion(awarded_stars, _total_stars, _zen_mode)
 	_hud.set_style_progress(_total_stars, _selected_skin)
 	_audio.play_complete()
 	if not _reduced_motion:
