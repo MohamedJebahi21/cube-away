@@ -118,6 +118,8 @@ func _check_layout(scene_path: String, size: Vector2i) -> void:
 		await _check_campaign_overlays(instance, size)
 	if scene_path == "res://scenes/arrow_hunt.tscn" and size == Vector2i(720, 1280):
 		_check_arrow_hunt_tutorial(instance)
+	if scene_path == "res://scenes/arrow_hunt.tscn" and size in [Vector2i(360, 640), Vector2i(720, 1280), Vector2i(1080, 2400), Vector2i(1440, 3200)]:
+		await _check_arrow_hunt_overlays(instance, size)
 	viewport.queue_free()
 	await process_frame
 
@@ -155,7 +157,7 @@ func _check_arrow_hunt_tutorial(scene_root: Node) -> void:
 		return
 	hud.call("show_first_run_tutorial")
 	_check(bool(hud.get("_tutorial_overlay").visible), "first-run Arrow Hunt tutorial is modal")
-	var expected_topics: Array[String] = ["Rotate the shape", "Tap a free arrow", "Clear the blocker", "Use a hint"]
+	var expected_topics: Array[String] = ["Rotate the shape", "Tap an arrow with a clear path", "Clear the blocker"]
 	for topic in expected_topics:
 		_check(str(hud.get("_tutorial_title").text) == topic, "tutorial teaches %s" % topic.to_lower())
 		(hud.get("_tutorial_button") as Button).pressed.emit()
@@ -165,6 +167,37 @@ func _check_arrow_hunt_tutorial(scene_root: Node) -> void:
 	_check(str(hud.get("_type_intro_body").text).contains("adjacent face"), "wrap arrow introduction explains its edge transfer")
 	hud.call("dismiss_type_intro")
 	_check(not bool(hud.call("is_type_intro_visible")), "arrow type introduction can be dismissed")
+
+
+func _check_arrow_hunt_overlays(scene_root: Node, size: Vector2i) -> void:
+	var hud := scene_root.get_node_or_null("HUD") as CanvasLayer
+	if hud == null:
+		return
+	var tutorial := hud.get("_tutorial_overlay") as Control
+	if tutorial != null and tutorial.visible:
+		hud.call("_skip_tutorial")
+	var screen := Rect2(Vector2.ZERO, Vector2(size))
+	var pause_overlay := hud.get("_pause_overlay") as Control
+	hud.call("show_pause")
+	await process_frame
+	var pause_panel := pause_overlay.get_node_or_null("PausePanel") as Control
+	_check(pause_panel != null and screen.encloses(pause_panel.get_global_rect()), "Arrow Hunt pause card fits viewport at %dx%d" % [size.x, size.y])
+	_check_buttons("Arrow Hunt pause", size, scene_root)
+	hud.call("handle_back_action")
+	hud.call("set_mode_state", false, 12, 18)
+	hud.call("set_failed", 12, 18, 20)
+	await process_frame
+	var fail_panel := hud.get_node_or_null("SoftToyArrowHuntHUD/FailOverlay/Panel") as Control
+	_check(fail_panel != null and screen.encloses(fail_panel.get_global_rect()), "Arrow Hunt failure card fits viewport at %dx%d" % [size.x, size.y])
+	_check_buttons("Arrow Hunt failure", size, scene_root)
+	hud.call("handle_back_action")
+	hud.call("set_completion", 2, 12, false, false, 0, 15, 2, true)
+	hud.call("set_level", 26, 52, 0, 27, false, 15, 18, false, "", "Pyramid")
+	await process_frame
+	var complete_panel := hud.get("_complete_panel") as Control
+	_check(complete_panel != null and screen.encloses(complete_panel.get_global_rect()), "Arrow Hunt completion card fits viewport at %dx%d" % [size.x, size.y])
+	_check_buttons("Arrow Hunt completion", size, scene_root)
+	hud.call("handle_back_action")
 
 
 func _check_daily_arrow_hunt_route() -> void:

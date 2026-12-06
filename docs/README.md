@@ -17,7 +17,7 @@ Use this page to choose the current source of truth. Older audit and reconstruct
 - [Level catalog](LEVEL_CATALOG.md)
 - [Arrow Hunt design](ARROW_HUNT_DESIGN.md)
 - [Game documentation collection](game-documentation/)
-- [Soft Toy UI implementation](design/soft_toy_ui.md) and [provided design references](design/screens/README.md)
+- [Soft Toy UI implementation](design/soft_toy_ui.md), [provided design references](design/screens/README.md), and [implemented screen captures](design/implemented/README.md)
 
 ## Release, privacy, and testing
 

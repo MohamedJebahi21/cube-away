@@ -201,6 +201,12 @@ static func arrow_hunt_total_stars() -> int:
 	return total
 
 
+static func arrow_hunt_level_stars(level_index: int) -> int:
+	var config := _load_config()
+	var value: Variant = config.get_value(SECTION_ARROW_HUNT, "stars_%02d" % maxi(0, level_index), 0)
+	return clampi(int(value), 0, 3) if typeof(value) == TYPE_INT else 0
+
+
 static func set_arrow_hunt_skin(skin_index: int) -> bool:
 	var safe_skin := clampi(skin_index, 0, ARROW_HUNT_SKIN_UNLOCKS.size() - 1)
 	if arrow_hunt_total_stars() < ARROW_HUNT_SKIN_UNLOCKS[safe_skin]:

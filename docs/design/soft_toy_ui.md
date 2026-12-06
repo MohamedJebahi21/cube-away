@@ -45,6 +45,28 @@ level shapes from the Arrow Hunt generator. The Classic selector does not show
 per-level star dots because campaign stars are not stored. The Skins page uses
 the existing four palettes and their existing star unlock thresholds.
 
+## Arrow Hunt game view
+
+The live board keeps `ArrowHuntGrid` as the only source for legality and move
+state. The renderer draws the generated shape as a warm white 3D form and
+places rounded, shallow candy tiles with white directional glyphs on its exposed
+faces. The default look cycles coral, mint, butter, and sky by face; the existing
+Mint, Coral, and Gold skins tint all tiles with their selected palette. Materials
+remain rough, nonmetallic, and lightly lit against the cream world background.
+
+The HUD reads the current shape name, moves, and arrows removed from the live
+level/grid. Its lower actions are Clear (the accessible free-move action already
+present in source), Hint (the existing unlimited hint), and Reset view (returns
+the camera to its starting orientation and zoom). Undo and a hint counter are
+omitted because the game has no undo history or limited hint inventory. The
+standard hint text remains visible during play; it is not currently stored as a
+one-time display preference.
+
+Clearing arrows continues to use the existing removal animation and completion
+scoring. A blocked tap now adds a short squash and return while the existing
+audio/haptic response plays. Moving arrows leave a brief dotted visual trail;
+Reduce Motion suppresses that decoration and the scale overshoot.
+
 ## Feature boundary
 
 Every displayed setting or action must be backed by current source. The
@@ -59,3 +81,56 @@ version from the Android export preset. It omits rotation sensitivity, invert
 drag, a larger tap target preference, Arrow Hunt color-shape glyph modes,
 separate music/effects sliders, move-limit display preference, and manual
 backup restore because those controls are not implemented.
+
+## Mockup comparison
+
+The implementation and its 39 desktop captures are indexed in
+[`implemented/README.md`](implemented/README.md). The capture harness uses a
+separate test save file, unlocks Arrow Hunt level 27 and Classic level 58, and
+renders every supplied screen at 720×1280, 1080×2400, and 1440×3200. Screens
+show values read from the current save and player-record APIs; the result and
+tutorial overlays are positioned directly through the existing HUD for visual
+review. Captures are from Godot 4.7.2 on desktop Vulkan, not Android devices.
+
+### Changed from the mockups
+
+- Home keeps the existing Arrow Hunt campaign as the primary Play action. The
+  adjacent progression card opens the real level map; it does not invent an
+  Endless score.
+- Daily and level-map previews use the current deterministic daily generator
+  and campaign level definitions. The current generator's level 27 is a wedge
+  with 180 arrows, while the sample art shows a smaller pyramid board.
+- Classic tiles show the actual chapter and unlock state. The campaign save
+  does not retain per-level stars, so those dots cannot be shown accurately.
+- Journal values come from local `SaveManager` and `PlayerRecords` data. A new
+  test profile therefore shows zeros rather than the example totals in the art.
+- The in-game Arrow Hunt board retains its real shape, arrows, move counts,
+  input, and scoring. Soft Toy geometry and colors are presentation changes.
+
+### Missing features
+
+- The reference's Endless mode/high score is not present in the current game.
+- The reference skin list has six named themes; the game currently has four
+  palettes with existing star thresholds. There is no separate skin currency.
+- Classic level stars, cloud backup/restore, separate music and effects
+  sliders, rotation sensitivity, drag inversion, and the mock's full settings
+  inventory are not implemented. The privacy URL remains blank until the
+  publisher supplies a public policy.
+- The “Out of moves” overlay exists, but normal gameplay currently cannot reach
+  it: Challenge permits more moves than the level contains arrows, and blocked
+  taps do not spend a move. Its screenshot is a synthetic HUD preview, not proof
+  of a playable fail route.
+- TalkBack and Android touch behavior still need physical-device validation.
+
+### Added beyond the mockups
+
+- The interface uses one palette/theme helper across the home menu, progression
+  pages, settings, splash, and Arrow Hunt HUD, including focus styles and
+  accessibility names for the dynamic controls.
+- The home hero reflects the selected palette, and the daily page renders the
+  current generated puzzle as a live 3D preview.
+- Arrow Hunt opens at its calculated starting camera angle and distance; the
+  startup transform is applied before processing is disabled. The portrait fit
+  uses Godot's `KEEP_WIDTH` field-of-view behavior.
+- Capture-only result samples are generated without touching the user's normal
+  `user://progress.cfg` save.

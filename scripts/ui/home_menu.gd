@@ -2,11 +2,16 @@ class_name HomeMenu
 extends Control
 ## Soft Toy home and progression pages. The existing game models remain authoritative.
 
+static var open_settings_on_next_ready := false
+
 const UI := preload("res://scripts/ui/soft_toy_ui.gd")
 const P := preload("res://ui/theme/palette.gd")
 const TOUCH_METRICS := preload("res://scripts/input/touch_metrics.gd")
 const PLAYER_RECORDS := preload("res://scripts/core/player_records.gd")
 const ARROW_GENERATOR := preload("res://scripts/core/arrow_hunt_generator.gd")
+const ARROW_GLYPH_MESH := preload("res://scripts/visuals/arrow_glyph_mesh.gd")
+const ARROW_GRID := preload("res://scripts/core/arrow_hunt_grid.gd")
+const ARROW_RENDERER := preload("res://scripts/visuals/arrow_hunt_renderer.gd")
 
 const SKIN_NAMES: Array[String] = ["Classic", "Mint", "Coral", "Gold"]
 const SKIN_COLORS: Array[Color] = [Color("#4A3A33"), P.MINT, P.CORAL, P.BUTTER]
@@ -34,6 +39,9 @@ func _ready() -> void:
 	_build()
 	get_viewport().size_changed.connect(_on_viewport_changed)
 	_on_viewport_changed()
+	if open_settings_on_next_ready:
+		open_settings_on_next_ready = false
+		call_deferred("_open_settings")
 
 
 func _process(delta: float) -> void:
@@ -69,10 +77,11 @@ func _build() -> void:
 	_build_header()
 	_home_scroll = ScrollContainer.new()
 	_home_scroll.anchor_left = 0.04
-	_home_scroll.anchor_top = 0.105
+	_home_scroll.anchor_top = 0.0
 	_home_scroll.anchor_right = 0.96
 	_home_scroll.anchor_bottom = 0.995
 	_home_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_home_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_home_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(_home_scroll)
 	_home_content = VBoxContainer.new()
@@ -120,7 +129,7 @@ func _build_home() -> void:
 	_home_content.add_child(UI.heading("EXIT VECTOR", P.SIZE_DISPLAY, P.CORAL))
 	var title := _home_content.get_child(0) as Label
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var hero := _create_hero()
+	var hero := _create_hero(_skin_selected)
 	_home_content.add_child(hero)
 	var active_run := SaveManager.load_arrow_hunt_run()
 	var level_index := int(active_run.get("level_index", _progress.get("arrow_hunt_unlocked_level", 0)))
@@ -152,10 +161,10 @@ func _build_home() -> void:
 	_home_content.add_child(_mode_picker())
 
 
-func _create_hero() -> Control:
+func _create_hero(skin_index: int = 0, height: float = 380.0) -> Control:
 	var container := SubViewportContainer.new()
 	container.name = "HeroPreview"
-	container.custom_minimum_size = Vector2(0, clampf(258.0 * _ui_scale(), 160.0, 420.0))
+	container.custom_minimum_size = Vector2(0, clampf(height * _ui_scale(), 220.0, 620.0))
 	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	container.stretch = true
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -174,11 +183,18 @@ func _create_hero() -> Control:
 	var box := BoxMesh.new()
 	box.size = Vector3(2.3, 2.3, 2.3)
 	cube.mesh = box
-	cube.material_override = _material(P.CORAL)
+	var skin_colors: Array[Color] = [P.CORAL, P.MINT, P.BUTTER]
+	if skin_index == 1:
+		skin_colors = [P.MINT.darkened(0.06), P.MINT, P.SKY]
+	elif skin_index == 2:
+		skin_colors = [P.CORAL_EDGE, P.CORAL, P.BUTTER]
+	elif skin_index == 3:
+		skin_colors = [P.BUTTER_EDGE, P.BUTTER, P.SKY]
+	cube.material_override = _material(skin_colors[0])
 	_hero_rig.add_child(cube)
-	_add_hero_face(_hero_rig, Vector3(0, 1.16, 0), Vector2(2.25, 2.25), P.BUTTER, Vector3(-PI * 0.5, 0, 0), "→")
-	_add_hero_face(_hero_rig, Vector3(0, 0, 1.16), Vector2(2.25, 2.25), P.MINT, Vector3.ZERO, "↑")
-	_add_hero_face(_hero_rig, Vector3(1.16, 0, 0), Vector2(2.25, 2.25), P.CORAL, Vector3(0, PI * 0.5, 0), "↗")
+	_add_hero_face(_hero_rig, Vector3(0, 1.16, 0), Vector2(2.25, 2.25), skin_colors[2], Vector3(-PI * 0.5, 0, 0), "→")
+	_add_hero_face(_hero_rig, Vector3(0, 0, 1.16), Vector2(2.25, 2.25), skin_colors[1], Vector3.ZERO, "↑")
+	_add_hero_face(_hero_rig, Vector3(1.16, 0, 0), Vector2(2.25, 2.25), skin_colors[0], Vector3(0, PI * 0.5, 0), "↗")
 	var shadow := MeshInstance3D.new()
 	var shadow_mesh := CylinderMesh.new()
 	shadow_mesh.top_radius = 1.55
@@ -194,7 +210,7 @@ func _create_hero() -> Control:
 	light.light_energy = 1.0
 	world.add_child(light)
 	var camera := Camera3D.new()
-	camera.position = Vector3(4.6, 3.8, 6.4)
+	camera.position = Vector3(3.2, 2.8, 4.6)
 	camera.fov = 38.0
 	camera.current = true
 	world.add_child(camera)
@@ -211,18 +227,68 @@ func _add_hero_face(parent: Node3D, position: Vector3, size: Vector2, color: Col
 	face.position = position
 	face.rotation = rotation
 	parent.add_child(face)
-	var glyph := Label3D.new()
-	glyph.text = arrow
-	glyph.font = UI.font(700)
-	glyph.font_size = 92
-	glyph.pixel_size = 0.008
-	glyph.modulate = Color.WHITE
-	glyph.position = position + face.basis.z * 0.04
-	glyph.rotation = rotation
-	glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	glyph.no_depth_test = true
-	parent.add_child(glyph)
+	var glyph := MeshInstance3D.new()
+	glyph.name = "ArrowGlyph"
+	glyph.mesh = ARROW_GLYPH_MESH.build()
+	glyph.material_override = _material(Color.WHITE)
+	glyph.position = Vector3(0.0, 0.0, 0.05)
+	glyph.scale = Vector3.ONE * 1.45
+	match arrow:
+		"↑": glyph.rotation.z = PI * 0.5
+		"↗": glyph.rotation.z = PI * 0.25
+	face.add_child(glyph)
+
+
+func _create_board_preview(level: ArrowHuntLevel, height: float) -> Control:
+	var container := SubViewportContainer.new()
+	container.name = "DailyBoardPreview"
+	container.custom_minimum_size = Vector2(0.0, height * _ui_scale())
+	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	container.stretch = true
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(520, 360)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.transparent_bg = true
+	container.add_child(viewport)
+	var world := Node3D.new()
+	world.name = "DailyPreviewWorld"
+	viewport.add_child(world)
+	var environment := WorldEnvironment.new()
+	var environment_data := Environment.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = P.BG
+	sky_material.sky_horizon_color = P.BG
+	sky_material.ground_bottom_color = P.EDGE_SOFT
+	sky_material.ground_horizon_color = P.BG
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	environment_data.background_mode = 1
+	environment_data.background_color = P.BG
+	environment_data.sky = sky
+	environment_data.ambient_light_source = 3
+	environment_data.ambient_light_color = Color("#FFF1DF")
+	environment_data.ambient_light_energy = 0.85
+	environment.environment = environment_data
+	world.add_child(environment)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-42.0, -35.0, 0.0)
+	light.light_color = Color.WHITE
+	light.light_energy = 0.9
+	light.shadow_enabled = false
+	world.add_child(light)
+	var grid := ARROW_GRID.new(level) as ArrowHuntGrid
+	var renderer := ARROW_RENDERER.new() as Node3D
+	renderer.call("setup", level, grid)
+	renderer.call("set_skin", _skin_selected)
+	world.add_child(renderer)
+	var camera := Camera3D.new()
+	camera.position = Vector3(5.0, 9.0, 7.5)
+	camera.fov = 38.0
+	camera.current = true
+	camera.look_at_from_position(camera.position, Vector3(0.0, 5.5, 0.0), Vector3.UP)
+	world.add_child(camera)
+	return container
 
 
 func _material(color: Color) -> StandardMaterial3D:
@@ -230,6 +296,8 @@ func _material(color: Color) -> StandardMaterial3D:
 	material.albedo_color = color
 	material.roughness = 0.85
 	material.metallic = 0.0
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return material
 
 
@@ -243,6 +311,10 @@ func _info_button(title: String, copy: String, fill: Color, edge: Color, action:
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	column.offset_left = 22.0 * _ui_scale()
+	column.offset_right = -22.0 * _ui_scale()
+	column.offset_top = 12.0 * _ui_scale()
+	column.offset_bottom = -12.0 * _ui_scale()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 4)
 	var label := UI.heading(title, P.SIZE_H2)
@@ -332,37 +404,54 @@ func _build_page(title: String) -> VBoxContainer:
 	add_child(_page)
 	_header.visible = false
 	_home_scroll.visible = false
-	var page_header := HBoxContainer.new()
+	var page_header := Control.new()
+	page_header.name = "PageHeader"
+	page_header.z_index = 10
 	page_header.anchor_left = 0.05
 	page_header.anchor_top = 0.015
 	page_header.anchor_right = 0.95
 	page_header.offset_bottom = 94
-	page_header.add_theme_constant_override("separation", 10)
 	_page.add_child(page_header)
 	var back := UI.button("‹", &"IconButton", Callable(self, "_close_page"))
 	back.accessibility_name = "Back to home"
+	back.anchor_right = 0.0
+	back.anchor_bottom = 0.0
+	back.offset_right = P.TOUCH_TARGET
+	back.offset_bottom = P.TOUCH_TARGET
 	page_header.add_child(back)
 	var page_title := UI.heading(title, P.SIZE_H1, P.CORAL)
-	page_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_title.anchor_left = 0.16
+	page_title.anchor_right = 0.84
+	page_title.anchor_bottom = 0.0
+	page_title.offset_top = 5.0
+	page_title.offset_bottom = 68.0
 	page_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	page_header.add_child(page_title)
 	var star_width := minf(150.0, maxf(110.0, get_viewport().get_visible_rect().size.x * 0.34))
 	var stars := UI.button("★ %d" % int(_progress.get("arrow_hunt_total_stars", 0)), &"HudPill", Callable(), Vector2(star_width, P.TOUCH_TARGET))
+	stars.anchor_left = 1.0
+	stars.anchor_right = 1.0
+	stars.anchor_bottom = 0.0
+	stars.offset_left = -star_width
+	stars.offset_bottom = P.TOUCH_TARGET
 	stars.accessibility_name = "Total stars: %d" % int(_progress.get("arrow_hunt_total_stars", 0))
 	page_header.add_child(stars)
 	var scroll := ScrollContainer.new()
 	scroll.name = "PageScroll"
 	scroll.anchor_left = 0.04
-	scroll.anchor_top = 0.105
+	scroll.anchor_top = 0.0
 	scroll.anchor_right = 0.96
 	scroll.anchor_bottom = 0.99
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_page.add_child(scroll)
 	var content := VBoxContainer.new()
 	content.name = "Content"
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 18)
 	scroll.add_child(content)
+	_on_viewport_changed()
 	call_deferred("_apply_page_scale")
 	return content
 
@@ -385,6 +474,7 @@ func _open_daily() -> void:
 	var date := Time.get_datetime_dict_from_system(true)
 	var date_string := "%s, %s %d" % [WEEKDAYS[int(date.weekday) % WEEKDAYS.size()], MONTHS[int(date.month) - 1], int(date.day)]
 	content.add_child(UI.meta(date_string))
+	content.add_child(_create_board_preview(daily_level, 300.0))
 	content.add_child(_colored_info_card(daily_level.shape.display_name, "%d arrows · Today’s fixed puzzle" % daily_level.arrows.size(), P.BUTTER, P.BUTTER_EDGE))
 	var streak := int(_progress.get("daily_streak", 0))
 	content.add_child(UI.heading("🔥 %d day streak" % streak, P.SIZE_H2))
@@ -435,11 +525,13 @@ func _open_level_map() -> void:
 		tile.disabled = is_locked
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var cell := VBoxContainer.new()
+		cell.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		cell.alignment = BoxContainer.ALIGNMENT_CENTER
 		cell.add_theme_constant_override("separation", 0)
 		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var shape_icon := UI.heading(level.shape.display_name.left(1), P.SIZE_H2, P.SKY if not is_current else Color.WHITE)
+		var shape_icon := UI.heading(level.shape.display_name.replace("_", " "), P.SIZE_META, P.SKY if not is_current else Color.WHITE)
 		shape_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		shape_icon.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		shape_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(shape_icon)
 		var number := UI.heading(str(index + 1), P.SIZE_H2, Color.WHITE if is_current else P.INK)
@@ -449,6 +541,8 @@ func _open_level_map() -> void:
 		var star_count := int(stars[index]) if index < stars.size() else 0
 		var rating := UI.meta("★".repeat(star_count) + "☆".repeat(3 - star_count))
 		rating.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rating.add_theme_font_size_override("font_size", roundi(16.0 * _ui_scale()))
+		rating.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		rating.add_theme_color_override("font_color", P.STAR if not is_current else Color.WHITE)
 		rating.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(rating)
@@ -516,6 +610,7 @@ func _open_journal() -> void:
 	var stats := SaveManager.player_stats()
 	var metrics := GridContainer.new()
 	metrics.columns = 2
+	metrics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	metrics.add_theme_constant_override("h_separation", 16)
 	metrics.add_theme_constant_override("v_separation", 16)
 	content.add_child(metrics)
@@ -547,7 +642,9 @@ func _open_journal() -> void:
 func _metric_tile(value: String, caption: String, fill: Color, text_color: Color) -> PanelContainer:
 	var tile := UI.panel(fill, _edge_for(fill), P.RADIUS_CARD, false)
 	tile.custom_minimum_size = Vector2(0, 150)
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(UI.heading(value, P.SIZE_H1, text_color))
 	column.add_child(UI.meta(caption))
@@ -557,7 +654,9 @@ func _metric_tile(value: String, caption: String, fill: Color, text_color: Color
 
 func _progress_card(title: String, value: int, total: int, fill: Color) -> PanelContainer:
 	var card := UI.panel()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var row := HBoxContainer.new()
 	row.add_child(UI.heading(title, P.SIZE_H2))
 	var count := UI.meta("%d / %d" % [mini(value, total), total])
@@ -580,9 +679,8 @@ func _progress_card(title: String, value: int, total: int, fill: Color) -> Panel
 
 func _open_skins() -> void:
 	var content := _build_page("Skins")
-	var preview := _metric_tile("→  ↑  ↗", SKIN_NAMES[_skin_selected], SKIN_COLORS[_skin_selected], Color.WHITE if _skin_selected == 2 else P.INK)
-	preview.custom_minimum_size.y = 190
-	content.add_child(preview)
+	content.add_child(UI.heading(SKIN_NAMES[_skin_selected], P.SIZE_H2))
+	content.add_child(_create_hero(_skin_selected, 300.0))
 	var grid := GridContainer.new()
 	grid.name = "SkinGrid"
 	grid.columns = 2
@@ -597,14 +695,36 @@ func _open_skins() -> void:
 		var card := UI.button("", &"Tile", action, Vector2(0, 150))
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.disabled = locked
-		var face := UI.block_style(SKIN_COLORS[index], _edge_for(SKIN_COLORS[index]), P.RADIUS_CARD, P.EDGE_CARD)
+		var face_color := P.SURFACE_SUNK if locked else P.SURFACE
+		var face := UI.block_style(face_color, P.BORDER if not locked else P.EDGE_SOFT, P.RADIUS_CARD, P.EDGE_CARD)
 		card.add_theme_stylebox_override("normal", face)
+		card.add_theme_stylebox_override("disabled", UI.block_style(P.SURFACE_SUNK, P.EDGE_SOFT, P.RADIUS_CARD, P.EDGE_CARD))
 		var stack := VBoxContainer.new()
+		stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		stack.offset_left = 20.0 * _ui_scale()
+		stack.offset_right = -20.0 * _ui_scale()
 		stack.alignment = BoxContainer.ALIGNMENT_CENTER
-		stack.add_child(UI.heading("● ● ●", P.SIZE_H2, Color.WHITE if SKIN_COLORS[index] == P.CORAL else P.INK))
-		stack.add_child(UI.heading(SKIN_NAMES[index], P.SIZE_H2, Color.WHITE if SKIN_COLORS[index] == P.CORAL else P.INK))
+		var swatches := HBoxContainer.new()
+		swatches.alignment = BoxContainer.ALIGNMENT_CENTER
+		swatches.add_theme_constant_override("separation", 6)
+		var swatch_colors: Array[Color] = [P.BUTTER, P.MINT, P.CORAL]
+		if index == 1:
+			swatch_colors = [P.MINT, P.SKY, P.BUTTER]
+		elif index == 2:
+			swatch_colors = [P.CORAL_EDGE, P.CORAL, P.BUTTER]
+		elif index == 3:
+			swatch_colors = [P.BUTTER, P.BUTTER_EDGE, P.SKY]
+		for swatch_color in swatch_colors:
+			var swatch := PanelContainer.new()
+			swatch.custom_minimum_size = Vector2(34, 30) * _ui_scale()
+			swatch.add_theme_stylebox_override("panel", UI.block_style(swatch_color, _edge_for(swatch_color), P.RADIUS_SMALL, P.EDGE_CARD))
+			swatches.add_child(swatch)
+		stack.add_child(swatches)
+		stack.add_child(UI.heading(SKIN_NAMES[index], P.SIZE_H2, P.INK))
 		var note := "EQUIPPED" if index == _skin_selected else ("★ %d" % unlocks[index] if locked else "SELECT")
-		stack.add_child(UI.meta(note))
+		var note_label := UI.meta(note)
+		note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stack.add_child(note_label)
 		card.add_child(stack)
 		card.accessibility_name = "%s palette. %s" % [SKIN_NAMES[index], note]
 		grid.add_child(card)
@@ -626,15 +746,37 @@ func _open_settings() -> void:
 	content.add_child(UI.heading("Sound", P.SIZE_H2))
 	var volume_card := UI.panel()
 	var volume_column := VBoxContainer.new()
-	volume_column.add_child(UI.heading("Master volume", P.SIZE_META))
+	var volume_header := HBoxContainer.new()
+	var volume_title := UI.heading("Master volume", P.SIZE_META)
+	volume_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	volume_header.add_child(volume_title)
+	var volume_value := UI.meta("%d%%" % roundi(float(_progress.get("master_volume", SaveManager.DEFAULT_MASTER_VOLUME)) * 100.0))
+	volume_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	volume_header.add_child(volume_value)
+	volume_column.add_child(volume_header)
 	var volume := HSlider.new()
 	volume.min_value = 0
 	volume.max_value = 100
 	volume.step = 1
 	volume.value = float(_progress.get("master_volume", SaveManager.DEFAULT_MASTER_VOLUME)) * 100.0
 	volume.custom_minimum_size = Vector2(0, P.LARGE_TOUCH_TARGET)
+	var slider_track := StyleBoxFlat.new()
+	slider_track.bg_color = P.SURFACE_SUNK
+	slider_track.set_corner_radius_all(12)
+	slider_track.content_margin_top = 6
+	slider_track.content_margin_bottom = 6
+	var slider_fill := StyleBoxFlat.new()
+	slider_fill.bg_color = P.CORAL
+	slider_fill.set_corner_radius_all(12)
+	slider_fill.content_margin_top = 6
+	slider_fill.content_margin_bottom = 6
+	volume.add_theme_stylebox_override("slider", slider_track)
+	volume.add_theme_stylebox_override("grabber_area", slider_fill)
+	volume.add_theme_stylebox_override("grabber_area_highlight", UI.block_style(P.CORAL_EDGE, P.CORAL_EDGE, 12, 0))
+	volume.add_theme_constant_override("grabber_offset", 4)
 	volume.value_changed.connect(func(value: float) -> void:
 		SaveManager.save_setting(SaveManager.KEY_MASTER_VOLUME, value / 100.0)
+		volume_value.text = "%d%%" % roundi(value)
 	)
 	volume_column.add_child(volume)
 	volume_card.add_child(volume_column)
@@ -649,10 +791,20 @@ func _open_settings() -> void:
 	content.add_child(UI.heading("Game", P.SIZE_H2))
 	var mode_card := UI.panel()
 	var mode_column := VBoxContainer.new()
+	mode_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mode_column.add_child(UI.heading("Default Arrow Hunt mode", P.SIZE_META))
 	var mode_row := HBoxContainer.new()
-	mode_row.add_child(UI.button("ZEN", &"SecondaryButton", Callable(self, "_set_default_mode").bind(true), Vector2(0, P.LARGE_TOUCH_TARGET)))
-	mode_row.add_child(UI.button("CHALLENGE", &"SecondaryButton", Callable(self, "_set_default_mode").bind(false), Vector2(0, P.LARGE_TOUCH_TARGET)))
+	mode_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mode_row.add_theme_constant_override("separation", 8)
+	var zen_selected := bool(_progress.get("arrow_hunt_zen_mode", true))
+	var zen_button := UI.button("Zen", &"SecondaryButton", Callable(self, "_set_default_mode").bind(true), Vector2(0, P.TOUCH_TARGET))
+	var challenge_button := UI.button("Challenge", &"SecondaryButton", Callable(self, "_set_default_mode").bind(false), Vector2(0, P.TOUCH_TARGET))
+	for button in [zen_button, challenge_button]:
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	zen_button.add_theme_stylebox_override("normal", UI.block_style(P.SKY if zen_selected else P.SURFACE_SUNK, P.SKY_EDGE if zen_selected else P.EDGE_SOFT, P.RADIUS_PILL, P.EDGE_BUTTON))
+	challenge_button.add_theme_stylebox_override("normal", UI.block_style(P.SKY if not zen_selected else P.SURFACE_SUNK, P.SKY_EDGE if not zen_selected else P.EDGE_SOFT, P.RADIUS_PILL, P.EDGE_BUTTON))
+	mode_row.add_child(zen_button)
+	mode_row.add_child(challenge_button)
 	mode_column.add_child(mode_row)
 	mode_card.add_child(mode_column)
 	content.add_child(mode_card)
@@ -668,13 +820,23 @@ func _open_settings() -> void:
 
 func _add_toggle_card(parent: Control, label: String, key: String, default_value: bool) -> void:
 	var card := UI.panel()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var row := HBoxContainer.new()
-	row.add_child(UI.heading(label, P.SIZE_META))
-	var toggle := UI.button("", &"ChipButton", Callable(), Vector2(144, P.LARGE_TOUCH_TARGET))
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 12)
+	var label_control := UI.heading(label, P.SIZE_META)
+	label_control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label_control.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(label_control)
+	var toggle := UI.button("", &"SecondaryButton", Callable(), Vector2(132, P.TOUCH_TARGET))
 	toggle.accessibility_name = label
-	toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toggle.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var state := bool(_progress.get(key, default_value))
-	toggle.text = "ON" if state else "OFF"
+	toggle.text = "On" if state else "Off"
+	var fill := P.MINT if state else P.SURFACE_SUNK
+	var edge := P.MINT_EDGE if state else P.EDGE_SOFT
+	toggle.add_theme_stylebox_override("normal", UI.block_style(fill, edge, P.RADIUS_PILL, P.EDGE_BUTTON))
+	toggle.add_theme_stylebox_override("hover", UI.block_style(fill.lightened(0.04), edge, P.RADIUS_PILL, P.EDGE_BUTTON))
 	toggle.pressed.connect(func() -> void:
 		SaveManager.save_setting(key, not state)
 		_progress = SaveManager.load_progress()
@@ -760,6 +922,7 @@ func _on_viewport_changed() -> void:
 	if _page != null:
 		var page_scroll := _page.find_child("PageScroll", true, false) as ScrollContainer
 		if page_scroll != null:
+			page_scroll.anchor_top = 0.0
 			page_scroll.offset_left = maxf(0, safe.x)
 			page_scroll.offset_right = -maxf(0, safe.z)
 			page_scroll.offset_top = maxf(size.y * 0.105, safe.y + P.TOUCH_TARGET + 8)

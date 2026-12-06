@@ -1,22 +1,19 @@
 extends SceneTree
-## Local visual capture harness for layout review.
+## Local visual capture harness for every supplied Soft Toy screen.
 ##
 ##   godot --path . --script res://tests/capture_layouts.gd
 ##
-## Renders the entry scenes at fixed sizes into artifacts/layout-check/. Run it
-## windowed (not --headless): the headless renderer cannot read back the image.
-## The output folder is Git-ignored, so captures never enter the repository.
+## Renders all 13 screens at the three reference sizes into
+## docs/design/implemented/. Run it windowed (not --headless): the headless
+## renderer cannot read back the image. Saves use isolated test storage.
 
-const TARGETS: Array[Dictionary] = [
-	{"name": "home-portrait", "scene": "res://scenes/home_menu.tscn", "size": Vector2i(720, 1280)},
-	{"name": "home-small", "scene": "res://scenes/home_menu.tscn", "size": Vector2i(360, 640)},
-	{"name": "home-landscape", "scene": "res://scenes/home_menu.tscn", "size": Vector2i(1280, 720)},
-	{"name": "campaign-portrait", "scene": "res://scenes/main.tscn", "size": Vector2i(720, 1280)},
-	{"name": "campaign-small", "scene": "res://scenes/main.tscn", "size": Vector2i(360, 640)},
-	{"name": "arrow-hunt-portrait", "scene": "res://scenes/arrow_hunt.tscn", "size": Vector2i(720, 1280)},
-	{"name": "arrow-hunt-small", "scene": "res://scenes/arrow_hunt.tscn", "size": Vector2i(360, 640)},
+const SCREENS: Array[String] = [
+	"splash", "home", "game", "pause", "complete", "fail", "tutorial",
+	"level-map", "daily", "classic", "journal", "skins", "settings",
 ]
-const OUTPUT_DIRECTORY := "res://artifacts/layout-check"
+const SIZES: Array[Vector2i] = [Vector2i(720, 1280), Vector2i(1080, 2400), Vector2i(1440, 3200)]
+const OUTPUT_DIRECTORY := "res://docs/design/implemented"
+const SAVE_FIXTURE := preload("res://tests/test_support.gd")
 
 
 func _initialize() -> void:
@@ -24,24 +21,78 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if SAVE_FIXTURE.configure("soft-toy-captures").is_empty():
+		push_error("Could not create isolated capture save storage")
+		quit(2)
+		return
+	SaveManager.save_arrow_hunt_progress(26)
+	SaveManager.save_progress(57, 57)
+	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, true)
+	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_TUTORIAL_COMPLETED, true)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT_DIRECTORY))
-	for target in TARGETS:
-		var packed := load(str(target.scene)) as PackedScene
-		if packed == null:
-			print("SKIP %s (scene did not load)" % target.scene)
-			continue
-		var viewport := SubViewport.new()
-		viewport.size = target.size
-		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		root.add_child(viewport)
-		viewport.add_child(packed.instantiate())
-		for frame in 12:
-			await process_frame
-		await RenderingServer.frame_post_draw
-		var image := viewport.get_texture().get_image()
-		var path := "%s/%s.png" % [OUTPUT_DIRECTORY, target.name]
-		image.save_png(path)
-		print("SAVED %s (%dx%d)" % [path, image.get_width(), image.get_height()])
-		viewport.queue_free()
-		await process_frame
+	for screen in SCREENS:
+		for size in SIZES:
+			await _capture(screen, size)
+	SAVE_FIXTURE.cleanup()
 	quit()
+
+
+func _capture(screen: String, size: Vector2i) -> void:
+	var scene_path := "res://scenes/splash.tscn" if screen == "splash" else ("res://scenes/arrow_hunt.tscn" if screen in ["game", "pause", "complete", "fail", "tutorial"] else "res://scenes/home_menu.tscn")
+	var packed := load(scene_path) as PackedScene
+	if packed == null:
+		push_error("Could not load %s" % scene_path)
+		return
+	var viewport := SubViewport.new()
+	viewport.size = size
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+	var instance := packed.instantiate()
+	if screen == "splash":
+		instance.set("preview_only", true)
+	viewport.add_child(instance)
+	for frame in 6:
+		await process_frame
+	if screen in ["daily", "level-map", "classic", "journal", "skins", "settings"]:
+		var method_by_screen := {
+			"daily": "_open_daily", "level-map": "_open_level_map",
+			"classic": "_open_classic", "journal": "_open_journal",
+			"skins": "_open_skins", "settings": "_open_settings",
+		}
+		instance.call(str(method_by_screen[screen]))
+	elif screen in ["pause", "complete", "fail", "tutorial"]:
+		var hud := instance.get_node_or_null("HUD") as CanvasLayer
+		var level: ArrowHuntLevel = instance.get("_level")
+		var grid: ArrowHuntGrid = instance.get("_grid")
+		var level_index := int(instance.get("_level_index"))
+		var total := level.arrows.size() if level != null else 1
+		var remaining := grid.remaining_count() if grid != null else total
+		var move_limit := int(instance.get("_move_limit"))
+		if hud != null:
+			hud.call("set_level", level_index, total, remaining, int(instance.get("_unlocked_level")), false, 0, move_limit, false, "", level.shape.display_name if level != null else "Shape")
+			match screen:
+				"pause":
+					hud.call("show_pause")
+				"complete":
+					hud.call("set_remaining", 0, total, move_limit - 2, move_limit)
+					hud.call("set_level", level_index, total, 0, maxi(level_index + 1, int(instance.get("_unlocked_level"))), false, move_limit - 2, move_limit, false, "", level.shape.display_name if level != null else "Shape")
+					hud.call("set_completion", 2, int(SaveManager.load_progress().get("arrow_hunt_total_stars", 0)), false, false, 0, move_limit - 2, 2, true)
+				"fail":
+					var preview_remaining := maxi(1, roundi(float(total) * 0.22))
+					hud.call("set_mode_state", false, move_limit, move_limit)
+					hud.call("set_failed", move_limit, move_limit, preview_remaining)
+				"tutorial":
+					hud.call("show_first_run_tutorial")
+					hud.call("_advance_tutorial")
+	for frame in 4:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := viewport.get_texture().get_image()
+	var path := "%s/%s-%dx%d.png" % [OUTPUT_DIRECTORY, screen, size.x, size.y]
+	var error := image.save_png(path)
+	if error == OK:
+		print("SAVED %s (%dx%d)" % [path, image.get_width(), image.get_height()])
+	else:
+		push_error("Failed to save %s: %s" % [path, error_string(error)])
+	viewport.queue_free()
+	await process_frame
