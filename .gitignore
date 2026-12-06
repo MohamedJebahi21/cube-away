@@ -14,6 +14,10 @@ build/
 # Signing material - never commit
 *.keystore
 *.jks
+*.p12
+*.mobileprovision
+signing/
+release-secrets/
 
 # Python caches from release tooling
 __pycache__/

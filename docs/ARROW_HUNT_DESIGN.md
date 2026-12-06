@@ -1,4 +1,4 @@
-# Cube Away — Arrow Hunt Design Specification (3D Shape with Arrows)
+# Exit Vector — Arrow Hunt Design Specification (3D Shape with Arrows)
 
 **Branche de travail :** `arrow-hunt` (créée à partir de `master` / commit le plus récent).
 **Specification and code comment language:** English.
@@ -128,7 +128,7 @@ Lorsqu'une flèche `A` située à la cellule locale `p = cell_2d` et orientée v
   - **État logique** : Strictement inchangé. Aucune pénalité, aucun point retiré, aucun coût.
   - **Animation** : La flèche avance le long de sa direction jusqu'à toucher l'obstacle (distance de contact de sécurité d'environ `0.3` cellule), clignote en rouge d'alerte, marque une micro-pause (`0.08 s`), puis revient de manière élastique amortie à sa position initiale.
   - **Absence de dérive (Zero Drift)** : La position de repos est mise en cache ; tout tween en cours est annulé à l'impact pour garantir que la flèche revient au pixel près à sa coordonnée d'origine.
-  - **Son et Haptique** : Réutilisation directe du son `thud` étouffé et du motif haptique double pulsation de Cube Away.
+  - **Son et Haptique** : Réutilisation directe du son `thud` étouffé et du motif haptique double pulsation d’Exit Vector.
 - **État LIBRE** :
   - **État logique** : La flèche est marquée comme retirée **atomiquement et immédiatement** dans `ArrowHuntGrid`. Le compteur de flèches restantes décrémente de 1.
   - **Animation** : La flèche glisse le long de sa direction, franchit l'arête de la face, et s'évanouit dans le vide (fade out + réduction d'échelle).

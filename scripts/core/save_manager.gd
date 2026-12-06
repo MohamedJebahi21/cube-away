@@ -5,6 +5,7 @@ extends RefCounted
 const SAVE_PATH := "user://progress.cfg"
 const TEST_SAVE_PREFIX := "user://progress.test-"
 static var _active_save_path := SAVE_PATH
+static var _legacy_user_dir_migration_checked := false
 static var pending_launch_mode: String = ""
 const SCHEMA_VERSION := 1
 const SECTION_META := "meta"
@@ -343,6 +344,7 @@ static func clear_test_storage_path() -> void:
 
 
 static func _load_config() -> ConfigFile:
+	_migrate_legacy_user_directory_save()
 	var config := ConfigFile.new()
 	var err := config.load(_active_save_path)
 	# A crash between the backup rotation and the rename of the temporary file
@@ -372,6 +374,37 @@ static func _load_config() -> ConfigFile:
 		return backup
 	push_error("No readable save or backup at %s; using defaults." % _active_save_path)
 	return ConfigFile.new()
+
+
+## The former default user:// folder was derived from the project title. Preserve
+## existing local progress when upgrading from the old Cube Away directory.
+static func _migrate_legacy_user_directory_save() -> void:
+	if _legacy_user_dir_migration_checked or _active_save_path != SAVE_PATH:
+		return
+	_legacy_user_dir_migration_checked = true
+	if FileAccess.file_exists(ProjectSettings.globalize_path(SAVE_PATH)):
+		return
+	var app_data_dir := OS.get_data_dir().path_join("app_userdata")
+	for old_dir_name in ["Cube Away", "CubeAway", "cube_away"]:
+		var legacy_path := app_data_dir.path_join(old_dir_name).path_join("progress.cfg")
+		if _migrate_save_from_path(legacy_path):
+			push_warning("Migrated local progress from the previous Cube Away save folder.")
+			return
+
+
+static func _migrate_save_from_path(legacy_path: String) -> bool:
+	var legacy := ConfigFile.new()
+	var load_err := legacy.load(legacy_path)
+	if load_err != OK:
+		var legacy_backup := ConfigFile.new()
+		load_err = legacy_backup.load(legacy_path + ".bak")
+		if load_err == OK:
+			legacy = legacy_backup
+	if load_err != OK:
+		return false
+	_migrate_if_needed(legacy)
+	_save_config(legacy, "legacy Exit Vector save migration")
+	return FileAccess.file_exists(ProjectSettings.globalize_path(_active_save_path))
 
 
 ## Forward-only save migrations. A save written by a newer build is left

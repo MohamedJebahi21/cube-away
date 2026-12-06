@@ -1,6 +1,6 @@
 # Puzzle Rules Specification
 
-Authoritative description of Cube Away gameplay and mathematical model. Code must
+Authoritative description of Exit Vector gameplay and mathematical model. Code must
 match this document; `tests/` is the executable verification of it.
 
 ## State

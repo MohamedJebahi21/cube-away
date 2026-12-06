@@ -1,7 +1,7 @@
-# Cube Away AI Tool and Architecture Guide
+# Exit Vector AI Tool and Architecture Guide
 
 **Last checked against source:** 2026-12-06
-**Engine/project:** Godot 4.7.2, GDScript, Mobile renderer, portrait-first 720 × 1280 design viewport with adaptive layout.  
+**Engine/project:** Godot 4.7.2, GDScript, Mobile renderer, portrait-first 720 × 1280 design viewport with adaptive layout. Product title: Exit Vector; Android application ID: `com.mohamedjebahi.exitvector`.
 **Audience:** AI coding tools and human contributors working in this repository.
 
 ## Start here
@@ -96,7 +96,7 @@ The daily puzzle uses this same Arrow Hunt scene and model. `PlayerRecords.curre
 
 ## State, saves, and external services
 
-- `SaveManager` stores campaign progress, settings, mode unlocks, Arrow Hunt progression, and the active Arrow Hunt run in local `user://progress.cfg`. Active Arrow Hunt snapshots contain level identity, removed arrow IDs, move count, mode, and daily date where applicable. They are saved on successful removals and app pause/window close; only same-date daily snapshots resume.
+- `SaveManager` stores campaign progress, settings, mode unlocks, Arrow Hunt progression, and the active Arrow Hunt run in local `user://progress.cfg`. Active Arrow Hunt snapshots contain level identity, removed arrow IDs, move count, mode, and daily date where applicable. They are saved on successful removals and app pause/window close; only same-date daily snapshots resume. The project uses a stable `exit_vector` custom data-directory name and imports a prior default `Cube Away` save when found.
 - `PlayerRecords` records UTC daily dates, seed inputs, local clear totals, streaks, and achievements. Data is not synced to an account or server.
 - There is no analytics, login, cloud save, ad SDK, or active ad request path in the current source. `AdManager` is a stub; keep ads disabled.
 - The project privacy setting `application/config/privacy_policy_url` is blank. The home-menu policy button is enabled only for an HTTPS URL. The draft policy needs publisher review and publication before a store release.

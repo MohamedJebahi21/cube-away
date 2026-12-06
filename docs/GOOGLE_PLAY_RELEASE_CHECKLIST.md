@@ -6,18 +6,20 @@ Status: local preparation only. Nothing has been uploaded or published.
 
 | Area | Current state |
 | --- | --- |
-| Android application ID | `com.cubeaway.game` (choose carefully; Play IDs cannot be changed after publication) |
+| Store title | Exit Vector |
+| Store subtitle | Exit Vector: Arrow Puzzle 3D |
+| Android application ID | `com.mohamedjebahi.exitvector` (choose carefully; Play IDs cannot be changed after publication) |
 | Version | `0.2.0` / version code `2` in both export presets; confirm the first public release version before upload |
 | Android support | Minimum API 24, target API 36; arm64-v8a and x86_64 |
 | Play category | Game |
-| Debug package | Previously exported to `build/cube-away-debug.apk`; manifest inspection confirms target API 36, Game category, and no declared Android permissions |
+| Debug package | Godot 4.7.2 exported `build/exit-vector-debug.apk` on 2026-12-06. `aapt2` confirmed ID `com.mohamedjebahi.exitvector`, label `Exit Vector`, min API 24, target API 36, and the declared vibration permission. This does not replace release AAB or device testing. |
 | Release AAB | Preset exists; signing fields remain blank until an upload key is supplied to the temporary-project export helper |
 | Launcher art | Main 192 px, adaptive foreground/background added and wired into both Android presets |
 | Store art | 512 px listing icon and 1024 x 500 feature graphic added |
-| Data handling observed in project | Progress, settings, and play records are stored in the app-private `user://progress.cfg`; no account/cloud sync is implemented |
+| Data handling observed in project | Progress, settings, and play records are stored in app-private `user://progress.cfg`; Android backup is enabled; no account/cloud sync is implemented |
 | Ads / analytics | Ads are disabled in the current code; no analytics integration was found in the current project review |
 
-The exported debug APK manifest currently declares no Android permissions. Recheck the release AAB manifest after export, especially if plugins or SDKs are added later. The observations above describe the current code and build, not a completed Play Console Data safety declaration.
+The exported debug APK declares the vibration permission. Recheck the release AAB manifest after export, especially if plugins or SDKs are added later. The observations above describe the current code and build, not a completed Play Console Data safety declaration.
 
 ## Before a Play release
 

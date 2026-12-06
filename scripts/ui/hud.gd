@@ -1379,7 +1379,7 @@ func _build_tutorial_overlay() -> void:
 	content.add_theme_constant_override("separation", 16)
 	panel.add_child(content)
 	var title := Label.new()
-	title.text = "WELCOME TO CUBE AWAY"
+	title.text = "WELCOME TO EXIT VECTOR"
 	title.add_theme_color_override("font_color", ACCENT)
 	title.add_theme_font_size_override("font_size", 13)
 	content.add_child(title)
@@ -1420,7 +1420,7 @@ func _build_tutorial_overlay() -> void:
 func show_tutorial(multi_face_mode: bool = false) -> void:
 	_tutorial_is_multi_face = multi_face_mode
 	_tutorial_steps = MULTI_FACE_TUTORIAL_STEPS if multi_face_mode else TUTORIAL_STEPS
-	_tutorial_title_label.text = "MULTI-FACE MODE" if multi_face_mode else "WELCOME TO CUBE AWAY"
+	_tutorial_title_label.text = "MULTI-FACE MODE" if multi_face_mode else "WELCOME TO EXIT VECTOR"
 	_tutorial_step = 0
 	_render_tutorial_step()
 	_tutorial_root.visible = true

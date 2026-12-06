@@ -1,4 +1,4 @@
-# Cube Away
+# Exit Vector
 
 A 3D directional cube-removal puzzle game for Android, built in Godot 4 with GDScript.
 
@@ -34,7 +34,7 @@ along any of the six world axes. The camera can orbit freely around the pack.
 - **Debug performance monitor**: Debug builds show live FPS, CPU frame time, scene-node count,
   draw calls, and memory so Android performance can be checked on-device.
 - **Android Export Presets**: Android AAB and debug APK presets target SDK 36, min SDK 24,
-  and use application ID `com.cubeaway.game`. Signing credentials and store/privacy setup remain outstanding.
+  and use application ID `com.mohamedjebahi.exitvector`. Signing credentials and store/privacy setup remain outstanding.
 - **Monetization**: No ads or rewarded hint flow are active. The existing `AdManager` is a disabled stub
   and is not a shippable ad integration.
 
@@ -107,7 +107,7 @@ Covered suites:
 Export presets are defined in `export_presets.cfg`:
 
 - **Preset 0: `Android AAB (Release)`**: Configured to generate an Android App Bundle (`.aab`),
-  configured for `package/unique_name="com.cubeaway.game"`, `target_sdk="36"`, and `min_sdk="24"`.
+  configured for `package/name="Exit Vector"`, `package/unique_name="com.mohamedjebahi.exitvector"`, `target_sdk="36"`, and `min_sdk="24"`.
 - **Preset 1: `Android APK (Debug)`**: Generates debug APK for direct sideloading and ADB testing.
 
 To build a signed release bundle after installing Godot's Android export template and SDK, creating an upload keystore, and supplying its path, alias, and password to the temporary-project exporter:
@@ -117,7 +117,7 @@ python scripts/release/export_release.py
 
 To build the debug APK:
 ```bash
-godot --headless --path . --export-debug "Android APK (Debug)" build/cube-away-debug.apk
+  godot --headless --path . --export-debug "Android APK (Debug)" build/exit-vector-debug.apk
 ```
 
 The presets are configuration only; this repository is not yet release-ready. Configure a non-debug
