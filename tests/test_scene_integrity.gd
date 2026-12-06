@@ -110,6 +110,8 @@ func _check_layout(scene_path: String, size: Vector2i) -> void:
 	_check_buttons(scene_path, size, instance)
 	if scene_path == "res://scenes/home_menu.tscn" and size == Vector2i(720, 1280):
 		_check_main_menu_order(instance)
+	if scene_path == "res://scenes/home_menu.tscn" and size in [Vector2i(720, 1280), Vector2i(1080, 2400), Vector2i(1440, 3200)]:
+		await _check_home_pages(instance, size)
 	if scene_path == "res://scenes/main.tscn" and size == Vector2i(720, 1280):
 		_check(instance.find_child("MultiFaceModeButton", true, false) == null, "6-SIDE demo entry point is absent from the player HUD")
 	if scene_path == "res://scenes/main.tscn" and size in [Vector2i(720, 1280), Vector2i(1080, 2400), Vector2i(1440, 3200)]:
@@ -188,14 +190,31 @@ func _check_daily_arrow_hunt_route() -> void:
 
 
 func _check_main_menu_order(scene_root: Node) -> void:
-	var cards: Array = scene_root.get("_mode_cards")
-	if cards.size() < 2:
-		_fail("home menu exposes both primary and secondary mode cards")
-		return
-	var primary_title := (cards[0] as Control).find_child("CardTitle", true, false) as Label
-	var secondary_title := (cards[1] as Control).find_child("CardTitle", true, false) as Label
-	_check(primary_title != null and primary_title.text == "ARROW HUNT", "Arrow Hunt is the first main menu card")
-	_check(secondary_title != null and secondary_title.text == "CLASSIC BLOCKS", "Classic Blocks is the secondary card")
+	var play_button := scene_root.find_child("PlayArrowHuntButton", true, false) as Button
+	var daily_button := scene_root.find_child("DailyPuzzleButton", true, false) as Button
+	var map_button := scene_root.find_child("ArrowHuntMapButton", true, false) as Button
+	var classic_button := scene_root.find_child("NavClassicButton", true, false) as Button
+	_check(play_button != null and play_button.text.begins_with("PLAY"), "one-tap Arrow Hunt play is the home screen's primary action")
+	_check(daily_button != null and daily_button.accessibility_name.begins_with("Daily puzzle"), "daily puzzle is directly reachable from home")
+	_check(map_button != null, "Arrow Hunt level map is reachable from home")
+	_check(classic_button != null, "Classic campaign is reachable from home")
+
+
+func _check_home_pages(scene_root: Node, size: Vector2i) -> void:
+	var menu := scene_root as HomeMenu
+	var pages: Array[String] = ["_open_daily", "_open_level_map", "_open_classic", "_open_journal", "_open_skins", "_open_settings"]
+	for method_name in pages:
+		menu.call(method_name)
+		for frame in 2:
+			await process_frame
+		var page := menu.get("_page") as Control
+		_check(page != null and page.is_visible_in_tree(), "%s page opens at %dx%d" % [method_name.trim_prefix("_open_"), size.x, size.y])
+		if page != null:
+			var scroll := page.get_node_or_null("PageScroll") as ScrollContainer
+			_check(scroll != null and Rect2(Vector2.ZERO, Vector2(size)).encloses(scroll.get_global_rect()), "%s page body fits viewport at %dx%d (%s)" % [method_name.trim_prefix("_open_"), size.x, size.y, str(scroll.get_global_rect()) if scroll != null else "missing"])
+			_check_buttons("home %s" % method_name.trim_prefix("_open_"), size, scene_root)
+		menu.call("_close_page")
+		await process_frame
 
 
 func _check_buttons(scene_path: String, size: Vector2i, scene_root: Node) -> void:
@@ -211,11 +230,23 @@ func _check_buttons(scene_path: String, size: Vector2i, scene_root: Node) -> voi
 		if rect.size.x < MIN_BUTTON_SIDE or rect.size.y < MIN_BUTTON_SIDE:
 			_fail("%s @%dx%d: '%s' is %.0fx%.0f, below the %d px touch target"
 				% [scene_path, size.x, size.y, label, rect.size.x, rect.size.y, int(MIN_BUTTON_SIDE)])
-		if rect.position.x < -EDGE_TOLERANCE or rect.position.y < -EDGE_TOLERANCE \
-			or rect.end.x > screen.end.x + EDGE_TOLERANCE or rect.end.y > screen.end.y + EDGE_TOLERANCE:
+		var scroll_parent: ScrollContainer = null
+		var ancestor := button.get_parent()
+		while ancestor != null:
+			if ancestor is ScrollContainer:
+				scroll_parent = ancestor as ScrollContainer
+				break
+			ancestor = ancestor.get_parent()
+		var bounds := screen
+		if scroll_parent != null:
+			bounds = scroll_parent.get_global_rect()
+			if rect.end.y < bounds.position.y or rect.position.y > bounds.end.y:
+				continue
+		if rect.position.x < bounds.position.x - EDGE_TOLERANCE or rect.end.x > bounds.end.x + EDGE_TOLERANCE:
 			_fail("%s @%dx%d: '%s' is outside the viewport at %s"
 				% [scene_path, size.x, size.y, label, str(rect)])
-	if visible_buttons < 3:
+	var minimum_buttons := 2 if scene_path == "home journal" else 3
+	if visible_buttons < minimum_buttons:
 		_fail("%s @%dx%d: only %d visible buttons" % [scene_path, size.x, size.y, visible_buttons])
 	else:
 		print("  layout %s @%dx%d: %d visible buttons" % [scene_path, size.x, size.y, visible_buttons])

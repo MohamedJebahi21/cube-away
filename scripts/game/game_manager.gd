@@ -168,6 +168,10 @@ func _load_saved_progression() -> void:
 	var progress := SaveManager.load_progress()
 	_current_level_index = progress.get("current_level", 0)
 	_highest_unlocked = progress.get("highest_unlocked", 0)
+	if SaveManager.pending_campaign_level >= 0:
+		_current_level_index = clampi(SaveManager.pending_campaign_level, 0, _highest_unlocked)
+		SaveManager.pending_campaign_level = -1
+		SaveManager.save_progress(_current_level_index, _highest_unlocked)
 	var sound_on: bool = progress.get("sound_enabled", true)
 	var haptics_on: bool = progress.get("haptics_enabled", true)
 	var reduced_motion_on: bool = progress.get("reduced_motion_enabled", false)

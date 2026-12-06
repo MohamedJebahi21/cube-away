@@ -7,6 +7,9 @@ const TEST_SAVE_PREFIX := "user://progress.test-"
 static var _active_save_path := SAVE_PATH
 static var _legacy_user_dir_migration_checked := false
 static var pending_launch_mode: String = ""
+## One-shot navigation intent. These are runtime handoff values, never saved.
+static var pending_campaign_level := -1
+static var pending_arrow_hunt_level := -1
 const SCHEMA_VERSION := 1
 const SECTION_META := "meta"
 const KEY_SCHEMA_VERSION := "schema_version"

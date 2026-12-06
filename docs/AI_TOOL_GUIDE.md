@@ -25,10 +25,11 @@ Tool conventions change. If a tool stops discovering `AGENTS.md`, configure its 
 ## Project shape
 
 ```text
-project.godot                 Godot settings; launches the home menu; no autoload section
+project.godot                 Godot settings; launches the in-engine splash, then the home menu; no autoload section
 export_presets.cfg            Android debug APK and release AAB presets
 scenes/
   home_menu.tscn              Main menu scene
+  splash.tscn                 Brief in-engine boot splash
   main.tscn                   Classic campaign and 6-SIDE compatibility scene
   arrow_hunt.tscn             Arrow Hunt campaign and UTC daily scene
   cube.tscn                   Pickable campaign cube scene
@@ -52,7 +53,7 @@ There are no project autoload singletons. `SaveManager`, catalogs and data helpe
 
 ### Scene routes
 
-`project.godot` starts `scenes/home_menu.tscn`. `HomeMenu` presents Arrow Hunt as the primary PLAY card, Classic Blocks as the secondary campaign card, and the daily puzzle. It launches:
+`project.godot` starts `scenes/splash.tscn`, which fades to `scenes/home_menu.tscn`. `HomeMenu` presents Arrow Hunt as the primary one-tap PLAY action, with Daily, Level map, Classic, Journal, Skins, and Settings pages. Menu selections hand off one-shot runtime intents to the game coordinators; these intents are not persisted. It launches:
 
 - `scenes/main.tscn` for Classic Blocks and the internal 6-SIDE demonstrations.
 - `scenes/arrow_hunt.tscn` for Arrow Hunt campaign levels and the daily puzzle.
@@ -153,6 +154,7 @@ The current working tree had recent Godot parser failures for helper-class looku
 | Arrow Hunt rules/design | `docs/ARROW_HUNT_DESIGN.md`, `scripts/core/arrow_hunt_grid.gd`, `scripts/game/arrow_hunt_mode.gd` |
 | Save flow | `scripts/core/save_manager.gd`, `scripts/core/player_records.gd`, `docs/game-documentation/GAME_STATE_AND_DATA_FLOW.md` |
 | UI/accessibility | `scripts/ui/`, `scripts/input/touch_metrics.gd`, `docs/audits/ANDROID_GAME_AUDIT.md` |
+| Soft Toy UI system | `docs/design/soft_toy_ui.md`, `docs/design/screens/README.md`, `ui/theme/`, `scripts/ui/soft_toy_ui.gd` |
 | Android release | `docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md`, `docs/RELEASE_SIGNING_GUIDE.md`, `docs/PRIVACY_POLICY_DRAFT.md` |
 | Performance | `tests/performance_profile.gd`, `docs/game-documentation/TECHNICAL_AUDIT.md`; physical Android profiling is still required |
 

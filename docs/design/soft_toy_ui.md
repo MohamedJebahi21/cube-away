@@ -31,9 +31,31 @@ contracts while pressed. Keep controls large, preserve visible focus, and use
 cocoa text on mint, butter, and sky fills. Reduce Motion disables decorative
 movement without hiding status or feedback.
 
+## Implemented navigation
+
+The boot route is `scenes/splash.tscn` → `scenes/home_menu.tscn`. Home puts
+Arrow Hunt on the primary one-tap action and builds Daily, Level map, Classic,
+Journal, Skins, and Settings as in-place pages. Level selections are passed to
+the game coordinator as transient `SaveManager.pending_*` values; they are not
+stored in `user://progress.cfg` and do not change the save schema.
+
+Screens bind values to the current local systems: stars and unlocks from
+`SaveManager`, daily dates/streaks and milestones from `PlayerRecords`, and
+level shapes from the Arrow Hunt generator. The Classic selector does not show
+per-level star dots because campaign stars are not stored. The Skins page uses
+the existing four palettes and their existing star unlock thresholds.
+
 ## Feature boundary
 
 Every displayed setting or action must be backed by current source. The
 redesign does not add undo, limited hint inventory, separate music/effects
 mixers, drag inversion, cloud backup, or new gameplay systems. See the release
 guide and source for the actual persistence and device limitations.
+
+The current settings page exposes the master volume, sound, haptics, high
+contrast Classic palette, larger text, reduced motion, and saved default mode.
+It hides the privacy link while the configured URL is blank, and reads the
+version from the Android export preset. It omits rotation sensitivity, invert
+drag, a larger tap target preference, Arrow Hunt color-shape glyph modes,
+separate music/effects sliders, move-limit display preference, and manual
+backup restore because those controls are not implemented.

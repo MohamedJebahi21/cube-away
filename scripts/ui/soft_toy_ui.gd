@@ -138,6 +138,7 @@ static func button(text: String, variation: StringName, on_press: Callable = Cal
 	result.focus_mode = Control.FOCUS_ALL
 	result.accessibility_name = text
 	result.add_theme_font_size_override("font_size", PALETTE.SIZE_BUTTON)
+	result.set_meta("soft_toy_base_font_size", PALETTE.SIZE_BUTTON)
 	if on_press.is_valid():
 		result.pressed.connect(on_press)
 	result.button_down.connect(_animate_down.bind(result))
@@ -150,6 +151,7 @@ static func heading(text: String, size: int = PALETTE.SIZE_H2, color: Color = PA
 	result.text = text
 	result.add_theme_font_override("font", font(700))
 	result.add_theme_font_size_override("font_size", size)
+	result.set_meta("soft_toy_base_font_size", size)
 	result.add_theme_color_override("font_color", color)
 	return result
 
@@ -157,8 +159,11 @@ static func heading(text: String, size: int = PALETTE.SIZE_H2, color: Color = PA
 static func meta(text: String) -> Label:
 	var result := Label.new()
 	result.text = text
+	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	result.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	result.add_theme_font_override("font", font(500))
 	result.add_theme_font_size_override("font_size", PALETTE.SIZE_META)
+	result.set_meta("soft_toy_base_font_size", PALETTE.SIZE_META)
 	result.add_theme_color_override("font_color", PALETTE.MUTED)
 	return result
 
@@ -178,3 +183,13 @@ static func _animate_up(button_control: Control) -> void:
 		var tween := button_control.create_tween()
 		tween.tween_property(button_control, "scale", Vector2(1.015, 1.02), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tween.tween_property(button_control, "scale", Vector2.ONE, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+static func apply_scale(node: Node, scale: float) -> void:
+	if node is Control:
+		var control := node as Control
+		if control.has_meta("soft_toy_base_font_size"):
+			var base_size := int(control.get_meta("soft_toy_base_font_size"))
+			control.add_theme_font_size_override("font_size", maxi(14, roundi(float(base_size) * scale)))
+	for child in node.get_children():
+		apply_scale(child, scale)
