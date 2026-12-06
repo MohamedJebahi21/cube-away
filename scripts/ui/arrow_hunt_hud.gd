@@ -73,6 +73,7 @@ var _style_overlay: Control
 var _style_buttons: Array[Button] = []
 var _hint_button: Button
 var _bottom_actions: HBoxContainer
+var _assist_clear_action: Control
 var _top_panel: PanelContainer
 var _top_buttons: Array[Button] = []
 var _complete_overlay: Control
@@ -217,11 +218,17 @@ func set_pause_audio_state(sound_enabled: bool, haptics_enabled: bool) -> void:
 		_haptics_button.text = "Haptics: On" if _haptics_enabled else "Haptics: Off"
 
 
+func set_assist_clear_enabled(enabled: bool) -> void:
+	if _assist_clear_action != null:
+		_assist_clear_action.visible = enabled
+
+
 func show_pause() -> void:
 	set_pause_audio_state(_sound_enabled, _haptics_enabled)
 	if _pause_summary != null:
 		_pause_summary.text = "%s · %s" % [_level_label.text, _move_label.text]
 	_pause_overlay.visible = true
+	_layout_overlay_panels()
 
 
 func is_pause_visible() -> bool:
@@ -445,8 +452,9 @@ func _build() -> void:
 	bottom.add_theme_constant_override("separation", 20)
 	root.add_child(bottom)
 	_bottom_actions = bottom
-	var clear_action := _action_column("✓", "CLEAR", "Remove a free arrow", func() -> void: accessible_clear_move_requested.emit())
-	bottom.add_child(clear_action)
+	_assist_clear_action = _action_column("✓", "CLEAR", "Remove a free arrow", func() -> void: accessible_clear_move_requested.emit())
+	_assist_clear_action.visible = false
+	bottom.add_child(_assist_clear_action)
 	var hint_action := _action_column("✦", "HINT", "Highlight a free arrow", func() -> void: hint_requested.emit())
 	_hint_button = hint_action.get_node("ActionButton") as Button
 	bottom.add_child(hint_action)

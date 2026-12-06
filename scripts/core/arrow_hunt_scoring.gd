@@ -24,8 +24,11 @@ static func stars_for_completion(
 	move_count: int,
 	zen_mode: bool,
 	blocked_taps: int = 0,
-	move_limit: int = 0
+	move_limit: int = 0,
+	assist_used: bool = false
 ) -> int:
+	if assist_used:
+		return 0
 	if zen_mode:
 		return 1
 	return stars_for_moves(arrow_count, move_count, blocked_taps, move_limit)

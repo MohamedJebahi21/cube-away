@@ -201,6 +201,7 @@ static func _test_scoring_rules(failures: Array[String]) -> void:
 	_check(failures, scoring.stars_for_moves(count + 2, count + 2, 2, count + 1) == 1, "a run beyond its move limit earns at most one star")
 	_check(failures, scoring.stars_for_completion(count, count, true) == 1, "Zen completion awards one star regardless of moves")
 	_check(failures, scoring.stars_for_completion(count, count, false) == 3, "Challenge completion uses the move score")
+	_check(failures, scoring.stars_for_completion(count, count, false, 0, early_budget, true) == 0, "using the optional free-arrow assist awards no stars")
 	var level := ArrowHuntGenerator.build_level(2)
 	var grid := ArrowHuntGrid.new(level)
 	var blocked_id := -1
