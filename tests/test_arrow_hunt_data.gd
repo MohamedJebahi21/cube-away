@@ -15,6 +15,8 @@ static func run() -> Array[String]:
 	_test_arrow_hunt_grid_and_solver(failures)
 	_test_shape_immutability_on_removal(failures)
 	_test_sweep_edge_cases(failures)
+	_test_special_arrow_types(failures)
+	_test_special_type_generation(failures)
 	_test_screen_space_picking(failures)
 	_test_trackball_pole_crossing(failures)
 	return failures
@@ -328,3 +330,68 @@ static func _test_sweep_edge_cases(failures: Array[String]) -> void:
 	_check(failures, int(grid.sweep(101).blocker_id) == 102, "identified obstacle is exactly 102")
 	# Arrow 103 is diagonal to 102 and clear along its own line.
 	_check(failures, grid.is_free(103), "arrows in diagonal contact do not block each other")
+
+
+static func _test_special_arrow_types(failures: Array[String]) -> void:
+	var cube_shape := ArrowHuntShape.new([Vector3i.ZERO], "wrap test cube")
+	var regions := ArrowHuntSurfaceBuilder.extract_regions(cube_shape)
+	var right_face := _find_region(regions, Vector3i.RIGHT, 1)
+	var top_face := _find_region(regions, Vector3i.UP, 1)
+	var wrap_direction := _direction_for_world(right_face, Vector3i.UP)
+	var wrap_level := ArrowHuntLevel.new()
+	wrap_level.shape = cube_shape
+	wrap_level.face_regions = regions
+	wrap_level.arrows = [
+		SurfaceArrow.new(0, right_face.region_id, right_face.cells_2d[0], wrap_direction, SurfaceArrow.ArrowType.WRAP),
+		SurfaceArrow.new(1, top_face.region_id, top_face.cells_2d[0], Vector2i.RIGHT),
+	]
+	var wrap_grid := ArrowHuntGrid.new(wrap_level)
+	var wrapped_path := wrap_grid.sweep(0)
+	_check(failures, bool(wrapped_path.get("wrapped", false)), "wrap arrow crosses from a cube side onto the adjacent top face")
+	_check(failures, int(wrapped_path.blocker_id) == 1 and not wrap_grid.is_free(0), "an arrow on the adjacent face blocks a wrap arrow")
+	_check(failures, bool(ArrowHuntSolver.solve(wrap_level).solvable), "solver removes the adjacent-face blocker before the wrap arrow")
+	wrap_grid.try_remove(1)
+	_check(failures, wrap_grid.is_free(0), "wrap arrow exits after its adjacent-face blocker is removed")
+
+	var strip_region := ArrowFaceRegion.new(0, Vector3i.UP, 1, Vector3i.RIGHT, Vector3i(0, 0, -1), [Vector2i.ZERO, Vector2i.RIGHT])
+	var strip_level := ArrowHuntLevel.new()
+	strip_level.shape = ArrowHuntShape.new([Vector3i.ZERO, Vector3i.RIGHT], "double arrow strip")
+	strip_level.face_regions = [strip_region]
+	strip_level.arrows = [
+		SurfaceArrow.new(0, 0, Vector2i.ZERO, Vector2i.RIGHT, SurfaceArrow.ArrowType.DOUBLE_ENDED),
+		SurfaceArrow.new(1, 0, Vector2i.RIGHT, Vector2i.RIGHT),
+	]
+	var double_grid := ArrowHuntGrid.new(strip_level)
+	var chosen_path := double_grid.sweep(0)
+	_check(failures, int(chosen_path.blocker_id) < 0 and chosen_path.direction_2d == Vector2i.LEFT, "double arrow uses its clear secondary direction when primary is blocked")
+	strip_level.arrows = [SurfaceArrow.new(0, 0, Vector2i.ZERO, Vector2i.RIGHT, SurfaceArrow.ArrowType.DOUBLE_ENDED)]
+	var both_clear_grid := ArrowHuntGrid.new(strip_level)
+	_check(failures, both_clear_grid.sweep(0).direction_2d == Vector2i.RIGHT, "double arrow prefers primary when both directions are clear")
+	_check(failures, bool(ArrowHuntSolver.solve(strip_level).solvable), "solver understands a double-ended arrow")
+
+
+static func _test_special_type_generation(failures: Array[String]) -> void:
+	var wrap_level := ArrowHuntGenerator.build_level(39)
+	var double_level := ArrowHuntGenerator.build_level(79)
+	var wrap_count := 0
+	var double_count := 0
+	for arrow in wrap_level.arrows:
+		if arrow.arrow_type == SurfaceArrow.ArrowType.WRAP:
+			wrap_count += 1
+	for arrow in double_level.arrows:
+		if arrow.arrow_type == SurfaceArrow.ArrowType.WRAP:
+			wrap_count += 1
+		elif arrow.arrow_type == SurfaceArrow.ArrowType.DOUBLE_ENDED:
+			double_count += 1
+	_check(failures, wrap_count >= 1, "generated levels introduce a solvable wrap arrow around level 40")
+	_check(failures, double_count >= 1, "generated levels introduce a solvable double arrow around level 80")
+	_check(failures, bool(ArrowHuntSolver.solve(wrap_level).solvable), "wrap-arrow level is solver-complete")
+	_check(failures, bool(ArrowHuntSolver.solve(double_level).solvable), "double-arrow level is solver-complete")
+
+
+static func _direction_for_world(region: ArrowFaceRegion, world_direction: Vector3i) -> Vector2i:
+	for direction in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+		var world: Vector3i = region.local_u * direction.x + region.local_v * direction.y
+		if world == world_direction:
+			return direction
+	return Vector2i.ZERO

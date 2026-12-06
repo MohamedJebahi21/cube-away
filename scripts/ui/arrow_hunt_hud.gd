@@ -40,6 +40,9 @@ var _tutorial_overlay: Control
 var _tutorial_title: Label
 var _tutorial_body: Label
 var _tutorial_button: Button
+var _type_intro_overlay: Control
+var _type_intro_title: Label
+var _type_intro_body: Label
 var _tutorial_step := 0
 var _next_button: Button
 var _daily_share_button: Button
@@ -124,6 +127,30 @@ func show_first_run_tutorial() -> void:
 	_tutorial_step = 0
 	_update_tutorial_step()
 	_tutorial_overlay.visible = true
+
+
+func show_arrow_type_intro(arrow_type: int) -> void:
+	if _type_intro_overlay == null:
+		return
+	if arrow_type == SurfaceArrow.ArrowType.WRAP:
+		_type_intro_title.text = "WRAP ARROWS"
+		_type_intro_body.text = "The curled tail marks an arrow that follows an exposed edge onto the adjacent face. A blocker on that face stops it."
+	else:
+		_type_intro_title.text = "DOUBLE-ENDED ARROWS"
+		_type_intro_body.text = "This arrow can leave through either end. It uses its primary direction when both paths are clear."
+	_type_intro_overlay.visible = true
+	var close_button := _type_intro_overlay.get_node_or_null("Panel/Content/Continue") as Button
+	if close_button != null:
+		close_button.grab_focus()
+
+
+func is_type_intro_visible() -> bool:
+	return _type_intro_overlay != null and _type_intro_overlay.visible
+
+
+func dismiss_type_intro() -> void:
+	if is_type_intro_visible():
+		_type_intro_overlay.visible = false
 
 
 func _advance_tutorial() -> void:
@@ -281,6 +308,7 @@ func _build() -> void:
 	_build_result_overlay(root, false)
 	_build_first_run_tutorial(root)
 	_build_style_overlay(root)
+	_build_type_intro(root)
 	_move_label = Label.new()
 	_move_label.anchor_left = 0.1
 	_move_label.anchor_right = 0.9
@@ -332,6 +360,47 @@ func _build_first_run_tutorial(root: Control) -> void:
 	content.add_child(_tutorial_body)
 	_tutorial_button = _button("NEXT", true)
 	_tutorial_button.pressed.connect(_advance_tutorial)
+
+
+func _build_type_intro(root: Control) -> void:
+	_type_intro_overlay = Control.new()
+	_type_intro_overlay.name = "ArrowTypeIntro"
+	_type_intro_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_type_intro_overlay.visible = false
+	_type_intro_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(_type_intro_overlay)
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(HUNT_OVERLAY_DIM, 0.64)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_type_intro_overlay.add_child(dim)
+	var panel := PanelContainer.new()
+	panel.name = "Panel"
+	panel.anchor_left = 0.12
+	panel.anchor_top = 0.34
+	panel.anchor_right = 0.88
+	panel.anchor_bottom = 0.66
+	panel.add_theme_stylebox_override("panel", _panel_style())
+	_type_intro_overlay.add_child(panel)
+	var content := VBoxContainer.new()
+	content.name = "Content"
+	content.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_theme_constant_override("separation", 12)
+	panel.add_child(content)
+	_type_intro_title = Label.new()
+	_type_intro_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_type_intro_title.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
+	_type_intro_title.add_theme_font_size_override("font_size", 22)
+	content.add_child(_type_intro_title)
+	_type_intro_body = Label.new()
+	_type_intro_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_type_intro_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_type_intro_body.add_theme_color_override("font_color", UI_PALETTE.TEXT_SECONDARY)
+	content.add_child(_type_intro_body)
+	var close_button := _button("GOT IT", true)
+	close_button.name = "Continue"
+	close_button.pressed.connect(dismiss_type_intro)
+	content.add_child(close_button)
 	content.add_child(_tutorial_button)
 
 

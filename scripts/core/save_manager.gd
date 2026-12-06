@@ -20,6 +20,8 @@ const KEY_HIGH_CONTRAST_PALETTE := "high_contrast_palette_enabled"
 const KEY_LARGE_TEXT := "large_text_enabled"
 const KEY_TUTORIAL_COMPLETED := "tutorial_completed"
 const KEY_ARROW_HUNT_TUTORIAL_COMPLETED := "arrow_hunt_tutorial_completed"
+const KEY_WRAP_ARROW_INTRO_SEEN := "wrap_arrow_intro_seen"
+const KEY_DOUBLE_ARROW_INTRO_SEEN := "double_arrow_intro_seen"
 const SECTION_RECORDS := "records"
 const KEY_UNIQUE_LEVELS := "unique_campaign_levels"
 const KEY_TOTAL_CLEARS := "total_clears"
@@ -65,6 +67,8 @@ static func load_progress() -> Dictionary:
 	var large_text_value: Variant = config.get_value(SECTION_SETTINGS, KEY_LARGE_TEXT, false)
 	var tutorial_completed_value: Variant = config.get_value(SECTION_SETTINGS, KEY_TUTORIAL_COMPLETED, false)
 	var arrow_tutorial_completed_value: Variant = config.get_value(SECTION_SETTINGS, KEY_ARROW_HUNT_TUTORIAL_COMPLETED, false)
+	var wrap_intro_value: Variant = config.get_value(SECTION_SETTINGS, KEY_WRAP_ARROW_INTRO_SEEN, false)
+	var double_intro_value: Variant = config.get_value(SECTION_SETTINGS, KEY_DOUBLE_ARROW_INTRO_SEEN, false)
 	var arrow_hunt_unlocked_value: Variant = config.get_value(SECTION_GAME, KEY_ARROW_HUNT_UNLOCKED_LEVEL, 0)
 	var arrow_hunt_stars: Array[int] = []
 	var arrow_hunt_total_stars := 0
@@ -106,6 +110,8 @@ static func load_progress() -> Dictionary:
 		"large_text_enabled": large_text_value if typeof(large_text_value) == TYPE_BOOL else false,
 		"tutorial_completed": tutorial_completed_value if typeof(tutorial_completed_value) == TYPE_BOOL else false,
 		"arrow_hunt_tutorial_completed": arrow_tutorial_completed_value if typeof(arrow_tutorial_completed_value) == TYPE_BOOL else false,
+		"wrap_arrow_intro_seen": wrap_intro_value if typeof(wrap_intro_value) == TYPE_BOOL else false,
+		"double_arrow_intro_seen": double_intro_value if typeof(double_intro_value) == TYPE_BOOL else false,
 		"arrow_hunt_unlocked_level": maxi(0, int(arrow_hunt_unlocked_value)) if typeof(arrow_hunt_unlocked_value) == TYPE_INT else 0,
 		"arrow_hunt_stars": arrow_hunt_stars,
 		"arrow_hunt_total_stars": arrow_hunt_total_stars,
@@ -268,6 +274,7 @@ static func save_setting(key: String, value: Variant) -> void:
 	if key != KEY_SOUND and key != KEY_HAPTICS and key != KEY_REDUCED_MOTION \
 		and key != KEY_HIGH_CONTRAST_PALETTE and key != KEY_LARGE_TEXT and key != KEY_TUTORIAL_COMPLETED \
 		and key != KEY_ARROW_HUNT_TUTORIAL_COMPLETED \
+		and key != KEY_WRAP_ARROW_INTRO_SEEN and key != KEY_DOUBLE_ARROW_INTRO_SEEN \
 		and key != KEY_ARROW_HUNT_ZEN:
 		push_warning("Ignoring unknown setting key: %s" % key)
 		return

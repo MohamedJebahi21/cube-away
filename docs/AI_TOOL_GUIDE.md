@@ -90,6 +90,8 @@ HomeMenu → ArrowHuntMode
 
 Arrow Hunt's surface arrows are not `GridCube`s. Keep its model and solver (`ArrowHuntGrid`, `ArrowHuntSolver`) separate from campaign `PuzzleGrid`; only share neutral utilities such as `TouchMetrics` or persistence APIs. The renderer builds batches from the model and must not become a second rules engine. A clear move is selected from `ArrowHuntGrid.free_arrows_sorted()`.
 
+`SurfaceArrow` has standard, wrap, and double-ended types. Their movement and blockers belong to `ArrowHuntGrid`; `ArrowHuntGenerator` introduces the new types around levels 40 and 80 and only emits a wrap arrow after finding a solver-safe edge transition. Keep the one-time type explanations and saved seen flags aligned with the generator thresholds.
+
 The daily puzzle uses this same Arrow Hunt scene and model. `PlayerRecords.current_date_key()` reads the UTC system date; `PlayerRecords.daily_seed()` derives a deterministic `YYYYMMDD` seed, and `ArrowHuntGenerator.build_daily_level()` builds a fixed medium template independently of campaign progress. Daily completion and the consecutive UTC-day streak are stored locally, and the completion HUD can copy spoiler-free text with the streak.
 
 ## State, saves, and external services

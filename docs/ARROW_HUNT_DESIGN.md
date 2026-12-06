@@ -8,6 +8,8 @@
 
 > **Source implementation update (2026-12-03):** The first three cube levels target 36, 42, and 48 arrows, with at least six arrows on each cardinal face of the tutorial cube. The voxel body is one continuous, single-color mesh with no per-cell seams. Arrow paths use a shared bold zigzag mesh. Free arrows slide out in blue and fade; blocked arrows bump back and stay red. The campaign uses the same blue sky, white blocks, dark arrows, blue exit animation, and arcade-blue interface. These changes still need a runtime check.
 
+> **Source implementation update (2026-12-06):** `SurfaceArrow` now supports standard, wrap, and double-ended types. `ArrowHuntGrid` resolves wrap transitions onto adjacent exposed face cells and checks both directions for double-ended arrows, preferring the primary direction when both are clear. `ArrowHuntGenerator` introduces these around levels 40 and 80 and solver-checks the first 300 levels in the current full-suite run. Distinct curl-tail/two-head meshes and one-time explanations are in source; visual feel and edge readability still need Android playtesting.
+
 ---
 
 ## Vue d'ensemble et Objectif

@@ -126,7 +126,7 @@ static func _signature(level: ArrowHuntLevel) -> String:
 static func _layout_signature(level: ArrowHuntLevel) -> String:
 	var output := "%s|%s|" % [level.shape.display_name, str(level.shape.cells)]
 	for arrow in level.arrows:
-		output += "%d,%s,%s;" % [arrow.region_id, str(arrow.cell_2d), str(arrow.direction_2d)]
+		output += "%d,%s,%s,%d;" % [arrow.region_id, str(arrow.cell_2d), str(arrow.direction_2d), arrow.arrow_type]
 	return output
 
 
