@@ -193,14 +193,31 @@ static func _test_thematic_shapes(failures: Array[String]) -> void:
 static func _test_scoring_rules(failures: Array[String]) -> void:
 	var scoring := ArrowHuntScoring
 	var count := 20
-	var budget := scoring.move_limit(count)
-	_check(failures, budget > count and budget <= count + scoring.MAX_EXTRA_MOVES, "challenge budget keeps a capped margin")
-	_check(failures, scoring.stars_for_moves(count, count) == 3, "a clean clear earns three stars")
-	_check(failures, scoring.stars_for_moves(count, count + 3) == 3, "a few mistakes still earn three stars")
-	_check(failures, scoring.stars_for_moves(count, count + 6) == 2, "an average run earns two stars")
-	_check(failures, scoring.stars_for_moves(count, budget) == 1, "a run at the move limit earns one star")
+	var early_budget: int = scoring.move_limit(count, 0)
+	var late_budget: int = scoring.move_limit(count, 35)
+	_check(failures, early_budget == count + 6 and late_budget == count + 3, "challenge buffer shrinks from 30% early to a minimum of three late")
+	_check(failures, scoring.stars_for_moves(count, count, 0, early_budget) == 3, "a run with no blocked taps earns three stars")
+	_check(failures, scoring.stars_for_moves(count + 1, count + 1, 1, early_budget) == 2, "a blocked tap earns two stars when cleared within the move limit")
+	_check(failures, scoring.stars_for_moves(count + 2, count + 2, 2, count + 1) == 1, "a run beyond its move limit earns at most one star")
 	_check(failures, scoring.stars_for_completion(count, count, true) == 1, "Zen completion awards one star regardless of moves")
 	_check(failures, scoring.stars_for_completion(count, count, false) == 3, "Challenge completion uses the move score")
+	var level := ArrowHuntGenerator.build_level(2)
+	var grid := ArrowHuntGrid.new(level)
+	var blocked_id := -1
+	for arrow in level.arrows:
+		if not grid.is_free(arrow.arrow_id):
+			blocked_id = arrow.arrow_id
+			break
+	_check(failures, blocked_id >= 0, "challenge fixture contains an arrow that is blocked in normal play")
+	if blocked_id >= 0:
+		var blocked_budget: int = scoring.move_limit(level.arrows.size(), 2)
+		var blocked_attempts := 0
+		for _tap in blocked_budget:
+			var outcome := grid.try_remove(blocked_id)
+			if int(outcome.result) != ArrowHuntGrid.RemovalResult.BLOCKED:
+				break
+			blocked_attempts += 1
+		_check(failures, blocked_attempts == blocked_budget and grid.remaining_count() > 0 and scoring.is_out_of_moves(blocked_attempts, blocked_budget, grid.remaining_count(), false), "repeated blocked taps trigger the reachable out-of-moves condition")
 
 
 static func _test_arrow_hunt_save_namespace(failures: Array[String]) -> void:

@@ -59,6 +59,8 @@ var _gesture_distance := 0.0
 var _touch_press_msec := 0
 var _mouse_press_msec := 0
 var _reduced_motion := false
+var _out_of_moves_pending := false
+var _out_of_moves_shown := false
 var _hint_view: MeshInstance3D
 # Godot can emulate mouse events from touch. Native touch is authoritative, so
 # ignore the duplicates the same way the campaign input path does.
@@ -272,9 +274,11 @@ func _orbit(delta: Vector2) -> void:
 func _load_level(resume_state: Dictionary = {}) -> void:
 	_clear_transient_views()
 	_combo.reset()
+	_out_of_moves_pending = false
+	_out_of_moves_shown = false
 	_level = GENERATOR_SCRIPT.build_daily_level(_daily_date_key) if _is_daily_run else GENERATOR_SCRIPT.build_level(_level_index)
 	_move_count = int(resume_state.get("move_count", 0))
-	_move_limit = SCORING_SCRIPT.move_limit(_level.arrows.size())
+	_move_limit = SCORING_SCRIPT.move_limit(_level.arrows.size(), _level_index)
 	var validation := _level.validate()
 	if not validation.is_empty():
 		for issue in validation: push_error("Arrow Hunt content: %s" % issue)
@@ -284,7 +288,7 @@ func _load_level(resume_state: Dictionary = {}) -> void:
 		push_warning("Ignored an Arrow Hunt run snapshot that does not match its generated level.")
 		SaveManager.clear_arrow_hunt_run()
 		_move_count = 0
-	if _move_count > _level.arrows.size() or (_move_count > _move_limit and not _zen_mode):
+	if not _zen_mode and _move_count > _move_limit:
 		_move_count = 0
 		_grid = GRID_SCRIPT.new(_level) as ArrowHuntGrid
 		SaveManager.clear_arrow_hunt_run()
@@ -298,6 +302,8 @@ func _load_level(resume_state: Dictionary = {}) -> void:
 	_maybe_show_arrow_type_intro()
 	if _grid.remaining_count() == 0 and not resume_state.is_empty():
 		call_deferred("_complete_level")
+	elif SCORING_SCRIPT.is_out_of_moves(_move_count, _move_limit, _grid.remaining_count(), _zen_mode):
+		call_deferred("_show_out_of_moves")
 
 
 func _maybe_show_arrow_type_intro() -> void:
@@ -337,15 +343,15 @@ func _select_arrow(screen_position: Vector2) -> void:
 
 
 func _try_remove(arrow_id: int) -> void:
-	if _grid == null or not _grid.is_active(arrow_id) or _animating_arrow_ids.has(arrow_id):
+	if _grid == null or _out_of_moves_pending or _out_of_moves_shown or not _grid.is_active(arrow_id) or _animating_arrow_ids.has(arrow_id):
 		return
-	# A blocked tap cannot change the board, so it never costs a move in
-	# Challenge mode. Only a tap that would actually remove an arrow is checked.
 	var free_now := _grid.is_free(arrow_id)
-	if free_now:
-		if not _zen_mode and _move_count >= _move_limit:
-			_hud.set_failed(_move_count, _move_limit, _grid.remaining_count())
+	if not _zen_mode:
+		if _move_count >= _move_limit:
+			_show_out_of_moves()
 			return
+		_move_count += 1
+	elif free_now:
 		_move_count += 1
 	var outcome := _grid.try_remove(arrow_id)
 	var arrow := outcome.arrow as SurfaceArrow
@@ -353,11 +359,17 @@ func _try_remove(arrow_id: int) -> void:
 		_animating_arrow_ids[arrow_id] = true
 		_play_blocked_bounce(arrow, outcome.sweep)
 		_audio.play_blocked()
-		_hud.set_remaining(_grid.remaining_count(), _level.arrows.size(), _move_count, _move_limit)
+		if not _zen_mode:
+			_persist_current_run()
+		if SCORING_SCRIPT.is_out_of_moves(_move_count, _move_limit, _grid.remaining_count(), _zen_mode):
+			_show_out_of_moves()
+		else:
+			_hud.set_remaining(_grid.remaining_count(), _level.arrows.size(), _move_count, _move_limit)
 		return
 	if int(outcome.result) != ArrowHuntGrid.RemovalResult.REMOVED:
 		return
 	_persist_current_run()
+	_out_of_moves_pending = SCORING_SCRIPT.is_out_of_moves(_move_count, _move_limit, _grid.remaining_count(), _zen_mode)
 	var flight := _acquire_flying_view(arrow, MOVING_ARROW_COLOR)
 	_renderer.show_removed_trace(arrow)
 	_renderer.refresh_arrows()
@@ -417,13 +429,16 @@ func _finish_free_arrow_animation(flight: MeshInstance3D, arrow_id: int, complet
 		_finish_flying_view(flight)
 	if completed:
 		_complete_level()
+	elif _out_of_moves_pending:
+		_show_out_of_moves()
 
 
 func _complete_level() -> void:
 	SaveManager.clear_arrow_hunt_run()
 	# Zen has no move limit, so it certifies completion only. Awarding three
 	# stars there would unlock every skin without ever playing Challenge mode.
-	var awarded_stars := SCORING_SCRIPT.stars_for_completion(_level.arrows.size(), _move_count, _zen_mode)
+	var blocked_taps := maxi(0, _move_count - _grid.removed_ids_sorted().size())
+	var awarded_stars := SCORING_SCRIPT.stars_for_completion(_level.arrows.size(), _move_count, _zen_mode, blocked_taps, _move_limit)
 	var daily_streak := 0
 	var new_best := false
 	var gained_stars := 0
@@ -631,10 +646,21 @@ func _restart_level() -> void:
 func _continue_in_zen() -> void:
 	if _is_daily_run:
 		return
+	_out_of_moves_pending = false
+	_out_of_moves_shown = false
 	_zen_mode = true
 	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, true)
 	_persist_current_run()
 	_hud.continue_in_zen(_move_count)
+
+
+func _show_out_of_moves() -> void:
+	if _out_of_moves_shown or _grid == null:
+		return
+	_out_of_moves_pending = false
+	_out_of_moves_shown = true
+	_persist_current_run()
+	_hud.set_failed(_move_count, _move_limit, _grid.remaining_count())
 
 
 func _settings_from_pause() -> void:
