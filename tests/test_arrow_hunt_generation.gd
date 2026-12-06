@@ -8,6 +8,7 @@ static func run() -> Array[String]:
 	var failures: Array[String] = []
 	print("[Arrow Hunt generation — 50 seeds per recipe]")
 	_test_tutorials_and_fixtures(failures)
+	_test_arrow_count_bands(failures)
 	_test_endless_progression(failures)
 	for recipe_index in RECIPE_LEVELS.size():
 		_test_recipe_samples(recipe_index, RECIPE_LEVELS[recipe_index], failures)
@@ -17,7 +18,7 @@ static func run() -> Array[String]:
 static func _test_tutorials_and_fixtures(failures: Array[String]) -> void:
 	for level_index in 3:
 		var level := ArrowHuntGenerator.build_level(level_index)
-		var expected_count := 36 + level_index * 6
+		var expected_count := ArrowHuntGenerator._target_count(level_index)
 		var metrics := ArrowHuntGenerator.measure(level)
 		print("  tutorial=%d arrows=%d waves=%d chain=%d" % [level_index + 1, expected_count, metrics.wave_count, metrics.chain_depth])
 		_check(failures, level.arrows.size() == expected_count, "tutorial %d has %d arrows" % [level_index + 1, expected_count])
@@ -37,14 +38,14 @@ static func _test_tutorials_and_fixtures(failures: Array[String]) -> void:
 			m.wave_count, m.chain_depth, float(m.get("density", 0.0)), str(m.solvable)
 		])
 	_check(failures, fixtures.size() == 5 and names.size() == 5, "cinq fixtures couvrent cinq formes distinctes")
-	for level_index in range(3, 20):
+	for level_index in range(3, 36):
 		var level := ArrowHuntGenerator.build_level(level_index)
 		var metrics := ArrowHuntGenerator.measure(level)
 		print("  level=%02d recipe=%s arrows=%d waves=%d chain=%d" % [level_index + 1, level.shape.display_name, level.arrows.size(), metrics.wave_count, metrics.chain_depth])
-		_check(failures, level.arrows.size() <= 150, "level %d stays below 150 arrows" % (level_index + 1))
+		_check(failures, level.arrows.size() <= 110, "level %d stays within the phone-friendly campaign band" % (level_index + 1))
 		_check(failures, level.validate().is_empty(), "level %d passes content validation" % (level_index + 1))
 		_check(failures, bool(ArrowHuntSolver.solve(level).solvable), "level %d is solvable" % (level_index + 1))
-		if level.arrows.size() >= 60:
+		if level_index < 20 and level.arrows.size() >= 60:
 			for normal in ArrowHuntLevel.FACE_NORMALS:
 				var side_capacity := 0
 				var side_count := 0
@@ -62,6 +63,28 @@ static func _test_tutorials_and_fixtures(failures: Array[String]) -> void:
 	_test_arrow_hunt_save_namespace(failures)
 
 
+static func _test_arrow_count_bands(failures: Array[String]) -> void:
+	print("[Arrow Hunt phone-friendly arrow bands]")
+	for level_index in 300:
+		var level_number := level_index + 1
+		var count := ArrowHuntGenerator.build_level(level_index).arrows.size()
+		var band := _arrow_count_band(level_number)
+		_check(failures, count >= band.x and count <= band.y, "level %d has %d arrows inside %d..%d" % [level_number, count, band.x, band.y])
+		_check(failures, count <= 120, "level %d stays at or below the hard cap" % level_number)
+
+
+static func _arrow_count_band(level_number: int) -> Vector2i:
+	if level_number <= 5:
+		return Vector2i(8, 20)
+	if level_number <= 15:
+		return Vector2i(20, 45)
+	if level_number <= 30:
+		return Vector2i(40, 75)
+	if level_number <= 36:
+		return Vector2i(70, 110)
+	return Vector2i(111, 120)
+
+
 static func _test_endless_progression(failures: Array[String]) -> void:
 	var signatures: Dictionary = {}
 	var measured_difficulties: Array[float] = []
@@ -69,7 +92,7 @@ static func _test_endless_progression(failures: Array[String]) -> void:
 		var level := ArrowHuntGenerator.build_level(level_index)
 		var solve_result := ArrowHuntSolver.solve(level)
 		_check(failures, solve_result.solvable and solve_result.remaining == 0, "endless level %d is solver-verified" % (level_index + 1))
-		_check(failures, level.arrows.size() <= ArrowHuntLevel.MAX_ARROWS, "endless level %d stays at or below 240 arrows" % (level_index + 1))
+		_check(failures, level.arrows.size() <= ArrowHuntLevel.MAX_ARROWS, "endless level %d stays at or below 120 arrows" % (level_index + 1))
 		var signature := _layout_signature(level)
 		_check(failures, not signatures.has(signature), "endless level %d has a unique shape and arrow layout" % (level_index + 1))
 		signatures[signature] = true

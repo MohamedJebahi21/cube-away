@@ -99,7 +99,8 @@ review. Captures are from Godot 4.7.2 on desktop Vulkan, not Android devices.
   Endless score.
 - Daily and level-map previews use the current deterministic daily generator
   and campaign level definitions. The current generator's level 27 is a wedge
-  with 180 arrows, while the sample art shows a smaller pyramid board.
+  with a phone-friendly arrow count, while the sample art shows a smaller
+  pyramid board.
 - Classic tiles show the actual chapter and unlock state. The campaign save
   does not retain per-level stars, so those dots cannot be shown accurately.
 - Journal values come from local `SaveManager` and `PlayerRecords` data. A new

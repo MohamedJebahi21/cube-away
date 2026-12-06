@@ -10,6 +10,8 @@
 
 > **Source implementation update (2026-12-06):** `SurfaceArrow` now supports standard, wrap, and double-ended types. `ArrowHuntGrid` resolves wrap transitions onto adjacent exposed face cells and checks both directions for double-ended arrows, preferring the primary direction when both are clear. `ArrowHuntGenerator` introduces these around levels 40 and 80 and solver-checks the first 300 levels in the current full-suite run. Distinct curl-tail/two-head meshes and one-time explanations are in source; visual feel and edge readability still need Android playtesting.
 
+> **Source implementation update (2026-12-06, phone-count pass):** Generated levels now target 8–20 arrows on levels 1–5, 20–45 on 6–15, 40–75 on 16–30, 70–110 on 31–36, then grow by about one arrow every six levels to a hard cap of 120. Counts are still bounded by exposed-surface capacity and levels remain solver-verified. The projected 44 dp tile-size requirement is handled in a separate camera/framing pass.
+
 ---
 
 ## Vue d'ensemble et Objectif

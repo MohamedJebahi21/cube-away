@@ -4,7 +4,7 @@ extends RefCounted
 
 enum RuleMode { LEGACY, ARROW_HUNT }
 
-const MAX_ARROWS := 240
+const MAX_ARROWS := 120
 const FACE_NORMALS: Array[Vector3i] = [
 	Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0),
 	Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1),
