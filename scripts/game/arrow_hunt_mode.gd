@@ -134,6 +134,11 @@ func _handle_back_request() -> void:
 	_return_home()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _hud != null and _hud.has_method("is_type_intro_visible") and _hud.is_type_intro_visible():
+		if event is InputEventKey and event.pressed and event.keycode == KEY_BACK:
+			_hud.dismiss_type_intro()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_BACK:
 		_handle_back_request()
 		get_viewport().set_input_as_handled()
@@ -253,6 +258,24 @@ func _load_level() -> void:
 	set_process(false)
 	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit, _is_daily_run, _daily_date_key)
 	_hud.set_style_progress(_total_stars, _selected_skin)
+	_maybe_show_arrow_type_intro()
+
+
+func _maybe_show_arrow_type_intro() -> void:
+	if _is_daily_run:
+		return
+	var has_wrap := false
+	var has_double := false
+	for arrow in _level.arrows:
+		has_wrap = has_wrap or arrow.arrow_type == SurfaceArrow.ArrowType.WRAP
+		has_double = has_double or arrow.arrow_type == SurfaceArrow.ArrowType.DOUBLE_ENDED
+	var progress := SaveManager.load_progress()
+	if has_wrap and not bool(progress.get("wrap_arrow_intro_seen", false)):
+		_hud.show_arrow_type_intro(SurfaceArrow.ArrowType.WRAP)
+		SaveManager.save_setting(SaveManager.KEY_WRAP_ARROW_INTRO_SEEN, true)
+	elif has_double and not bool(progress.get("double_arrow_intro_seen", false)):
+		_hud.show_arrow_type_intro(SurfaceArrow.ArrowType.DOUBLE_ENDED)
+		SaveManager.save_setting(SaveManager.KEY_DOUBLE_ARROW_INTRO_SEEN, true)
 
 
 func _select_arrow(screen_position: Vector2) -> void:
@@ -301,17 +324,33 @@ func _try_remove(arrow_id: int) -> void:
 	var region := _renderer.region(arrow.region_id)
 	var u_vec := region.local_u_3d if region.is_faceted else Vector3(region.local_u)
 	var v_vec := region.local_v_3d if region.is_faceted else Vector3(region.local_v)
-	var direction := u_vec * float(arrow.direction_2d.x) + v_vec * float(arrow.direction_2d.y)
+	var exit_direction_2d: Vector2i = outcome.sweep.get("direction_2d", arrow.direction_2d)
+	var direction := u_vec * float(exit_direction_2d.x) + v_vec * float(exit_direction_2d.y)
 	var spacing := region.cell_spacing if region.is_faceted else 1.0
 	var path_steps := int(outcome.sweep.steps)
-	var edge_position := flight.position + direction * (float(path_steps) * spacing + spacing * 0.55)
-	var exit_overshoot := direction * spacing * (0.24 if not _reduced_motion else 0.0)
 	var tween := create_tween()
-	tween.tween_property(flight, "position", edge_position, 0.42 if not _reduced_motion else 0.28).set_trans(Tween.TRANS_LINEAR)
+	var final_position := flight.position + direction * (float(path_steps) * spacing + spacing * 0.55)
+	var exit_overshoot := direction * spacing * (0.24 if not _reduced_motion else 0.0)
+	if bool(outcome.sweep.get("wrapped", false)):
+		var last_cell: Vector2i = arrow.cell_2d + arrow.direction_2d * maxi(0, path_steps - 1)
+		var edge_position := region.local_cell_center(last_cell) + (region.normal_3d if region.is_faceted else Vector3(region.normal)) * 0.018 + (
+			u_vec * float(arrow.direction_2d.x) + v_vec * float(arrow.direction_2d.y)
+		) * spacing * 0.5
+		var wrap_region := _renderer.region(int(outcome.sweep.wrap_region_id))
+		var wrap_normal := wrap_region.normal_3d if wrap_region.is_faceted else Vector3(wrap_region.normal)
+		var wrap_position := wrap_region.local_cell_center(outcome.sweep.wrap_cell) + wrap_normal * 0.018
+		var leave_direction: Vector3 = outcome.sweep.get("exit_direction_3d", wrap_normal)
+		final_position = wrap_position + leave_direction * spacing * 1.2
+		exit_overshoot = leave_direction * spacing * (0.24 if not _reduced_motion else 0.0)
+		tween.tween_property(flight, "position", edge_position, 0.18 if not _reduced_motion else 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tween.tween_property(flight, "position", wrap_position, 0.18 if not _reduced_motion else 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tween.tween_property(flight, "position", wrap_position + leave_direction * spacing * 1.2, 0.24 if not _reduced_motion else 0.16).set_trans(Tween.TRANS_LINEAR)
+	else:
+		tween.tween_property(flight, "position", final_position, 0.42 if not _reduced_motion else 0.28).set_trans(Tween.TRANS_LINEAR)
 	if _reduced_motion:
 		tween.tween_property(flight, "transparency", 1.0, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	else:
-		tween.tween_property(flight, "position", edge_position + exit_overshoot, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tween.tween_property(flight, "position", final_position + exit_overshoot, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		tween.set_parallel(true)
 		tween.tween_property(flight, "scale", Vector3.ONE * 0.12, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		tween.tween_property(flight, "transparency", 1.0, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
@@ -361,11 +400,26 @@ func _play_blocked_bounce(arrow: SurfaceArrow, sweep: Dictionary) -> void:
 	var start := view.position
 	var u_vec := region.local_u_3d if region.is_faceted else Vector3(region.local_u)
 	var v_vec := region.local_v_3d if region.is_faceted else Vector3(region.local_v)
-	var direction := u_vec * float(arrow.direction_2d.x) + v_vec * float(arrow.direction_2d.y)
+	var direction_2d: Vector2i = sweep.get("direction_2d", arrow.direction_2d)
+	var direction := u_vec * float(direction_2d.x) + v_vec * float(direction_2d.y)
 	var spacing := region.cell_spacing if region.is_faceted else 1.0
-	var contact := start + direction * maxf(0.12, (float(sweep.steps) - 0.55) * spacing)
 	var tween := create_tween()
-	tween.tween_property(view, "position", contact, 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	var contact: Vector3
+	if bool(sweep.get("wrapped", false)):
+		var wrap_region := _renderer.region(int(sweep.wrap_region_id))
+		var wrap_normal := wrap_region.normal_3d if wrap_region.is_faceted else Vector3(wrap_region.normal)
+		contact = wrap_region.local_cell_center(sweep.wrap_cell) + wrap_normal * 0.018
+		var edge_region := _renderer.region(arrow.region_id)
+		var step_count := maxi(0, int(sweep.steps) - 1)
+		var last_cell := arrow.cell_2d + arrow.direction_2d * step_count
+		var edge_direction := u_vec * float(arrow.direction_2d.x) + v_vec * float(arrow.direction_2d.y)
+		var old_normal := edge_region.normal_3d if edge_region.is_faceted else Vector3(edge_region.normal)
+		var edge_contact := edge_region.local_cell_center(last_cell) + old_normal * 0.018 + edge_direction * spacing * 0.5
+		tween.tween_property(view, "position", edge_contact, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tween.tween_property(view, "position", contact, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	else:
+		contact = start + direction * maxf(0.12, (float(sweep.steps) - 0.55) * spacing)
+		tween.tween_property(view, "position", contact, 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.tween_callback(_mark_arrow_blocked.bind(arrow.arrow_id, view))
 	tween.tween_property(view, "position", start, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_view_tweens[view.get_instance_id()] = tween
@@ -485,7 +539,7 @@ func _acquire_flying_view(arrow: SurfaceArrow, tint: Color) -> MeshInstance3D:
 		view.name = "FlyingArrowView%d" % _flying_views.size()
 		_renderer.add_child(view)
 		_flying_views.append(view)
-	view.mesh = _renderer.arrow_mesh()
+	view.mesh = _renderer.arrow_mesh(arrow.arrow_type)
 	view.transform = _renderer.arrow_local_transform(arrow)
 	view.material_override = _renderer.material_for_tint(tint)
 	view.scale = Vector3.ONE

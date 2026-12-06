@@ -42,6 +42,7 @@ static func _build_level_with_seed(safe_index: int, seed_value: int) -> ArrowHun
 	level.shape = shape
 	level.face_regions = ArrowHuntSurfaceBuilder.extract_regions(shape)
 	level.arrows = _generate_arrows(level, _target_count(safe_index), level_seed)
+	_apply_arrow_types(level)
 	level.difficulty = measure(level)
 	return level
 
@@ -79,8 +80,35 @@ static func _layout_signature(level: ArrowHuntLevel) -> String:
 	for region in level.face_regions:
 		signature += "%d:%s|" % [region.region_id, str(region.cells_2d)]
 	for arrow in level.arrows:
-		signature += "%d,%d,%s,%s;" % [arrow.arrow_id, arrow.region_id, str(arrow.cell_2d), str(arrow.direction_2d)]
+		signature += "%d,%d,%s,%s,%d;" % [arrow.arrow_id, arrow.region_id, str(arrow.cell_2d), str(arrow.direction_2d), arrow.arrow_type]
 	return signature
+
+
+static func _apply_arrow_types(level: ArrowHuntLevel) -> void:
+	if level.level_index < 39 or level.arrows.is_empty():
+		return
+	var grid := ArrowHuntGrid.new(level)
+	var wrap_arrow_id := -1
+	for arrow_index in range(level.arrows.size() - 1, -1, -1):
+		var arrow := level.arrows[arrow_index]
+		arrow.arrow_type = SurfaceArrow.ArrowType.WRAP
+		var path := grid.sweep(arrow.arrow_id)
+		if int(path.blocker_id) < 0 and bool(path.get("wrapped", false)):
+			wrap_arrow_id = arrow.arrow_id
+			break
+		arrow.arrow_type = SurfaceArrow.ArrowType.STANDARD
+	if wrap_arrow_id < 0:
+		return
+	if level.level_index < 79:
+		return
+	for arrow_index in range(level.arrows.size() - 1, -1, -1):
+		var arrow := level.arrows[arrow_index]
+		if arrow.arrow_id == wrap_arrow_id:
+			continue
+		arrow.arrow_type = SurfaceArrow.ArrowType.DOUBLE_ENDED
+		if grid.is_free(arrow.arrow_id):
+			return
+		arrow.arrow_type = SurfaceArrow.ArrowType.STANDARD
 
 
 static func build_validation_fixtures() -> Array[ArrowHuntLevel]:

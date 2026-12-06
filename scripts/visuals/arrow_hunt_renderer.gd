@@ -13,6 +13,7 @@ var grid: ArrowHuntGrid
 var _body_material: StandardMaterial3D
 var _arrow_material: StandardMaterial3D
 var _arrow_mesh: ArrayMesh
+var _arrow_meshes: Dictionary = {}
 var _material_cache: Dictionary = {}
 var _region_by_id: Dictionary = {}
 var _arrow_pick_areas: Dictionary = {}
@@ -42,6 +43,11 @@ func setup(p_level: ArrowHuntLevel, p_grid: ArrowHuntGrid) -> void:
 	_body_material = _material(BODY_COLOR, false)
 	_arrow_material = _material(Color.WHITE, true)
 	_arrow_mesh = _build_arrow_mesh()
+	_arrow_meshes = {
+		SurfaceArrow.ArrowType.STANDARD: _arrow_mesh,
+		SurfaceArrow.ArrowType.WRAP: _build_arrow_mesh(SurfaceArrow.ArrowType.WRAP),
+		SurfaceArrow.ArrowType.DOUBLE_ENDED: _build_arrow_mesh(SurfaceArrow.ArrowType.DOUBLE_ENDED),
+	}
 	for region in level.face_regions:
 		_region_by_id[region.region_id] = region
 	_build_body()
@@ -152,7 +158,7 @@ func _build_arrow_pick_areas() -> void:
 
 func make_arrow_instance(parent: Node3D, arrow: SurfaceArrow, tint: Color = ARROW_COLOR) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
-	instance.mesh = _arrow_mesh
+	instance.mesh = arrow_mesh(arrow.arrow_type)
 	instance.material_override = _material(tint, true)
 	instance.transform = arrow_local_transform(arrow)
 	parent.add_child(instance)
@@ -165,8 +171,8 @@ func anchor_world_for_cell(region_id: int, cell: Vector2i) -> Vector3:
 	return to_global(face_region.local_cell_center(cell) + normal * 0.018)
 
 
-func arrow_mesh() -> ArrayMesh:
-	return _arrow_mesh
+func arrow_mesh(arrow_type: int = SurfaceArrow.ArrowType.STANDARD) -> ArrayMesh:
+	return _arrow_meshes.get(arrow_type, _arrow_mesh) as ArrayMesh
 
 
 func material_for_tint(color: Color) -> StandardMaterial3D:
@@ -176,7 +182,7 @@ func material_for_tint(color: Color) -> StandardMaterial3D:
 func show_removed_trace(arrow: SurfaceArrow) -> void:
 	var trace := MeshInstance3D.new()
 	trace.name = "RemovedArrowTrace_%d" % arrow.arrow_id
-	trace.mesh = _arrow_mesh
+	trace.mesh = arrow_mesh(arrow.arrow_type)
 	trace.material_override = _material(REMOVED_TRACE_COLOR, true)
 	trace.transparency = 0.18
 	var face_region := region(arrow.region_id)
@@ -254,7 +260,7 @@ func _build_arrow_groups() -> void:
 			continue
 		var multimesh := MultiMesh.new()
 		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.mesh = _arrow_mesh
+		multimesh.mesh = arrow_mesh(arrow.arrow_type)
 		multimesh.use_colors = true
 		multimesh.instance_count = level.arrows.size()
 		multimesh.custom_aabb = _instance_bounds()
@@ -269,11 +275,11 @@ func _build_arrow_groups() -> void:
 
 
 func _group_key(arrow: SurfaceArrow) -> String:
-	return "%d:%d:%d" % [arrow.region_id, arrow.direction_2d.x, arrow.direction_2d.y]
+	return "%d:%d:%d:%d" % [arrow.region_id, arrow.direction_2d.x, arrow.direction_2d.y, arrow.arrow_type]
 
 
-func _build_arrow_mesh() -> ArrayMesh:
-	return ARROW_PATH_BUILDER.build_mesh()
+func _build_arrow_mesh(arrow_type: int = SurfaceArrow.ArrowType.STANDARD) -> ArrayMesh:
+	return ARROW_PATH_BUILDER.build_mesh(arrow_type)
 
 
 func _skin_color(skin_index: int) -> Color:

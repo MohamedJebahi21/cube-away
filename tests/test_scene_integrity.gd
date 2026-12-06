@@ -128,6 +128,11 @@ func _check_arrow_hunt_tutorial(scene_root: Node) -> void:
 		_check(str(hud.get("_tutorial_title").text) == topic, "tutorial teaches %s" % topic.to_lower())
 		(hud.get("_tutorial_button") as Button).pressed.emit()
 	_check(bool(SaveManager.load_progress().get("arrow_hunt_tutorial_completed", false)), "finishing the Arrow Hunt tutorial saves its own completion state")
+	hud.call("show_arrow_type_intro", SurfaceArrow.ArrowType.WRAP)
+	_check(bool(hud.call("is_type_intro_visible")), "wrap arrow introduction opens as a modal")
+	_check(str(hud.get("_type_intro_body").text).contains("adjacent face"), "wrap arrow introduction explains its edge transfer")
+	hud.call("dismiss_type_intro")
+	_check(not bool(hud.call("is_type_intro_visible")), "arrow type introduction can be dismissed")
 
 
 func _check_daily_arrow_hunt_route() -> void:
