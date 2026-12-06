@@ -25,6 +25,7 @@ const CONTENT_DIRECTORIES: Array[String] = [
 ]
 const MIN_BUTTON_SIDE := 32.0
 const EDGE_TOLERANCE := 1.0
+const SaveFixture = preload("res://tests/test_support.gd")
 
 var _failures: Array[String] = []
 
@@ -34,10 +35,15 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if SaveFixture.configure("scene-integrity").is_empty():
+		print("RESULT: could not configure isolated test storage")
+		quit(2)
+		return
 	_check_loadable_files()
 	for scene_path in SCENES:
 		for size in VIEWPORTS:
 			await _check_layout(scene_path, size)
+	SaveFixture.cleanup()
 	print("")
 	if _failures.is_empty():
 		print("RESULT: scene integrity and layout checks passed")
@@ -99,8 +105,39 @@ func _check_layout(scene_path: String, size: Vector2i) -> void:
 	for frame in 6:
 		await process_frame
 	_check_buttons(scene_path, size, instance)
+	if scene_path == "res://scenes/home_menu.tscn" and size == Vector2i(720, 1280):
+		_check_main_menu_order(instance)
+	if scene_path == "res://scenes/main.tscn" and size == Vector2i(720, 1280):
+		_check(instance.find_child("MultiFaceModeButton", true, false) == null, "6-SIDE demo entry point is absent from the player HUD")
+	if scene_path == "res://scenes/arrow_hunt.tscn" and size == Vector2i(720, 1280):
+		_check_arrow_hunt_tutorial(instance)
 	viewport.queue_free()
 	await process_frame
+
+
+func _check_arrow_hunt_tutorial(scene_root: Node) -> void:
+	var hud := scene_root.get_node_or_null("HUD") as CanvasLayer
+	if hud == null:
+		_fail("Arrow Hunt scene has no ArrowHuntHUD")
+		return
+	hud.call("show_first_run_tutorial")
+	_check(bool(hud.get("_tutorial_overlay").visible), "first-run Arrow Hunt tutorial is modal")
+	var expected_topics: Array[String] = ["Rotate the shape", "Tap a free arrow", "Clear the blocker", "Use a hint"]
+	for topic in expected_topics:
+		_check(str(hud.get("_tutorial_title").text) == topic, "tutorial teaches %s" % topic.to_lower())
+		(hud.get("_tutorial_button") as Button).pressed.emit()
+	_check(bool(SaveManager.load_progress().get("arrow_hunt_tutorial_completed", false)), "finishing the Arrow Hunt tutorial saves its own completion state")
+
+
+func _check_main_menu_order(scene_root: Node) -> void:
+	var cards: Array = scene_root.get("_mode_cards")
+	if cards.size() < 2:
+		_fail("home menu exposes both primary and secondary mode cards")
+		return
+	var primary_title := (cards[0] as Control).find_child("CardTitle", true, false) as Label
+	var secondary_title := (cards[1] as Control).find_child("CardTitle", true, false) as Label
+	_check(primary_title != null and primary_title.text == "ARROW HUNT", "Arrow Hunt is the first main menu card")
+	_check(secondary_title != null and secondary_title.text == "CLASSIC BLOCKS", "Classic Blocks is the secondary card")
 
 
 func _check_buttons(scene_path: String, size: Vector2i, scene_root: Node) -> void:
@@ -136,3 +173,10 @@ func _all_nodes(node: Node) -> Array[Node]:
 func _fail(message: String) -> void:
 	print("  FAIL ", message)
 	_failures.append(message)
+
+
+func _check(condition: bool, message: String) -> void:
+	if condition:
+		print("  ok   ", message)
+	else:
+		_fail(message)

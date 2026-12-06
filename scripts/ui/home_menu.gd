@@ -133,37 +133,37 @@ func _build_ui() -> void:
 	_stats_summary_label.add_theme_font_size_override("font_size", 12)
 	stats_panel.add_child(_stats_summary_label)
 
-	# --- CARD 1: CLASSIC CAMPAIGN ---
-	var classic_card := _build_mode_card(
-		"CLASSIC CAMPAIGN",
-		"100 hand-crafted 3D puzzles. Rotate freely and dismantle cubes one by one.",
-		"100 LEVELS",
-		UI_PALETTE.SURFACE,
-		UI_PALETTE.SUCCESS,
-		UI_PALETTE.ACCENT,
-		Callable(self, "_on_classic_pressed"),
-		true
-	)
-	_content_vbox.add_child(classic_card)
-	_mode_cards.append(classic_card)
-	_classic_progress_label = classic_card.find_child("ProgressLabel", true, false) as Label
-	_classic_progress_bar = classic_card.find_child("ProgressBar", true, false) as ProgressBar
-
-	# --- CARD 2: ARROW HUNT 3D ---
+	# --- PRIMARY CARD: ARROW HUNT ---
 	var arrow_card := _build_mode_card(
-		"ARROW HUNT 3D",
+		"ARROW HUNT",
 		"Faceted geometric polyhedrons with directional arrow sweeps & star challenges.",
 		"NEW · 36 SHAPES",
 		UI_PALETTE.SURFACE_RAISED,
 		UI_PALETTE.ACCENT,
 		UI_PALETTE.TEXT_PRIMARY,
 		Callable(self, "_on_arrow_hunt_pressed"),
-		false
+		true
 	)
 	_content_vbox.add_child(arrow_card)
 	_mode_cards.append(arrow_card)
 	_arrow_progress_label = arrow_card.find_child("ProgressLabel", true, false) as Label
 	_arrow_progress_bar = arrow_card.find_child("ProgressBar", true, false) as ProgressBar
+
+	# --- SECONDARY CARD: CLASSIC BLOCKS ---
+	var classic_card := _build_mode_card(
+		"CLASSIC BLOCKS",
+		"A 100-level campaign of directional cube-removal puzzles.",
+		"100 LEVELS",
+		UI_PALETTE.SURFACE,
+		UI_PALETTE.SUCCESS,
+		UI_PALETTE.ACCENT,
+		Callable(self, "_on_classic_pressed"),
+		false
+	)
+	_content_vbox.add_child(classic_card)
+	_mode_cards.append(classic_card)
+	_classic_progress_label = classic_card.find_child("ProgressLabel", true, false) as Label
+	_classic_progress_bar = classic_card.find_child("ProgressBar", true, false) as ProgressBar
 
 	# --- CARD 3: DAILY CHALLENGE BANNER ---
 	var daily_card := _build_daily_card()
@@ -233,6 +233,7 @@ func _build_mode_card(
 	inner.add_child(top_row)
 
 	var lbl_title := Label.new()
+	lbl_title.name = "CardTitle"
 	lbl_title.text = title_text
 	lbl_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl_title.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)

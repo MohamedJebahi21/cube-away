@@ -16,6 +16,7 @@ signal home_requested
 signal next_requested
 signal zen_mode_toggled(enabled: bool)
 signal style_selected(skin_index: int)
+signal tutorial_completed
 
 var _level_label: Label
 var _count_label: Label
@@ -33,6 +34,11 @@ var _top_panel: PanelContainer
 var _top_buttons: Array[Button] = []
 var _complete_overlay: Control
 var _complete_panel: PanelContainer
+var _tutorial_overlay: Control
+var _tutorial_title: Label
+var _tutorial_body: Label
+var _tutorial_button: Button
+var _tutorial_step := 0
 var _next_button: Button
 var _unlocked_level := 0
 var _large_text := false
@@ -59,6 +65,8 @@ func set_level(level_index: int, total: int, remaining: int, unlocked_level: int
 	set_mode_state(zen_mode, move_count, move_limit)
 	_complete_overlay.visible = remaining <= 0
 	_fail_overlay.visible = false
+	if _tutorial_overlay != null and _tutorial_overlay.visible:
+		_complete_overlay.visible = false
 
 
 func set_remaining(remaining: int, total: int, move_count: int = 0, move_limit: int = 0) -> void:
@@ -97,6 +105,33 @@ func set_style_progress(total_stars: int, selected_skin: int) -> void:
 	_total_stars = total_stars
 	_selected_skin = selected_skin
 	_refresh_styles()
+
+
+func show_first_run_tutorial() -> void:
+	_tutorial_step = 0
+	_update_tutorial_step()
+	_tutorial_overlay.visible = true
+
+
+func _advance_tutorial() -> void:
+	if _tutorial_step < 3:
+		_tutorial_step += 1
+		_update_tutorial_step()
+		return
+	_tutorial_overlay.visible = false
+	tutorial_completed.emit()
+
+
+func _update_tutorial_step() -> void:
+	var steps: Array[Dictionary] = [
+		{"title": "Rotate the shape", "body": "Drag anywhere to inspect all six sides. Arrows stay attached to their faces."},
+		{"title": "Tap a free arrow", "body": "An arrow can leave when its path reaches the edge without hitting another arrow."},
+		{"title": "Clear the blocker", "body": "Blocked arrows bounce back. Remove the arrow in their way, then try again."},
+		{"title": "Use a hint", "body": "Tap HINT to reveal an arrow with a clear path whenever you want a nudge."},
+	]
+	_tutorial_title.text = str(steps[_tutorial_step].title)
+	_tutorial_body.text = str(steps[_tutorial_step].body)
+	_tutorial_button.text = "GOT IT" if _tutorial_step == steps.size() - 1 else "NEXT"
 
 
 func _refresh_styles() -> void:
@@ -227,6 +262,7 @@ func _build() -> void:
 	home.pressed.connect(func() -> void: home_requested.emit())
 	complete_row.add_child(home)
 	_build_result_overlay(root, false)
+	_build_first_run_tutorial(root)
 	_build_style_overlay(root)
 	_move_label = Label.new()
 	_move_label.anchor_left = 0.1
@@ -237,6 +273,49 @@ func _build() -> void:
 	_move_label.add_theme_color_override("font_color", HUNT_SKY_TEXT)
 	root.add_child(_move_label)
 	_apply_text_size(root)
+
+
+func _build_first_run_tutorial(root: Control) -> void:
+	_tutorial_overlay = Control.new()
+	_tutorial_overlay.name = "ArrowHuntTutorial"
+	_tutorial_overlay.anchor_right = 1.0
+	_tutorial_overlay.anchor_bottom = 1.0
+	_tutorial_overlay.visible = false
+	_tutorial_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(_tutorial_overlay)
+	var backdrop := ColorRect.new()
+	backdrop.anchor_right = 1.0
+	backdrop.anchor_bottom = 1.0
+	backdrop.color = Color(HUNT_OVERLAY_DIM, 0.82)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tutorial_overlay.add_child(backdrop)
+	var panel := PanelContainer.new()
+	panel.name = "TutorialPanel"
+	panel.anchor_left = 0.08
+	panel.anchor_top = 0.34
+	panel.anchor_right = 0.92
+	panel.anchor_bottom = 0.68
+	panel.add_theme_stylebox_override("panel", _panel_style())
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_tutorial_overlay.add_child(panel)
+	var content := VBoxContainer.new()
+	content.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_theme_constant_override("separation", 16)
+	panel.add_child(content)
+	_tutorial_title = Label.new()
+	_tutorial_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tutorial_title.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
+	_tutorial_title.add_theme_font_size_override("font_size", 24)
+	content.add_child(_tutorial_title)
+	_tutorial_body = Label.new()
+	_tutorial_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tutorial_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tutorial_body.add_theme_color_override("font_color", UI_PALETTE.TEXT_SECONDARY)
+	_tutorial_body.add_theme_font_size_override("font_size", 17)
+	content.add_child(_tutorial_body)
+	_tutorial_button = _button("NEXT", true)
+	_tutorial_button.pressed.connect(_advance_tutorial)
+	content.add_child(_tutorial_button)
 
 
 func _build_result_overlay(root: Control, unused: bool) -> void:
@@ -458,6 +537,9 @@ func _apply_text_size(node: Node) -> void:
 		_apply_text_size(child)
 
 func handle_back_action() -> bool:
+	if _tutorial_overlay != null and _tutorial_overlay.visible:
+		_advance_tutorial()
+		return true
 	if _style_overlay != null and _style_overlay.visible:
 		_style_overlay.visible = false
 		return true

@@ -26,7 +26,6 @@ signal large_text_toggled(enabled: bool)
 signal tutorial_completed
 signal tutorial_replay_pressed
 signal daily_share_pressed
-signal multi_face_mode_pressed
 signal arrow_hunt_pressed
 signal home_menu_pressed
 signal multi_face_tutorial_completed
@@ -116,7 +115,6 @@ var _tutorial_body_label: Label = null
 var _tutorial_next_button: Button = null
 var _daily_share_button: Button = null
 var _performance_metrics_label: Label = null
-var _multi_face_mode_button: Button = null
 var _arrow_hunt_mode_button: Button = null
 var _tutorial_title_label: Label = null
 var _volume_button: Button = null
@@ -205,8 +203,6 @@ func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
 		_level_select_button.custom_minimum_size = Vector2(74, target_button_height)
 		_journal_button.custom_minimum_size = Vector2(74, target_button_height)
 		_hint_button.custom_minimum_size = Vector2(62, target_button_height)
-		if _multi_face_mode_button != null:
-			_multi_face_mode_button.custom_minimum_size = Vector2(64, target_button_height)
 		if _arrow_hunt_mode_button != null:
 			_arrow_hunt_mode_button.custom_minimum_size = Vector2(64, target_button_height)
 		_instruction_panel.offset_left = int(maxf(16.0, safe_insets.x))
@@ -240,11 +236,9 @@ func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
 		_level_select_button.custom_minimum_size = Vector2(82, 44)
 		_journal_button.custom_minimum_size = Vector2(92, 44)
 		_hint_button.custom_minimum_size = Vector2(76, 44)
-		if _multi_face_mode_button != null:
-			_multi_face_mode_button.custom_minimum_size = Vector2(68, 44)
 		if _arrow_hunt_mode_button != null:
 			_arrow_hunt_mode_button.custom_minimum_size = Vector2(74, 44)
-		for button in [_level_select_button, _journal_button, _hint_button, _multi_face_mode_button, _arrow_hunt_mode_button]:
+		for button in [_level_select_button, _journal_button, _hint_button, _arrow_hunt_mode_button]:
 			if button != null:
 				button.custom_minimum_size.y = target_button_height
 		_instruction_panel.offset_left = int(maxf(22.0, safe_insets.x))
@@ -396,9 +390,6 @@ func set_daily_challenge_name(date_key: String, level_name: String, level_index:
 
 func set_multi_face_mode_active(active: bool) -> void:
 	_multi_face_mode_active = active
-	if _multi_face_mode_button != null:
-		_multi_face_mode_button.text = "CAMPAIGN" if active else "6-SIDE"
-		_multi_face_mode_button.tooltip_text = "Return to campaign" if active else "Play the multi-face 3D demonstrations"
 	if _instruction_label != null:
 		_instruction_label.text = _default_instruction_message()
 
@@ -569,8 +560,6 @@ func show_multi_face_picker() -> void:
 func close_multi_face_picker() -> void:
 	if _multi_face_picker_root != null and _multi_face_picker_root.visible:
 		_multi_face_picker_root.visible = false
-		if _multi_face_mode_button != null:
-			_multi_face_mode_button.grab_focus()
 		multi_face_picker_closed.emit()
 
 
@@ -763,16 +752,6 @@ func _build_top_bar() -> void:
 	_level_select_button.custom_minimum_size = Vector2(82, 44)
 	_level_select_button.pressed.connect(func() -> void: level_select_pressed.emit())
 	status_header.add_child(_level_select_button)
-	_multi_face_mode_button = Button.new()
-	_multi_face_mode_button.name = "MultiFaceModeButton"
-	_multi_face_mode_button.text = "6-SIDE"
-	_multi_face_mode_button.tooltip_text = "Play the multi-face 3D demonstrations"
-	_multi_face_mode_button.focus_mode = Control.FOCUS_ALL
-	_multi_face_mode_button.custom_minimum_size = Vector2(68, 44)
-	_style_button(_multi_face_mode_button, Color(0.83, 0.90, 0.84, 0.075), ACCENT)
-	_multi_face_mode_button.add_theme_font_size_override("font_size", 11)
-	_multi_face_mode_button.pressed.connect(func() -> void: multi_face_mode_pressed.emit())
-	status_header.add_child(_multi_face_mode_button)
 	var arrow_hunt_button := Button.new()
 	_arrow_hunt_mode_button = arrow_hunt_button
 	arrow_hunt_button.name = "ArrowHuntModeButton"
