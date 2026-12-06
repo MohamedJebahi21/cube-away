@@ -67,9 +67,21 @@ static func load_progress() -> Dictionary:
 	var arrow_hunt_unlocked_value: Variant = config.get_value(SECTION_GAME, KEY_ARROW_HUNT_UNLOCKED_LEVEL, 0)
 	var arrow_hunt_stars: Array[int] = []
 	var arrow_hunt_total_stars := 0
-	for level_index in ARROW_HUNT_LEVEL_COUNT:
-		var saved_stars: Variant = config.get_value(SECTION_ARROW_HUNT, "stars_%02d" % level_index, 0)
-		var safe_stars := clampi(int(saved_stars), 0, 3) if typeof(saved_stars) == TYPE_INT else 0
+	var saved_star_values: Dictionary = {}
+	var highest_star_level := ARROW_HUNT_LEVEL_COUNT - 1
+	if config.has_section(SECTION_ARROW_HUNT):
+		for key in config.get_section_keys(SECTION_ARROW_HUNT):
+			if not key.begins_with("stars_"):
+				continue
+			var level_index := key.trim_prefix("stars_").to_int()
+			if level_index < 0 or level_index > 1000000:
+				continue
+			var saved_stars: Variant = config.get_value(SECTION_ARROW_HUNT, key, 0)
+			var safe_stars := clampi(int(saved_stars), 0, 3) if typeof(saved_stars) == TYPE_INT else 0
+			saved_star_values[level_index] = safe_stars
+			highest_star_level = maxi(highest_star_level, level_index)
+	for level_index in range(highest_star_level + 1):
+		var safe_stars := int(saved_star_values.get(level_index, 0))
 		arrow_hunt_stars.append(safe_stars)
 		arrow_hunt_total_stars += safe_stars
 	var zen_value: Variant = config.get_value(SECTION_SETTINGS, KEY_ARROW_HUNT_ZEN, true)
@@ -92,7 +104,7 @@ static func load_progress() -> Dictionary:
 		"large_text_enabled": large_text_value if typeof(large_text_value) == TYPE_BOOL else false,
 		"tutorial_completed": tutorial_completed_value if typeof(tutorial_completed_value) == TYPE_BOOL else false,
 		"arrow_hunt_tutorial_completed": arrow_tutorial_completed_value if typeof(arrow_tutorial_completed_value) == TYPE_BOOL else false,
-		"arrow_hunt_unlocked_level": clampi(int(arrow_hunt_unlocked_value), 0, ARROW_HUNT_LEVEL_COUNT - 1) if typeof(arrow_hunt_unlocked_value) == TYPE_INT else 0,
+		"arrow_hunt_unlocked_level": maxi(0, int(arrow_hunt_unlocked_value)) if typeof(arrow_hunt_unlocked_value) == TYPE_INT else 0,
 		"arrow_hunt_stars": arrow_hunt_stars,
 		"arrow_hunt_total_stars": arrow_hunt_total_stars,
 		"arrow_hunt_zen_mode": zen_value if typeof(zen_value) == TYPE_BOOL else true,
@@ -105,12 +117,12 @@ static func load_progress() -> Dictionary:
 
 static func save_arrow_hunt_progress(unlocked_level: int) -> void:
 	var config := _load_config()
-	config.set_value(SECTION_GAME, KEY_ARROW_HUNT_UNLOCKED_LEVEL, clampi(unlocked_level, 0, ARROW_HUNT_LEVEL_COUNT - 1))
+	config.set_value(SECTION_GAME, KEY_ARROW_HUNT_UNLOCKED_LEVEL, maxi(0, unlocked_level))
 	_save_config(config, "Arrow Hunt progress")
 
 
 static func record_arrow_hunt_result(level_index: int, stars: int, was_zen: bool = false) -> int:
-	var safe_level := clampi(level_index, 0, ARROW_HUNT_LEVEL_COUNT - 1)
+	var safe_level := maxi(0, level_index)
 	var safe_stars := clampi(stars, 0, 3)
 	var config := _load_config()
 	var key := "stars_%02d" % safe_level
@@ -125,10 +137,12 @@ static func record_arrow_hunt_result(level_index: int, stars: int, was_zen: bool
 static func arrow_hunt_total_stars() -> int:
 	var config := _load_config()
 	var total := 0
-	for level_index in ARROW_HUNT_LEVEL_COUNT:
-		var value: Variant = config.get_value(SECTION_ARROW_HUNT, "stars_%02d" % level_index, 0)
-		if typeof(value) == TYPE_INT:
-			total += clampi(int(value), 0, 3)
+	if config.has_section(SECTION_ARROW_HUNT):
+		for key in config.get_section_keys(SECTION_ARROW_HUNT):
+			if key.begins_with("stars_"):
+				var value: Variant = config.get_value(SECTION_ARROW_HUNT, key, 0)
+				if typeof(value) == TYPE_INT:
+					total += clampi(int(value), 0, 3)
 	return total
 
 

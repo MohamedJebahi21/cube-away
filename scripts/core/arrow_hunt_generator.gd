@@ -9,13 +9,27 @@ const RECIPE_NAMES: Array[String] = [
 	"wedge", "pyramid", "triangular_prism", "gem", "hexagonal_prism"
 ]
 const DIRECTIONS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
+const MAX_DIFFICULTY_SEED_RETRIES := 64
+
+static var _default_levels: Array[ArrowHuntLevel] = []
+static var _default_signatures: Dictionary = {}
 
 
 static func build_level(level_index: int, seed_value: int = -1) -> ArrowHuntLevel:
-	var safe_index := clampi(level_index, 0, 35)
+	var safe_index := maxi(0, level_index)
+	if seed_value >= 0:
+		return _build_level_with_seed(safe_index, seed_value)
+	while _default_levels.size() <= safe_index:
+		_append_default_level(_default_levels.size())
+	return _default_levels[safe_index]
+
+
+static func _build_level_with_seed(safe_index: int, seed_value: int) -> ArrowHuntLevel:
 	var recipe_index := _recipe_for_level(safe_index)
 	var recipe_size := 3 if safe_index < 3 else mini(6, 3 + int((safe_index - 3) / 3))
-	var level_seed := seed_value if seed_value >= 0 else 7919 + safe_index * 104729
+	if safe_index >= 36:
+		recipe_size = 12 + mini(6, int((safe_index - 36) / 50))
+	var level_seed := seed_value
 	var shape := _build_shape(recipe_index, recipe_size)
 	var level := ArrowHuntLevel.new()
 	level.level_index = safe_index
@@ -25,6 +39,43 @@ static func build_level(level_index: int, seed_value: int = -1) -> ArrowHuntLeve
 	level.arrows = _generate_arrows(level, _target_count(safe_index), level_seed)
 	level.difficulty = measure(level)
 	return level
+
+
+static func _append_default_level(level_index: int) -> void:
+	var base_seed := 7919 + level_index * 104729
+	var minimum_score := 0.0
+	if level_index >= 5:
+		var rolling_total := 0.0
+		for previous_index in range(level_index - 5, level_index):
+			rolling_total += float(_default_levels[previous_index].difficulty.measured_difficulty)
+		minimum_score = rolling_total / 5.0 * 0.85
+	var best_level: ArrowHuntLevel = null
+	for retry in MAX_DIFFICULTY_SEED_RETRIES:
+		var candidate := _build_level_with_seed(level_index, base_seed + retry)
+		var signature := _layout_signature(candidate)
+		if _default_signatures.has(signature):
+			continue
+		if best_level == null or float(candidate.difficulty.measured_difficulty) > float(best_level.difficulty.measured_difficulty):
+			best_level = candidate
+		if float(candidate.difficulty.measured_difficulty) >= minimum_score:
+			best_level = candidate
+			break
+	if best_level == null:
+		best_level = _build_level_with_seed(level_index, base_seed + MAX_DIFFICULTY_SEED_RETRIES)
+	var chosen_signature := _layout_signature(best_level)
+	_default_signatures[chosen_signature] = true
+	if float(best_level.difficulty.measured_difficulty) < minimum_score:
+		push_warning("Level %d could not meet its rolling difficulty floor after %d seeds" % [level_index + 1, MAX_DIFFICULTY_SEED_RETRIES])
+	_default_levels.append(best_level)
+
+
+static func _layout_signature(level: ArrowHuntLevel) -> String:
+	var signature := "%s|%s|" % [level.shape.display_name, str(level.shape.cells)]
+	for region in level.face_regions:
+		signature += "%d:%s|" % [region.region_id, str(region.cells_2d)]
+	for arrow in level.arrows:
+		signature += "%d,%d,%s,%s;" % [arrow.arrow_id, arrow.region_id, str(arrow.cell_2d), str(arrow.direction_2d)]
+	return signature
 
 
 static func build_validation_fixtures() -> Array[ArrowHuntLevel]:
@@ -64,142 +115,104 @@ static func measure(level: ArrowHuntLevel) -> Dictionary:
 		"occupied_sides": side_counts.size(),
 		"side_counts": side_counts,
 		"arrow_count": level.arrows.size(),
+		"shape_cells": level.shape.cells.size(),
+		"measured_difficulty": float(level.arrows.size()) + float(level.shape.cells.size()) * 0.15
+			+ float(level.face_regions.size()) * 3.0 + float(result.chain_depth) * 8.0
+			+ float(result.get("wave_count", 0)) * 2.0,
 	}
 
 
 static func _generate_arrows(level: ArrowHuntLevel, requested_count: int, seed_value: int) -> Array[SurfaceArrow]:
 	var arrows: Array[SurfaceArrow] = []
-	var occupied: Dictionary = {}
 	var capacity := _surface_capacity(level)
 	var target := mini(ArrowHuntLevel.MAX_ARROWS, mini(requested_count, capacity))
 	if target <= 0:
 		return arrows
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var sorted_regions := level.face_regions.duplicate()
-	sorted_regions.sort_custom(func(a: ArrowFaceRegion, b: ArrowFaceRegion) -> bool:
-		if a.cells_2d.size() != b.cells_2d.size():
-			return a.cells_2d.size() > b.cells_2d.size()
-		return a.region_id < b.region_id
-	)
-	var chain_budget := mini(target, mini(12, 2 + maxi(0, level.level_index)))
-	if level.level_index >= 20:
-		# Themed and faceted shapes stay simple and readable.
-		# Dependencies come from reverse-order placement.
-		chain_budget = 0
-	elif level.level_index < 0:
-		chain_budget = mini(target, 5)
-	if not sorted_regions.is_empty() and chain_budget > 0:
-		var chain_region: ArrowFaceRegion = sorted_regions[0]
-		var chain_path := _snake_path(chain_region.cells_2d)
-		var chain_length := mini(chain_budget, chain_path.size())
-		for index in chain_length:
-			var cell: Vector2i = chain_path[index]
-			var direction := _direction_with_clear_sweep(chain_region, cell, occupied) if index == chain_length - 1 else _direction_outward(chain_region, cell)
-			if index + 1 < chain_length:
-				var next_cell: Vector2i = chain_path[index + 1]
-				direction = next_cell - cell
-			var arrow := SurfaceArrow.new(arrows.size(), chain_region.region_id, cell, direction)
-			arrows.append(arrow)
-			occupied[_cell_key(chain_region.region_id, cell)] = true
-	# Make the opening cube visibly wrap all six sides, even at its lowest density.
-	if not level.shape.is_faceted and target >= ArrowHuntLevel.FACE_NORMALS.size():
-		for normal in ArrowHuntLevel.FACE_NORMALS:
-			var side_has_arrow := false
-			for existing_arrow in arrows:
-				var existing_region := _region(level, existing_arrow.region_id)
-				if existing_region != null and existing_region.normal == normal:
-					side_has_arrow = true
-					break
-			if side_has_arrow:
-				continue
-			for region in sorted_regions:
-				if region.normal != normal:
-					continue
-				var start_index := rng.randi_range(0, maxi(0, region.cells_2d.size() - 1))
-				for offset in region.cells_2d.size():
-					var cell: Vector2i = region.cells_2d[(start_index + offset) % region.cells_2d.size()]
-					if occupied.has(_cell_key(region.region_id, cell)):
-						continue
-					var arrow := SurfaceArrow.new(arrows.size(), region.region_id, cell, _direction_outward(region, cell))
-					arrows.append(arrow)
-					occupied[_cell_key(region.region_id, cell)] = true
-					side_has_arrow = true
-					break
-				if side_has_arrow:
-					break
-	var candidates: Array[Dictionary] = []
+	var rows: Array[Dictionary] = []
 	for region in level.face_regions:
+		var by_row: Dictionary = {}
 		for cell in region.cells_2d:
-			if occupied.has(_cell_key(region.region_id, cell)):
-				continue
-			for direction in DIRECTIONS:
-				candidates.append({"region": region, "cell": cell, "direction": direction})
-	var trial := ArrowHuntLevel.new()
-	trial.shape = level.shape
-	trial.face_regions = level.face_regions
-	if not candidates.is_empty():
-		for i in range(candidates.size() - 1, 0, -1):
-			var j := rng.randi_range(0, i)
-			var tmp: Dictionary = candidates[i]
-			candidates[i] = candidates[j]
-			candidates[j] = tmp
-		if target >= 36 and not level.shape.is_faceted:
-			for normal in ArrowHuntLevel.FACE_NORMALS:
-				var side_capacity := _side_capacity(level, normal)
-				var side_target := 10 if side_capacity >= 10 and target >= 60 else (6 if side_capacity >= 6 else side_capacity)
-				while _side_arrow_count(arrows, level, normal) < side_target and arrows.size() < target:
-					var added := false
-					for candidate in candidates:
-						var region := candidate.region as ArrowFaceRegion
-						var cell: Vector2i = candidate.cell
-						if region.normal != normal or occupied.has(_cell_key(region.region_id, cell)):
-							continue
-						var arrow := SurfaceArrow.new(arrows.size(), region.region_id, cell, candidate.direction)
-						trial.arrows = arrows.duplicate()
-						trial.arrows.append(arrow)
-						if ArrowHuntGrid.new(trial).is_free(arrow.arrow_id):
-							arrows.append(arrow)
-							occupied[_cell_key(region.region_id, cell)] = true
-							added = true
-							break
-					if not added:
-						break
-	for candidate in candidates:
+			if not by_row.has(cell.y):
+				by_row[cell.y] = []
+			by_row[cell.y].append(cell)
+		for row_y in by_row.keys():
+			var row: Array[Vector2i] = []
+			for cell in by_row[row_y]:
+				row.append(cell)
+			row.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x)
+			rows.append({"region": region, "cells": row, "normal": region.normal, "faceted": region.is_faceted})
+	for index in range(rows.size() - 1, 0, -1):
+		var swap_index := rng.randi_range(0, index)
+		var row_swap: Dictionary = rows[index]
+		rows[index] = rows[swap_index]
+		rows[swap_index] = row_swap
+
+	# Put rows from every cube side first, preserving the original coverage target.
+	if not level.shape.is_faceted and target >= 36:
+		for normal in ArrowHuntLevel.FACE_NORMALS:
+			var side_rows: Array[Dictionary] = []
+			var used_rows: Array[Dictionary] = []
+			for row_data in rows:
+				var region := row_data.region as ArrowFaceRegion
+				if region.normal == normal:
+					side_rows.append(row_data)
+			var side_target := 10 if target >= 60 and _side_capacity(level, normal) >= 10 else (6 if _side_capacity(level, normal) >= 6 else 1)
+			var side_added := 0
+			for row_data in side_rows:
+				if side_added >= side_target or arrows.size() >= target:
+					break
+				side_added += _append_row(arrows, row_data, target, rng)
+				used_rows.append(row_data)
+			rows = _without_rows(rows, used_rows)
+	for row_data in rows:
 		if arrows.size() >= target:
 			break
-		var region := candidate.region as ArrowFaceRegion
-		var cell: Vector2i = candidate.cell
-		var key := _cell_key(region.region_id, cell)
-		if occupied.has(key):
-			continue
-		var arrow := SurfaceArrow.new(arrows.size(), region.region_id, cell, candidate.direction)
-		trial.arrows = arrows.duplicate()
-		trial.arrows.append(arrow)
-		var probe_grid := ArrowHuntGrid.new(trial)
-		if probe_grid.is_free(arrow.arrow_id):
-			arrows.append(arrow)
-			occupied[_cell_key(region.region_id, cell)] = true
-	# Never add an arrow that breaks the guaranteed removal order.
+		_append_row(arrows, row_data, target, rng)
 	return arrows
 
+
+static func _append_row(arrows: Array[SurfaceArrow], row_data: Dictionary, target: int, rng: RandomNumberGenerator) -> int:
+	var region := row_data.region as ArrowFaceRegion
+	var cells: Array[Vector2i] = row_data.cells
+	var goes_right := rng.randi_range(0, 1) == 1
+	if not goes_right:
+		cells.reverse()
+	var added := 0
+	for cell in cells:
+		if arrows.size() >= target:
+			break
+		var direction := Vector2i.RIGHT if goes_right else Vector2i.LEFT
+		arrows.append(SurfaceArrow.new(arrows.size(), region.region_id, cell, direction))
+		added += 1
+	return added
+
+
+static func _without_rows(rows: Array[Dictionary], removed: Array[Dictionary]) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for row_data in rows:
+		if not removed.has(row_data):
+			result.append(row_data)
+	return result
+
+static func _random_outward_direction(region: ArrowFaceRegion, cell: Vector2i, rng: RandomNumberGenerator) -> Vector2i:
+	var outward: Array[Vector2i] = []
+	for direction in DIRECTIONS:
+		if not region.contains_cell(cell + direction):
+			outward.append(direction)
+	if outward.is_empty():
+		return _direction_outward(region, cell)
+	return outward[rng.randi_range(0, outward.size() - 1)]
 
 static func _target_count(level_index: int) -> int:
 	if level_index < 3:
 		return 36 + level_index * 6
-	if level_index < 5:
-		return 16 + (level_index - 3) * 9
-	if level_index < 8:
-		return 36 + (level_index - 5) * 9
-	if level_index < 12:
-		return 66 + (level_index - 8) * 7
-	if level_index < 16:
-		return 96 + (level_index - 12) * 7
 	if level_index < 20:
-		return 126 + (level_index - 16) * 6
-	if level_index < 26:
-		return 24 + (level_index - 20) * 4
-	return 26 + (level_index - 26) * 3
+		return 54 + (level_index - 3) * 6
+	if level_index < 36:
+		return mini(ArrowHuntLevel.MAX_ARROWS, 150 + (level_index - 20) * 5)
+	return mini(ArrowHuntLevel.MAX_ARROWS, 230 + (level_index - 36) * 2)
 
 
 static func _recipe_for_level(level_index: int) -> int:
@@ -209,7 +222,9 @@ static func _recipe_for_level(level_index: int) -> int:
 		return mini(5, int((level_index - 3) / 3))
 	if level_index < 26:
 		return 6 + ((level_index - 20) % 3)
-	return 9 + mini(4, int((level_index - 26) / 2))
+	if level_index < 36:
+		return 9 + mini(4, int((level_index - 26) / 2))
+	return 9
 
 
 static func _build_shape(recipe_index: int, size: int) -> ArrowHuntShape:
@@ -240,37 +255,37 @@ static func _build_shape(recipe_index: int, size: int) -> ArrowHuntShape:
 							cells.append(Vector3i(x, y, z))
 		4:
 			for y in n:
-				for z in 2: cells.append(Vector3i(0, y, z))
-				for z in 2: cells.append(Vector3i(n - 1, y, z))
+				for z in mini(n, 6): cells.append(Vector3i(0, y, z))
+				for z in mini(n, 6): cells.append(Vector3i(n - 1, y, z))
 			for x in range(1, n - 1):
-				for z in 2: cells.append(Vector3i(x, int(n / 2), z))
+				for z in mini(n, 6): cells.append(Vector3i(x, int(n / 2), z))
 		5:
 			for y in n:
-				for z in 2:
+				for z in mini(n, 6):
 					cells.append(Vector3i(0, y, z))
 					cells.append(Vector3i(n - 1, y, z))
 			for x in range(1, n - 1):
-				for z in 2: cells.append(Vector3i(x, n - 1, z))
+				for z in mini(n, 6): cells.append(Vector3i(x, n - 1, z))
 		6:
 			# Voxel heart: two upper lobes meet at a lower point.
 			var rows: Array[Array] = [[2, 3], [1, 2, 3, 4], [0, 1, 2, 3, 4, 5], [0, 1, 4, 5]]
 			for y in rows.size():
 				for x in rows[y]:
-					for z in 2: cells.append(Vector3i(x, y, z))
+					for z in mini(n, 6): cells.append(Vector3i(x, y, z))
 		7:
 			# Side-view duck built entirely from rectangular cells.
 			for x in range(0, 4):
 				for y in range(0, 3):
-					for z in 2: cells.append(Vector3i(x, y, z))
+					for z in mini(n, 6): cells.append(Vector3i(x, y, z))
 			for x in range(2, 4):
 				for y in range(3, 5):
-					for z in 2: cells.append(Vector3i(x, y, z))
+					for z in mini(n, 6): cells.append(Vector3i(x, y, z))
 			for x in range(4, 6): cells.append(Vector3i(x, 3, 0))
 		8:
 			# Solid cup with an open handle, visible from the side.
 			for x in range(0, 3):
-				for y in range(0, 4):
-					for z in 2: cells.append(Vector3i(x, y, z))
+				for y in n:
+					for z in mini(n, 6): cells.append(Vector3i(x, y, z))
 			for cell in [Vector3i(3, 1, 0), Vector3i(4, 1, 0), Vector3i(4, 2, 0), Vector3i(3, 2, 0)]:
 				cells.append(cell)
 	return ArrowHuntShape.new(cells, RECIPE_NAMES[recipe_index])
@@ -372,6 +387,11 @@ static func _direction_outward(region: ArrowFaceRegion, cell: Vector2i) -> Vecto
 
 
 static func _direction_with_clear_sweep(region: ArrowFaceRegion, cell: Vector2i, occupied: Dictionary) -> Vector2i:
+	var clear_direction := _clear_sweep_direction(region, cell, occupied)
+	return clear_direction if clear_direction != Vector2i.ZERO else _direction_outward(region, cell)
+
+
+static func _clear_sweep_direction(region: ArrowFaceRegion, cell: Vector2i, occupied: Dictionary) -> Vector2i:
 	for direction in DIRECTIONS:
 		var cursor := cell + direction
 		var clear := true
@@ -382,7 +402,7 @@ static func _direction_with_clear_sweep(region: ArrowFaceRegion, cell: Vector2i,
 			cursor += direction
 		if clear:
 			return direction
-	return _direction_outward(region, cell)
+	return Vector2i.ZERO
 
 
 static func _surface_capacity(level: ArrowHuntLevel) -> int:

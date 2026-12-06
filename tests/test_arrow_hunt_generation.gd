@@ -8,6 +8,7 @@ static func run() -> Array[String]:
 	var failures: Array[String] = []
 	print("[Arrow Hunt generation — 50 seeds per recipe]")
 	_test_tutorials_and_fixtures(failures)
+	_test_endless_progression(failures)
 	for recipe_index in RECIPE_LEVELS.size():
 		_test_recipe_samples(recipe_index, RECIPE_LEVELS[recipe_index], failures)
 	return failures
@@ -61,6 +62,29 @@ static func _test_tutorials_and_fixtures(failures: Array[String]) -> void:
 	_test_arrow_hunt_save_namespace(failures)
 
 
+static func _test_endless_progression(failures: Array[String]) -> void:
+	var signatures: Dictionary = {}
+	var measured_difficulties: Array[float] = []
+	for level_index in 300:
+		var level := ArrowHuntGenerator.build_level(level_index)
+		var solve_result := ArrowHuntSolver.solve(level)
+		_check(failures, solve_result.solvable and solve_result.remaining == 0, "endless level %d is solver-verified" % (level_index + 1))
+		_check(failures, level.arrows.size() <= ArrowHuntLevel.MAX_ARROWS, "endless level %d stays at or below 240 arrows" % (level_index + 1))
+		var signature := _layout_signature(level)
+		_check(failures, not signatures.has(signature), "endless level %d has a unique shape and arrow layout" % (level_index + 1))
+		signatures[signature] = true
+		var score := float(level.difficulty.get("measured_difficulty", 0.0))
+		if level_index >= 5:
+			var rolling_total := 0.0
+			for previous_index in range(level_index - 5, level_index):
+				rolling_total += measured_difficulties[previous_index]
+			var rolling_average := rolling_total / 5.0
+			_check(failures, score >= rolling_average * 0.85, "level %d is no more than 15 percent below the previous-five difficulty average" % (level_index + 1))
+		measured_difficulties.append(score)
+	var repeated := ArrowHuntGenerator.build_level(299)
+	_check(failures, repeated.seed == ArrowHuntGenerator.build_level(299).seed and _layout_signature(repeated) == _layout_signature(ArrowHuntGenerator.build_level(299)), "endless level generation is deterministic")
+
+
 static func _test_recipe_samples(recipe_index: int, level_index: int, failures: Array[String]) -> void:
 	var total_waves := 0
 	var total_chain := 0
@@ -99,6 +123,13 @@ static func _signature(level: ArrowHuntLevel) -> String:
 	return output
 
 
+static func _layout_signature(level: ArrowHuntLevel) -> String:
+	var output := "%s|%s|" % [level.shape.display_name, str(level.shape.cells)]
+	for arrow in level.arrows:
+		output += "%d,%s,%s;" % [arrow.region_id, str(arrow.cell_2d), str(arrow.direction_2d)]
+	return output
+
+
 static func _test_thematic_shapes(failures: Array[String]) -> void:
 	var expected_names: Array[String] = ["heart", "duck", "cup"]
 	for offset in expected_names.size():
@@ -132,6 +163,8 @@ static func _test_arrow_hunt_save_namespace(failures: Array[String]) -> void:
 	SaveManager.save_arrow_hunt_progress(4)
 	var after := SaveManager.load_progress()
 	_check(failures, int(after.arrow_hunt_unlocked_level) == 4, "Arrow Hunt progress is stored under its dedicated key")
+	SaveManager.save_arrow_hunt_progress(40)
+	_check(failures, int(SaveManager.load_progress().arrow_hunt_unlocked_level) == 40, "endless Arrow Hunt progression is not clamped to the launch catalog")
 	_check(failures, int(after.current_level) == campaign_current and int(after.highest_unlocked) == campaign_unlocked, "Arrow Hunt progress does not change campaign progress")
 	var previous_stars := int(SaveManager.load_progress().arrow_hunt_total_stars)
 	var new_total := SaveManager.record_arrow_hunt_result(0, 3)

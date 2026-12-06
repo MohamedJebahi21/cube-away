@@ -61,7 +61,7 @@ func set_level(level_index: int, total: int, remaining: int, unlocked_level: int
 	_count_label.text = "%d  /  %d arrows" % [remaining, total]
 	_complete_panel.visible = remaining <= 0
 	if _complete_overlay != null: _complete_overlay.visible = remaining <= 0
-	_next_button.visible = level_index < SaveManager.ARROW_HUNT_LEVEL_COUNT - 1 and level_index + 1 <= unlocked_level
+	_next_button.visible = level_index + 1 <= unlocked_level
 	set_mode_state(zen_mode, move_count, move_limit)
 	_complete_overlay.visible = remaining <= 0
 	_fail_overlay.visible = false

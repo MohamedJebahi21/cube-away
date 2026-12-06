@@ -4,14 +4,26 @@ extends RefCounted
 ## Builds solids with inclined flat faces and their tangent regions.
 
 
-static func build_faceted_shape(recipe_index: int, _size: int = 3) -> ArrowHuntShape:
+static func build_faceted_shape(recipe_index: int, size: int = 3) -> ArrowHuntShape:
+	var shape: ArrowHuntShape
 	match recipe_index:
-		9: return build_wedge()
-		10: return build_pyramid()
-		11: return build_triangular_prism()
-		12: return build_gem()
-		13: return build_hexagonal_prism()
-		_: return build_wedge()
+		9: shape = build_wedge()
+		10: shape = build_pyramid()
+		11: shape = build_triangular_prism()
+		12: shape = build_gem()
+		13: shape = build_hexagonal_prism()
+		_: shape = build_wedge()
+	var subdivision := maxi(1, ceili(float(maxi(3, size)) / 3.0))
+	if subdivision > 1:
+		for region in shape.faceted_regions:
+			var refined_cells: Array[Vector2i] = []
+			for cell in region.cells_2d:
+				for x in subdivision:
+					for y in subdivision:
+						refined_cells.append(cell * subdivision + Vector2i(x, y))
+			region.cells_2d = refined_cells
+			region.cell_spacing /= float(subdivision)
+	return shape
 
 
 static func build_wedge() -> ArrowHuntShape:

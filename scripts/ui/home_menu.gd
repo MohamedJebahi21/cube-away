@@ -137,7 +137,7 @@ func _build_ui() -> void:
 	var arrow_card := _build_mode_card(
 		"ARROW HUNT",
 		"Faceted geometric polyhedrons with directional arrow sweeps & star challenges.",
-		"NEW · 36 SHAPES",
+		"ENDLESS ARROW PUZZLES",
 		UI_PALETTE.SURFACE_RAISED,
 		UI_PALETTE.ACCENT,
 		UI_PALETTE.TEXT_PRIMARY,
@@ -518,7 +518,7 @@ func _update_labels() -> void:
 	var daily_done := SaveManager.is_daily_complete_today()
 
 	if _stats_summary_label != null:
-		_stats_summary_label.text = "Classic: %d/100  ·  Arrow Hunt: %d/36  ·  ★ %d Stars" % [
+		_stats_summary_label.text = "Classic: %d/100  ·  Arrow Hunt: Level %d  ·  ★ %d Stars" % [
 			highest_unlocked + 1,
 			arrow_unlocked + 1,
 			arrow_stars
@@ -536,17 +536,11 @@ func _update_labels() -> void:
 	if _arrow_progress_label != null:
 		if bool(progress.get("arrow_hunt_last_clear_was_zen", false)):
 			_arrow_progress_label.text = "Play Challenge to earn up to 3 ★"
-		elif arrow_unlocked >= SaveManager.ARROW_HUNT_LEVEL_COUNT - 1:
-			_arrow_progress_label.text = "All 36 Shapes Unlocked · ★ %d" % arrow_stars
 		else:
-			_arrow_progress_label.text = "Shape %d of %d · ★ %d" % [
-				arrow_unlocked + 1,
-				SaveManager.ARROW_HUNT_LEVEL_COUNT,
-				arrow_stars
-			]
+			_arrow_progress_label.text = "Level %d · ★ %d" % [arrow_unlocked + 1, arrow_stars]
 	if _arrow_progress_bar != null:
-		_arrow_progress_bar.max_value = float(SaveManager.ARROW_HUNT_LEVEL_COUNT)
-		_arrow_progress_bar.value = float(arrow_unlocked + 1)
+		_arrow_progress_bar.max_value = 100.0
+		_arrow_progress_bar.value = float(posmod(arrow_unlocked, 100) + 1)
 
 	if _daily_status_label != null:
 		if daily_done:
