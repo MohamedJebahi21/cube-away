@@ -30,6 +30,7 @@ const KEY_DAILY_CHALLENGE_LEVEL := "daily_challenge_level"
 const KEY_ARROW_HUNT_UNLOCKED_LEVEL := "arrow_hunt_unlocked_level"
 const SECTION_ARROW_HUNT := "arrow_hunt"
 const KEY_ARROW_HUNT_ZEN := "arrow_hunt_zen_mode"
+const KEY_ARROW_HUNT_LAST_CLEAR_ZEN := "last_clear_was_zen"
 const KEY_ARROW_HUNT_SKIN := "arrow_hunt_skin"
 const KEY_MASTER_VOLUME := "master_volume"
 const DEFAULT_MASTER_VOLUME := 0.8
@@ -70,6 +71,7 @@ static func load_progress() -> Dictionary:
 		arrow_hunt_stars.append(safe_stars)
 		arrow_hunt_total_stars += safe_stars
 	var zen_value: Variant = config.get_value(SECTION_SETTINGS, KEY_ARROW_HUNT_ZEN, true)
+	var last_clear_zen_value: Variant = config.get_value(SECTION_ARROW_HUNT, KEY_ARROW_HUNT_LAST_CLEAR_ZEN, false)
 	var volume_value: Variant = config.get_value(SECTION_SETTINGS, KEY_MASTER_VOLUME, DEFAULT_MASTER_VOLUME)
 	var streak_value: Variant = config.get_value(SECTION_RECORDS, KEY_DAILY_STREAK, 0)
 	var skin_value: Variant = config.get_value(SECTION_ARROW_HUNT, KEY_ARROW_HUNT_SKIN, 0)
@@ -91,6 +93,7 @@ static func load_progress() -> Dictionary:
 		"arrow_hunt_stars": arrow_hunt_stars,
 		"arrow_hunt_total_stars": arrow_hunt_total_stars,
 		"arrow_hunt_zen_mode": zen_value if typeof(zen_value) == TYPE_BOOL else true,
+		"arrow_hunt_last_clear_was_zen": last_clear_zen_value if typeof(last_clear_zen_value) == TYPE_BOOL else false,
 		"arrow_hunt_skin": selected_skin,
 		"master_volume": clampf(float(volume_value), 0.0, 1.0) if typeof(volume_value) in [TYPE_FLOAT, TYPE_INT] else DEFAULT_MASTER_VOLUME,
 		"daily_streak": _safe_nonnegative_int(streak_value),
@@ -103,7 +106,7 @@ static func save_arrow_hunt_progress(unlocked_level: int) -> void:
 	_save_config(config, "Arrow Hunt progress")
 
 
-static func record_arrow_hunt_result(level_index: int, stars: int) -> int:
+static func record_arrow_hunt_result(level_index: int, stars: int, was_zen: bool = false) -> int:
 	var safe_level := clampi(level_index, 0, ARROW_HUNT_LEVEL_COUNT - 1)
 	var safe_stars := clampi(stars, 0, 3)
 	var config := _load_config()
@@ -111,6 +114,7 @@ static func record_arrow_hunt_result(level_index: int, stars: int) -> int:
 	var previous: Variant = config.get_value(SECTION_ARROW_HUNT, key, 0)
 	var best := maxi(clampi(int(previous), 0, 3) if typeof(previous) == TYPE_INT else 0, safe_stars)
 	config.set_value(SECTION_ARROW_HUNT, key, best)
+	config.set_value(SECTION_ARROW_HUNT, KEY_ARROW_HUNT_LAST_CLEAR_ZEN, was_zen)
 	_save_config(config, "Arrow Hunt stars")
 	return arrow_hunt_total_stars()
 

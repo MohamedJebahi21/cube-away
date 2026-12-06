@@ -20,3 +20,9 @@ static func stars_for_moves(arrow_count: int, move_count: int) -> int:
 	if extra_moves <= two_star_limit:
 		return 2
 	return 1
+
+
+static func stars_for_completion(arrow_count: int, move_count: int, zen_mode: bool) -> int:
+	if zen_mode:
+		return 1
+	return stars_for_moves(arrow_count, move_count)
