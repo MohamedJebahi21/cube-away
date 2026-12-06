@@ -76,7 +76,11 @@ func _ready() -> void:
 	_selected_skin = int(progress.get("arrow_hunt_skin", 0))
 	_level_index = _unlocked_level
 	var saved_run := SaveManager.load_arrow_hunt_run()
-	if _is_daily_run:
+	if not _is_daily_run and SaveManager.pending_arrow_hunt_level >= 0:
+		_level_index = clampi(SaveManager.pending_arrow_hunt_level, 0, _unlocked_level)
+		SaveManager.pending_arrow_hunt_level = -1
+		SaveManager.clear_arrow_hunt_run()
+	elif _is_daily_run:
 		if bool(saved_run.get("is_daily", false)) and str(saved_run.get("daily_date", "")) == _daily_date_key:
 			_resume_run = saved_run
 		else:

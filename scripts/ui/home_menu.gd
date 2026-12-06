@@ -1,642 +1,776 @@
 class_name HomeMenu
 extends Control
-## Main launch screen for Exit Vector:
-## Choose between Classic Campaign, Arrow Hunt 3D, and the Daily Challenge.
+## Soft Toy home and progression pages. The existing game models remain authoritative.
 
-const UI_PALETTE := preload("res://scripts/ui/ui_palette.gd")
+const UI := preload("res://scripts/ui/soft_toy_ui.gd")
+const P := preload("res://ui/theme/palette.gd")
 const TOUCH_METRICS := preload("res://scripts/input/touch_metrics.gd")
-const MENU_TEXT := Color("#243A75")
-const MENU_OVERLAY := Color("#16275F")
+const PLAYER_RECORDS := preload("res://scripts/core/player_records.gd")
+const ARROW_GENERATOR := preload("res://scripts/core/arrow_hunt_generator.gd")
 
-var _classic_progress_label: Label
-var _classic_progress_bar: ProgressBar
-var _arrow_progress_label: Label
-var _arrow_progress_bar: ProgressBar
-var _daily_status_label: Label
-var _stats_summary_label: Label
-var _sound_button: Button
-var _haptics_button: Button
-var _privacy_button: Button
-var _rules_overlay: Control = null
-var _rules_trigger_button: Button
-var _rules_close_button: Button
+const SKIN_NAMES: Array[String] = ["Classic", "Mint", "Coral", "Gold"]
+const SKIN_COLORS: Array[Color] = [Color("#4A3A33"), P.MINT, P.CORAL, P.BUTTER]
+const CHAPTERS: Array[String] = ["1–25", "26–50", "51–75", "76–100"]
+const WEEKDAYS: Array[String] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+const MONTHS: Array[String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-var _scroll_container: ScrollContainer
-var _content_vbox: VBoxContainer
-var _menu_margin: MarginContainer
-var _mode_cards: Array[PanelContainer] = []
-var _daily_card: PanelContainer = null
-var _bottom_controls: GridContainer
-var _base_font_sizes: Dictionary = {}
-var _large_text_enabled := false
+var _progress: Dictionary = {}
+var _header: HBoxContainer
+var _home_scroll: ScrollContainer
+var _home_content: VBoxContainer
+var _home_cards: GridContainer
+var _page: Control
+var _hero_rig: Node3D
+var _reduced_motion := false
+var _chapter_index := 0
+var _skin_selected := 0
 
 
 func _ready() -> void:
-	_large_text_enabled = bool(SaveManager.load_progress().get("large_text_enabled", false))
-	_build_ui()
-	_apply_large_text(self)
-	_update_labels()
-	get_viewport().size_changed.connect(_on_viewport_size_changed)
-	_on_viewport_size_changed()
+	UI.configure(self)
+	_progress = SaveManager.load_progress()
+	_reduced_motion = bool(_progress.get("reduced_motion_enabled", false))
+	_skin_selected = int(_progress.get("arrow_hunt_skin", 0))
+	_build()
+	get_viewport().size_changed.connect(_on_viewport_changed)
+	_on_viewport_changed()
+
+
+func _process(delta: float) -> void:
+	if _hero_rig != null and not _reduced_motion:
+		_hero_rig.rotate_y(delta * 0.16)
 
 
 func _notification(what: int) -> void:
-	match what:
-		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if _rules_overlay != null and _rules_overlay.visible:
-				_close_rules()
-				return
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if _page != null:
+			_close_page()
+		else:
 			get_tree().quit()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_BACK:
-		if _rules_overlay != null and _rules_overlay.visible:
-			_close_rules()
+		if _page != null:
+			_close_page()
 			get_viewport().set_input_as_handled()
-			return
-		get_tree().quit()
-		get_viewport().set_input_as_handled()
+		else:
+			get_tree().quit()
+			get_viewport().set_input_as_handled()
 
 
-func _build_ui() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	# Open sky backdrop matching the 3D board scenes.
+func _build() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var background := ColorRect.new()
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	background.color = UI_PALETTE.BACKGROUND
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	background.color = P.BG
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
+	_build_header()
+	_home_scroll = ScrollContainer.new()
+	_home_scroll.anchor_left = 0.04
+	_home_scroll.anchor_top = 0.105
+	_home_scroll.anchor_right = 0.96
+	_home_scroll.anchor_bottom = 0.995
+	_home_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_home_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(_home_scroll)
+	_home_content = VBoxContainer.new()
+	_home_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_home_content.add_theme_constant_override("separation", 14)
+	_home_scroll.add_child(_home_content)
+	_build_home()
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 20)
-	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_top", 32)
-	margin.add_theme_constant_override("margin_bottom", 24)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(margin)
-	_menu_margin = margin
 
-	_scroll_container = ScrollContainer.new()
-	_scroll_container.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_scroll_container.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll_container.mouse_filter = Control.MOUSE_FILTER_PASS
-	margin.add_child(_scroll_container)
+func _build_header() -> void:
+	_header = HBoxContainer.new()
+	_header.anchor_left = 0.05
+	_header.anchor_top = 0.015
+	_header.anchor_right = 0.95
+	_header.offset_bottom = 94
+	_header.alignment = BoxContainer.ALIGNMENT_CENTER
+	_header.add_theme_constant_override("separation", 12)
+	add_child(_header)
+	var star_pill := UI.button("", &"HudPill", Callable(), Vector2(170, P.TOUCH_TARGET))
+	star_pill.name = "StarsPill"
+	star_pill.accessibility_name = "Total stars: %d" % int(_progress.get("arrow_hunt_total_stars", 0))
+	var star_row := HBoxContainer.new()
+	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	star_row.add_theme_constant_override("separation", 8)
+	star_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var star := UI.heading("★", P.SIZE_H2, P.STAR)
+	star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	star_row.add_child(star)
+	var star_count := UI.heading(str(_progress.get("arrow_hunt_total_stars", 0)), P.SIZE_H2)
+	star_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	star_row.add_child(star_count)
+	star_pill.add_child(star_row)
+	_header.add_child(star_pill)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_header.add_child(spacer)
+	var settings := UI.button("☼", &"IconButton", Callable(self, "_open_settings"))
+	settings.name = "SettingsButton"
+	settings.accessibility_name = "Open settings"
+	settings.add_theme_font_size_override("font_size", P.SIZE_H2)
+	_header.add_child(settings)
 
-	_content_vbox = VBoxContainer.new()
-	_content_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_content_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_content_vbox.add_theme_constant_override("separation", 18)
-	_content_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	_scroll_container.add_child(_content_vbox)
 
-	# --- HEADER ---
-	var header := VBoxContainer.new()
-	header.alignment = BoxContainer.ALIGNMENT_CENTER
-	header.add_theme_constant_override("separation", 4)
-	_content_vbox.add_child(header)
-
-	var title := Label.new()
-	title.text = "EXIT VECTOR"
+func _build_home() -> void:
+	_home_content.add_child(UI.heading("EXIT VECTOR", P.SIZE_DISPLAY, P.CORAL))
+	var title := _home_content.get_child(0) as Label
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", MENU_TEXT)
-	title.add_theme_font_size_override("font_size", 36)
-	header.add_child(title)
-
-	var subtitle := Label.new()
-	subtitle.text = "3D PUZZLE COLLECTION"
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_color_override("font_color", Color("#3156CF"))
-	subtitle.add_theme_font_size_override("font_size", 13)
-	header.add_child(subtitle)
-
-	# Overall Stats Pill
-	var stats_panel := PanelContainer.new()
-	stats_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var stats_style := StyleBoxFlat.new()
-	stats_style.bg_color = Color("#273B89")
-	stats_style.set_corner_radius_all(14)
-	stats_style.content_margin_left = 16
-	stats_style.content_margin_right = 16
-	stats_style.content_margin_top = 6
-	stats_style.content_margin_bottom = 6
-	stats_panel.add_theme_stylebox_override("panel", stats_style)
-	header.add_child(stats_panel)
-
-	_stats_summary_label = Label.new()
-	_stats_summary_label.text = "Loading..."
-	_stats_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_stats_summary_label.add_theme_color_override("font_color", UI_PALETTE.TEXT_SECONDARY)
-	_stats_summary_label.add_theme_font_size_override("font_size", 12)
-	stats_panel.add_child(_stats_summary_label)
-
-	# --- PRIMARY CARD: ARROW HUNT ---
-	var arrow_card := _build_mode_card(
-		"ARROW HUNT",
-		"Faceted geometric polyhedrons with directional arrow sweeps & star challenges.",
-		"ENDLESS ARROW PUZZLES",
-		UI_PALETTE.SURFACE_RAISED,
-		UI_PALETTE.ACCENT,
-		UI_PALETTE.TEXT_PRIMARY,
-		Callable(self, "_on_arrow_hunt_pressed"),
-		true
-	)
-	_content_vbox.add_child(arrow_card)
-	_mode_cards.append(arrow_card)
-	_arrow_progress_label = arrow_card.find_child("ProgressLabel", true, false) as Label
-	_arrow_progress_bar = arrow_card.find_child("ProgressBar", true, false) as ProgressBar
-
-	# --- SECONDARY CARD: CLASSIC BLOCKS ---
-	var classic_card := _build_mode_card(
-		"CLASSIC BLOCKS",
-		"A 100-level campaign of directional cube-removal puzzles.",
-		"100 LEVELS",
-		UI_PALETTE.SURFACE,
-		UI_PALETTE.SUCCESS,
-		UI_PALETTE.ACCENT,
-		Callable(self, "_on_classic_pressed"),
-		false
-	)
-	_content_vbox.add_child(classic_card)
-	_mode_cards.append(classic_card)
-	_classic_progress_label = classic_card.find_child("ProgressLabel", true, false) as Label
-	_classic_progress_bar = classic_card.find_child("ProgressBar", true, false) as ProgressBar
-
-	# --- CARD 3: DAILY CHALLENGE BANNER ---
-	var daily_card := _build_daily_card()
-	_daily_card = daily_card
-	_content_vbox.add_child(daily_card)
-
-	# --- BOTTOM CONTROLS ---
-	var bottom_row := GridContainer.new()
-	bottom_row.columns = 2
-	bottom_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	bottom_row.add_theme_constant_override("separation", 12)
-	_content_vbox.add_child(bottom_row)
-	_bottom_controls = bottom_row
-
-	_sound_button = _build_small_button("SOUND: ON", Callable(self, "_toggle_sound"))
-	bottom_row.add_child(_sound_button)
-
-	_haptics_button = _build_small_button("HAPTICS: ON", Callable(self, "_toggle_haptics"))
-	bottom_row.add_child(_haptics_button)
-
-	var rules_btn := _build_small_button("HOW TO PLAY", Callable(self, "_toggle_rules"))
-	_rules_trigger_button = rules_btn
-	bottom_row.add_child(rules_btn)
-
-	_privacy_button = _build_small_button("PRIVACY POLICY", Callable(self, "_open_privacy_policy"))
-	_privacy_button.accessibility_description = "Opens Exit Vector's privacy policy in your browser."
-	var privacy_url := str(ProjectSettings.get_setting("application/config/privacy_policy_url", "")).strip_edges()
-	_privacy_button.disabled = not privacy_url.begins_with("https://")
-	_privacy_button.tooltip_text = "Configure a public HTTPS privacy policy URL before release." if _privacy_button.disabled else "Read the Exit Vector privacy policy"
-	bottom_row.add_child(_privacy_button)
-
-	_build_rules_overlay()
-
-
-func _build_mode_card(
-	title_text: String,
-	desc_text: String,
-	badge_text: String,
-	bg_color: Color,
-	accent_color: Color,
-	badge_color: Color,
-	on_press: Callable,
-	is_primary: bool
-) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(0, 130)
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-
-	var style := StyleBoxFlat.new()
-	style.bg_color = bg_color
-	style.set_corner_radius_all(18)
-	style.set_border_width_all(2)
-	style.border_color = accent_color.darkened(0.35)
-	style.content_margin_left = 20
-	style.content_margin_right = 20
-	style.content_margin_top = 18
-	style.content_margin_bottom = 18
-	panel.add_theme_stylebox_override("panel", style)
-
-	var inner := VBoxContainer.new()
-	inner.add_theme_constant_override("separation", 8)
-	panel.add_child(inner)
-
-	# Top row: Title + Badge
-	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 8)
-	inner.add_child(top_row)
-
-	var lbl_title := Label.new()
-	lbl_title.name = "CardTitle"
-	lbl_title.text = title_text
-	lbl_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl_title.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
-	lbl_title.add_theme_font_size_override("font_size", 18)
-	top_row.add_child(lbl_title)
-
-	if not badge_text.is_empty():
-		var badge := Label.new()
-		badge.text = " " + badge_text + " "
-		badge.add_theme_color_override("font_color", UI_PALETTE.INK)
-		badge.add_theme_font_size_override("font_size", 11)
-		var badge_style := StyleBoxFlat.new()
-		badge_style.bg_color = badge_color
-		badge_style.set_corner_radius_all(6)
-		badge_style.content_margin_left = 6
-		badge_style.content_margin_right = 6
-		badge_style.content_margin_top = 2
-		badge_style.content_margin_bottom = 2
-		badge.add_theme_stylebox_override("normal", badge_style)
-		top_row.add_child(badge)
-
-	# Description
-	var lbl_desc := Label.new()
-	lbl_desc.text = desc_text
-	lbl_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl_desc.add_theme_color_override("font_color", UI_PALETTE.TEXT_SECONDARY)
-	lbl_desc.add_theme_font_size_override("font_size", 13)
-	inner.add_child(lbl_desc)
-
-	# Progress Row with Bar & Text
-	var prog_row := HBoxContainer.new()
-	prog_row.add_theme_constant_override("separation", 10)
-	prog_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	inner.add_child(prog_row)
-
-	var pbar := ProgressBar.new()
-	pbar.name = "ProgressBar"
-	pbar.show_percentage = false
-	pbar.custom_minimum_size = Vector2(0, 8)
-	pbar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-
-	var bg_bar := StyleBoxFlat.new()
-	bg_bar.bg_color = Color(UI_PALETTE.BACKGROUND, 0.55)
-	bg_bar.set_corner_radius_all(4)
-	pbar.add_theme_stylebox_override("background", bg_bar)
-
-	var fill_bar := StyleBoxFlat.new()
-	fill_bar.bg_color = accent_color
-	fill_bar.set_corner_radius_all(4)
-	pbar.add_theme_stylebox_override("fill", fill_bar)
-	prog_row.add_child(pbar)
-
-	var lbl_progress := Label.new()
-	lbl_progress.name = "ProgressLabel"
-	lbl_progress.text = ""
-	# Accent colours stay on the bars and badges; 12 px text needs the readable
-	# body colour to clear contrast on the blue card.
-	lbl_progress.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
-	lbl_progress.add_theme_font_size_override("font_size", 12)
-	prog_row.add_child(lbl_progress)
-
-	# Play CTA row
-	var action_row := HBoxContainer.new()
-	action_row.alignment = BoxContainer.ALIGNMENT_END
-	inner.add_child(action_row)
-
-	var cta := Label.new()
-	cta.text = "PLAY  ➔"
-	cta.add_theme_color_override("font_color", accent_color.lightened(0.2))
-	cta.add_theme_font_size_override("font_size", 12)
-	action_row.add_child(cta)
-
-	# Full-card click button
-	var click_button := Button.new()
-	click_button.set_anchors_preset(Control.PRESET_FULL_RECT)
-	click_button.focus_mode = Control.FOCUS_ALL
-	click_button.accessibility_name = title_text
-	click_button.accessibility_description = desc_text
-	var card_focus := StyleBoxFlat.new()
-	card_focus.bg_color = Color(0, 0, 0, 0)
-	card_focus.set_border_width_all(3)
-	card_focus.border_color = UI_PALETTE.ACCENT
-	card_focus.set_corner_radius_all(14)
-	click_button.add_theme_stylebox_override("focus", card_focus)
-	click_button.flat = true
-	click_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	click_button.pressed.connect(on_press)
-	panel.add_child(click_button)
-
-	return panel
-
-
-func _build_daily_card() -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(0, 72)
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-
-	var style := StyleBoxFlat.new()
-	style.bg_color = UI_PALETTE.SURFACE_RAISED
-	style.set_corner_radius_all(14)
-	style.set_border_width_all(1)
-	style.border_color = UI_PALETTE.TEXT_SECONDARY.darkened(0.58)
-	style.content_margin_left = 18
-	style.content_margin_right = 18
-	style.content_margin_top = 12
-	style.content_margin_bottom = 12
-	panel.add_theme_stylebox_override("panel", style)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	panel.add_child(row)
-
-	var text_col := VBoxContainer.new()
-	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text_col.add_theme_constant_override("separation", 2)
-	row.add_child(text_col)
-
-	var title := Label.new()
-	title.text = "TODAY'S DAILY ARROW HUNT"
-	title.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
-	title.add_theme_font_size_override("font_size", 14)
-	text_col.add_child(title)
-
-	_daily_status_label = Label.new()
-	_daily_status_label.text = "A calm daily challenge"
-	_daily_status_label.add_theme_color_override("font_color", UI_PALETTE.TEXT_SECONDARY)
-	_daily_status_label.add_theme_font_size_override("font_size", 12)
-	text_col.add_child(_daily_status_label)
-
-	var play_label := Label.new()
-	play_label.text = "PLAY  ➔"
-	play_label.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
-	play_label.add_theme_font_size_override("font_size", 12)
-	row.add_child(play_label)
-
-	var click := Button.new()
-	click.set_anchors_preset(Control.PRESET_FULL_RECT)
-	click.focus_mode = Control.FOCUS_ALL
-	click.accessibility_name = "Today's daily Arrow Hunt puzzle"
-	click.accessibility_description = "Opens today's UTC-seeded Arrow Hunt puzzle."
-	var daily_focus := StyleBoxFlat.new()
-	daily_focus.bg_color = Color(0, 0, 0, 0)
-	daily_focus.set_border_width_all(3)
-	daily_focus.border_color = UI_PALETTE.ACCENT
-	daily_focus.set_corner_radius_all(14)
-	click.add_theme_stylebox_override("focus", daily_focus)
-	click.flat = true
-	click.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	click.pressed.connect(Callable(self, "_on_daily_pressed"))
-	panel.add_child(click)
-
-	return panel
-
-
-func _build_small_button(label_text: String, on_press: Callable) -> Button:
-	var btn := Button.new()
-	btn.text = label_text
-	btn.custom_minimum_size = Vector2(104, TOUCH_METRICS.viewport_units_for_dp(get_viewport(), 48.0, 48.0))
-	btn.focus_mode = Control.FOCUS_ALL
-	btn.accessibility_name = label_text
-	btn.add_theme_font_size_override("font_size", 12)
-	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-
-	var style := StyleBoxFlat.new()
-	style.bg_color = UI_PALETTE.SURFACE_RAISED
-	style.set_corner_radius_all(10)
-	style.set_border_width_all(1)
-	style.border_color = UI_PALETTE.ACCENT.darkened(0.5)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	btn.add_theme_stylebox_override("normal", style)
-
-	var hover := style.duplicate() as StyleBoxFlat
-	hover.bg_color = UI_PALETTE.SURFACE.lightened(0.12)
-	hover.border_color = UI_PALETTE.ACCENT
-	btn.add_theme_stylebox_override("hover", hover)
-	var focus := style.duplicate() as StyleBoxFlat
-	focus.set_border_width_all(3)
-	focus.border_color = UI_PALETTE.ACCENT
-	btn.add_theme_stylebox_override("focus", focus)
-	btn.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
-	btn.add_theme_color_override("font_disabled_color", Color("#46557F"))
-	var disabled := style.duplicate() as StyleBoxFlat
-	disabled.bg_color = Color(0.86, 0.89, 0.96, 0.55)
-	disabled.border_color = Color(0.55, 0.60, 0.72, 0.55)
-	btn.add_theme_stylebox_override("disabled", disabled)
-
-	btn.pressed.connect(on_press)
-	return btn
-
-
-func _build_rules_overlay() -> void:
-	_rules_overlay = Control.new()
-	_rules_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_rules_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	_rules_overlay.visible = false
-	add_child(_rules_overlay)
-
-	var dim := ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(MENU_OVERLAY, 0.82)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rules_overlay.add_child(dim)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_rules_overlay.add_child(center)
-
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(340, 420)
-	var style := StyleBoxFlat.new()
-	style.bg_color = UI_PALETTE.SURFACE
-	style.set_corner_radius_all(18)
-	style.set_border_width_all(2)
-	style.border_color = UI_PALETTE.ACCENT.darkened(0.42)
-	style.content_margin_left = 22
-	style.content_margin_right = 22
-	style.content_margin_top = 22
-	style.content_margin_bottom = 22
-	panel.add_theme_stylebox_override("panel", style)
-	center.add_child(panel)
-
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 14)
-	panel.add_child(col)
-
-	var title := Label.new()
-	title.text = "HOW TO PLAY"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
-	title.add_theme_font_size_override("font_size", 20)
-	col.add_child(title)
-
-	var rules_text := Label.new()
-	rules_text.text = "• ROTATE: Drag with one finger to inspect the 3D board from any angle.\n\n• TAP: Tap a cube or arrow to slide it in its exit direction.\n\n• BLOCKED: If another piece blocks the path, the piece will bounce back safely.\n\n• FREE: If the path is clear to the boundary, the piece escapes and is removed.\n\n• WIN: Clear all pieces to solve the level!"
-	rules_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rules_text.add_theme_color_override("font_color", UI_PALETTE.TEXT_SECONDARY)
-	rules_text.add_theme_font_size_override("font_size", 13)
-	col.add_child(rules_text)
-
-	var close_btn := Button.new()
-	_rules_close_button = close_btn
-	close_btn.text = "GOT IT"
-	close_btn.custom_minimum_size = Vector2(0, 44)
-	close_btn.focus_mode = Control.FOCUS_ALL
-	var btn_style := StyleBoxFlat.new()
-	btn_style.bg_color = UI_PALETTE.ACCENT
-	btn_style.set_corner_radius_all(10)
-	close_btn.add_theme_stylebox_override("normal", btn_style)
-	var close_focus := btn_style.duplicate() as StyleBoxFlat
-	close_focus.set_border_width_all(3)
-	close_focus.border_color = UI_PALETTE.INK
-	close_btn.add_theme_stylebox_override("focus", close_focus)
-	close_btn.add_theme_color_override("font_color", UI_PALETTE.INK)
-	close_btn.pressed.connect(_close_rules)
-	col.add_child(close_btn)
-
-
-func _toggle_rules() -> void:
-	if _rules_overlay != null:
-		_rules_overlay.visible = not _rules_overlay.visible
-		if _rules_overlay.visible and _rules_close_button != null:
-			_rules_close_button.grab_focus()
-		elif _rules_trigger_button != null:
-			_rules_trigger_button.grab_focus()
-
-
-func _close_rules() -> void:
-	if _rules_overlay != null:
-		_rules_overlay.visible = false
-	if _rules_trigger_button != null:
-		_rules_trigger_button.grab_focus()
-
-
-func _update_labels() -> void:
-	var progress := SaveManager.load_progress()
-	var highest_unlocked := int(progress.get("highest_unlocked", 0))
-	var arrow_unlocked := int(progress.get("arrow_hunt_unlocked_level", 0))
-	var arrow_stars := int(progress.get("arrow_hunt_total_stars", 0))
-	var sound_enabled := bool(progress.get("sound_enabled", true))
-	var haptics_enabled := bool(progress.get("haptics_enabled", true))
+	var hero := _create_hero()
+	_home_content.add_child(hero)
+	var active_run := SaveManager.load_arrow_hunt_run()
+	var level_index := int(active_run.get("level_index", _progress.get("arrow_hunt_unlocked_level", 0)))
+	var action_text := "RESUME · LEVEL %d" % (level_index + 1) if not active_run.is_empty() else "PLAY · LEVEL %d" % (int(_progress.get("arrow_hunt_unlocked_level", 0)) + 1)
+	var play := UI.button(action_text, &"PrimaryButton", Callable(self, "_open_arrow_hunt"), Vector2(0, 112))
+	play.name = "PlayArrowHuntButton"
+	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_home_content.add_child(play)
+	var cards := GridContainer.new()
+	_home_cards = cards
+	cards.columns = 2 if get_viewport().get_visible_rect().size.x >= 560.0 else 1
+	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards.add_theme_constant_override("h_separation", 16)
+	cards.add_theme_constant_override("v_separation", 16)
+	_home_content.add_child(cards)
 	var daily_done := SaveManager.is_daily_complete_today()
-	var daily_streak := int(progress.get("daily_streak", 0))
-
-	if _stats_summary_label != null:
-		_stats_summary_label.text = "Classic: %d/100  ·  Arrow Hunt: Level %d  ·  ★ %d Stars" % [
-			highest_unlocked + 1,
-			arrow_unlocked + 1,
-			arrow_stars
-		]
-
-	if _classic_progress_label != null:
-		if highest_unlocked >= 99:
-			_classic_progress_label.text = "All 100 Levels Completed!"
-		else:
-			_classic_progress_label.text = "Level %d of 100" % (highest_unlocked + 1)
-	if _classic_progress_bar != null:
-		_classic_progress_bar.max_value = 100.0
-		_classic_progress_bar.value = float(highest_unlocked + 1)
-
-	if _arrow_progress_label != null:
-		if bool(progress.get("arrow_hunt_last_clear_was_zen", false)):
-			_arrow_progress_label.text = "Play Challenge to earn up to 3 ★"
-		else:
-			_arrow_progress_label.text = "Level %d · ★ %d" % [arrow_unlocked + 1, arrow_stars]
-	if _arrow_progress_bar != null:
-		_arrow_progress_bar.max_value = 100.0
-		_arrow_progress_bar.value = float(posmod(arrow_unlocked, 100) + 1)
-
-	if _daily_status_label != null:
-		if daily_done:
-			_daily_status_label.text = "Completed Today ✓  ·  %d-day streak" % daily_streak
-			_daily_status_label.add_theme_color_override("font_color", UI_PALETTE.SUCCESS)
-		else:
-			_daily_status_label.text = "UTC daily · %d-day streak · Tap to play" % daily_streak
-			_daily_status_label.add_theme_color_override("font_color", UI_PALETTE.ACCENT)
-
-	if _sound_button != null:
-		_sound_button.text = "SOUND: %s" % ("ON" if sound_enabled else "OFF")
-		_sound_button.accessibility_name = _sound_button.text
-	if _haptics_button != null:
-		_haptics_button.text = "HAPTICS: %s" % ("ON" if haptics_enabled else "OFF")
-		_haptics_button.accessibility_name = _haptics_button.text
+	var streak := int(_progress.get("daily_streak", 0))
+	var daily_copy := "Done today ✓" if daily_done else ("Start a daily streak" if streak <= 0 else "%d day streak · New at 00:00 UTC" % streak)
+	cards.add_child(_info_button("Daily puzzle", daily_copy, P.BUTTER, P.BUTTER_EDGE, Callable(self, "_open_daily"), "DailyPuzzleButton"))
+	var unlocked := int(_progress.get("arrow_hunt_unlocked_level", 0)) + 1
+	cards.add_child(_info_button("Level map", "%d of %d shapes unlocked" % [unlocked, SaveManager.ARROW_HUNT_LEVEL_COUNT], P.SKY, P.SKY_EDGE, Callable(self, "_open_level_map"), "ArrowHuntMapButton"))
+	var nav := HBoxContainer.new()
+	nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav.add_theme_constant_override("separation", 4 if get_viewport().get_visible_rect().size.x < 560.0 else 18)
+	_home_content.add_child(nav)
+	nav.add_child(_nav_button("▦", "Classic", Callable(self, "_open_classic")))
+	nav.add_child(_nav_button("▤", "Journal", Callable(self, "_open_journal")))
+	nav.add_child(_nav_button("◉", "Skins", Callable(self, "_open_skins")))
+	_home_content.add_child(_mode_picker())
 
 
-func _toggle_sound() -> void:
-	var progress := SaveManager.load_progress()
-	var new_val := not bool(progress.get("sound_enabled", true))
-	SaveManager.save_setting(SaveManager.KEY_SOUND, new_val)
-	_update_labels()
+func _create_hero() -> Control:
+	var container := SubViewportContainer.new()
+	container.name = "HeroPreview"
+	container.custom_minimum_size = Vector2(0, clampf(258.0 * _ui_scale(), 160.0, 420.0))
+	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	container.stretch = true
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(520, 360)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.transparent_bg = true
+	container.add_child(viewport)
+	var world := Node3D.new()
+	world.name = "World"
+	viewport.add_child(world)
+	_hero_rig = Node3D.new()
+	_hero_rig.name = "ToyCube"
+	world.add_child(_hero_rig)
+	var cube := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(2.3, 2.3, 2.3)
+	cube.mesh = box
+	cube.material_override = _material(P.CORAL)
+	_hero_rig.add_child(cube)
+	_add_hero_face(_hero_rig, Vector3(0, 1.16, 0), Vector2(2.25, 2.25), P.BUTTER, Vector3(-PI * 0.5, 0, 0), "→")
+	_add_hero_face(_hero_rig, Vector3(0, 0, 1.16), Vector2(2.25, 2.25), P.MINT, Vector3.ZERO, "↑")
+	_add_hero_face(_hero_rig, Vector3(1.16, 0, 0), Vector2(2.25, 2.25), P.CORAL, Vector3(0, PI * 0.5, 0), "↗")
+	var shadow := MeshInstance3D.new()
+	var shadow_mesh := CylinderMesh.new()
+	shadow_mesh.top_radius = 1.55
+	shadow_mesh.bottom_radius = 1.55
+	shadow_mesh.height = 0.035
+	shadow.mesh = shadow_mesh
+	shadow.position = Vector3(0, -1.65, 0)
+	shadow.material_override = _material(P.EDGE_SOFT)
+	_hero_rig.add_child(shadow)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-45, -30, 0)
+	light.light_color = Color.WHITE
+	light.light_energy = 1.0
+	world.add_child(light)
+	var camera := Camera3D.new()
+	camera.position = Vector3(4.6, 3.8, 6.4)
+	camera.fov = 38.0
+	camera.current = true
+	world.add_child(camera)
+	camera.look_at_from_position(camera.position, Vector3.ZERO, Vector3.UP)
+	return container
 
 
-func _toggle_haptics() -> void:
-	var progress := SaveManager.load_progress()
-	var new_val := not bool(progress.get("haptics_enabled", true))
-	SaveManager.save_setting(SaveManager.KEY_HAPTICS, new_val)
-	_update_labels()
+func _add_hero_face(parent: Node3D, position: Vector3, size: Vector2, color: Color, rotation: Vector3, arrow: String) -> void:
+	var face := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = size
+	face.mesh = quad
+	face.material_override = _material(color)
+	face.position = position
+	face.rotation = rotation
+	parent.add_child(face)
+	var glyph := Label3D.new()
+	glyph.text = arrow
+	glyph.font = UI.font(700)
+	glyph.font_size = 92
+	glyph.pixel_size = 0.008
+	glyph.modulate = Color.WHITE
+	glyph.position = position + face.basis.z * 0.04
+	glyph.rotation = rotation
+	glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	glyph.no_depth_test = true
+	parent.add_child(glyph)
 
 
-func _open_privacy_policy() -> void:
-	var policy_url := str(ProjectSettings.get_setting("application/config/privacy_policy_url", "")).strip_edges()
-	if policy_url.begins_with("https://"):
-		OS.shell_open(policy_url)
+func _material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.85
+	material.metallic = 0.0
+	return material
 
 
-func _on_classic_pressed() -> void:
-	SaveManager.pending_launch_mode = ""
-	get_tree().change_scene_to_file("res://scenes/main.tscn")
+func _info_button(title: String, copy: String, fill: Color, edge: Color, action: Callable, node_name: String) -> Button:
+	var button := UI.button("", &"Tile", action, Vector2(0, maxf(P.TOUCH_TARGET, 164.0 * _ui_scale())))
+	button.name = node_name
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_stylebox_override("normal", UI.block_style(fill, edge, P.RADIUS_CARD, P.EDGE_CARD))
+	button.add_theme_stylebox_override("hover", UI.block_style(fill.lightened(0.035), edge, P.RADIUS_CARD, P.EDGE_CARD))
+	button.add_theme_stylebox_override("pressed", UI.block_style(fill.darkened(0.025), edge, P.RADIUS_CARD, P.EDGE_PRESSED, 7))
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 4)
+	var label := UI.heading(title, P.SIZE_H2)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(label)
+	var detail := UI.meta(copy)
+	detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	detail.add_theme_font_size_override("font_size", P.SIZE_META)
+	column.add_child(detail)
+	button.add_child(column)
+	button.accessibility_name = "%s. %s" % [title, copy]
+	return button
 
 
-func _on_arrow_hunt_pressed() -> void:
-	get_tree().change_scene_to_file("res://scenes/arrow_hunt.tscn")
+func _nav_button(icon: String, label: String, action: Callable) -> Control:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 4)
+	var button := UI.button(icon, &"IconButton", action, Vector2(P.TOUCH_TARGET, P.TOUCH_TARGET))
+	button.name = "Nav%sButton" % label
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.accessibility_name = "Open %s" % label
+	button.add_theme_font_size_override("font_size", P.SIZE_H2)
+	column.add_child(button)
+	var title := UI.heading(label, P.SIZE_META)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(title)
+	return column
 
 
-func _on_daily_pressed() -> void:
+func _mode_picker() -> Control:
+	var well := PanelContainer.new()
+	well.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var style := StyleBoxFlat.new()
+	style.bg_color = P.SURFACE_SUNK
+	style.set_corner_radius_all(P.RADIUS_PILL)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	well.add_theme_stylebox_override("panel", style)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	well.add_child(row)
+	var zen := UI.button("ZEN", &"SecondaryButton", Callable(self, "_select_zen"), Vector2(170, P.TOUCH_TARGET))
+	zen.name = "ZenModeButton"
+	var challenge := UI.button("CHALLENGE", &"SecondaryButton", Callable(self, "_select_challenge"), Vector2(170, P.TOUCH_TARGET))
+	challenge.name = "ChallengeModeButton"
+	row.add_child(zen)
+	row.add_child(challenge)
+	var zen_on := bool(_progress.get("arrow_hunt_zen_mode", true))
+	var viewport_width := get_viewport().get_visible_rect().size.x
+	var segment_width := minf(170.0, maxf(110.0, (viewport_width - 80.0) * 0.5))
+	zen.custom_minimum_size.x = segment_width
+	challenge.custom_minimum_size.x = segment_width
+	zen.add_theme_stylebox_override("normal", UI.block_style(P.SURFACE if zen_on else P.SURFACE_SUNK, P.BORDER if zen_on else P.EDGE_SOFT, P.RADIUS_PILL, P.EDGE_CARD))
+	challenge.add_theme_stylebox_override("normal", UI.block_style(P.SKY if not zen_on else P.SURFACE_SUNK, P.SKY_EDGE if not zen_on else P.EDGE_SOFT, P.RADIUS_PILL, P.EDGE_CARD))
+	return well
+
+
+func _select_zen() -> void:
+	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, true)
+	_progress = SaveManager.load_progress()
+	_rebuild_home()
+
+
+func _select_challenge() -> void:
+	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, false)
+	_progress = SaveManager.load_progress()
+	_rebuild_home()
+
+
+func _rebuild_home() -> void:
+	for child in _home_content.get_children():
+		child.queue_free()
+	_build_home()
+
+
+func _build_page(title: String) -> VBoxContainer:
+	if _page != null:
+		_page.queue_free()
+	_page = Control.new()
+	_page.name = "Page_%s" % title.replace(" ", "")
+	_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_page.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_page)
+	_header.visible = false
+	_home_scroll.visible = false
+	var page_header := HBoxContainer.new()
+	page_header.anchor_left = 0.05
+	page_header.anchor_top = 0.015
+	page_header.anchor_right = 0.95
+	page_header.offset_bottom = 94
+	page_header.add_theme_constant_override("separation", 10)
+	_page.add_child(page_header)
+	var back := UI.button("‹", &"IconButton", Callable(self, "_close_page"))
+	back.accessibility_name = "Back to home"
+	page_header.add_child(back)
+	var page_title := UI.heading(title, P.SIZE_H1, P.CORAL)
+	page_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page_header.add_child(page_title)
+	var star_width := minf(150.0, maxf(110.0, get_viewport().get_visible_rect().size.x * 0.34))
+	var stars := UI.button("★ %d" % int(_progress.get("arrow_hunt_total_stars", 0)), &"HudPill", Callable(), Vector2(star_width, P.TOUCH_TARGET))
+	stars.accessibility_name = "Total stars: %d" % int(_progress.get("arrow_hunt_total_stars", 0))
+	page_header.add_child(stars)
+	var scroll := ScrollContainer.new()
+	scroll.name = "PageScroll"
+	scroll.anchor_left = 0.04
+	scroll.anchor_top = 0.105
+	scroll.anchor_right = 0.96
+	scroll.anchor_bottom = 0.99
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_page.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.name = "Content"
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 18)
+	scroll.add_child(content)
+	call_deferred("_apply_page_scale")
+	return content
+
+
+func _close_page() -> void:
+	if _page != null:
+		_page.queue_free()
+		_page = null
+	_header.visible = true
+	_home_scroll.visible = true
+	_progress = SaveManager.load_progress()
+	_reduced_motion = bool(_progress.get("reduced_motion_enabled", false))
+	_rebuild_home()
+
+
+func _open_daily() -> void:
+	var content := _build_page("Daily puzzle")
+	var date_key := PLAYER_RECORDS.current_date_key()
+	var daily_level := ARROW_GENERATOR.build_daily_level(date_key)
+	var date := Time.get_datetime_dict_from_system(true)
+	var date_string := "%s, %s %d" % [WEEKDAYS[int(date.weekday) % WEEKDAYS.size()], MONTHS[int(date.month) - 1], int(date.day)]
+	content.add_child(UI.meta(date_string))
+	content.add_child(_colored_info_card(daily_level.shape.display_name, "%d arrows · Today’s fixed puzzle" % daily_level.arrows.size(), P.BUTTER, P.BUTTER_EDGE))
+	var streak := int(_progress.get("daily_streak", 0))
+	content.add_child(UI.heading("🔥 %d day streak" % streak, P.SIZE_H2))
+	var dots := HBoxContainer.new()
+	dots.alignment = BoxContainer.ALIGNMENT_CENTER
+	dots.add_theme_constant_override("separation", 12)
+	for day_index in 7:
+		var bead := PanelContainer.new()
+		var bead_side := minf(54.0, maxf(28.0, (get_viewport().get_visible_rect().size.x * 0.92 - 48.0) / 7.0))
+		bead.custom_minimum_size = Vector2(bead_side, bead_side)
+		var color := P.CORAL if day_index >= maxi(0, 7 - mini(7, streak)) else P.SURFACE_SUNK
+		bead.add_theme_stylebox_override("panel", UI.block_style(color, P.CORAL_EDGE if color == P.CORAL else P.EDGE_SOFT, P.RADIUS_PILL, P.EDGE_CARD))
+		dots.add_child(bead)
+	content.add_child(dots)
+	var done := SaveManager.is_daily_complete_today()
+	var play := UI.button("DONE TODAY ✓" if done else "PLAY TODAY", &"PrimaryButton", Callable(self, "_play_daily"), Vector2(0, 112))
+	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(play)
+	content.add_child(UI.meta("Next puzzle in %s · Daily seeds use UTC" % _until_midnight_utc()))
+	var stats := SaveManager.player_stats()
+	content.add_child(_colored_info_card("Daily puzzles played", str(stats.get("daily_clears", 0)), P.SKY, P.SKY_EDGE))
+
+
+func _play_daily() -> void:
 	SaveManager.pending_launch_mode = "daily_arrow_hunt"
 	get_tree().change_scene_to_file("res://scenes/arrow_hunt.tscn")
 
 
-func _on_viewport_size_changed() -> void:
-	var vp_size := get_viewport().get_visible_rect().size
-	if vp_size.x <= 0 or vp_size.y <= 0:
+func _open_level_map() -> void:
+	var content := _build_page("Level map")
+	var unlocked := int(_progress.get("arrow_hunt_unlocked_level", 0))
+	var stars: Array = _progress.get("arrow_hunt_stars", [])
+	var banner := _colored_info_card("Arrow Hunt", "%d / %d shapes unlocked" % [unlocked + 1, SaveManager.ARROW_HUNT_LEVEL_COUNT], P.SKY, P.SKY_EDGE)
+	content.add_child(banner)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(grid)
+	var first_visible := maxi(0, unlocked - 8)
+	for index in range(first_visible, SaveManager.ARROW_HUNT_LEVEL_COUNT):
+		var level := ARROW_GENERATOR.build_level(index)
+		var is_locked := index > unlocked
+		var is_current := index == unlocked
+		var kind: StringName = &"TileLocked" if is_locked else (&"TileCurrent" if is_current else &"Tile")
+		var tile := UI.button("", kind, Callable(self, "_start_arrow_level").bind(index), Vector2(0, maxf(P.TOUCH_TARGET, 150.0 * _ui_scale())))
+		tile.disabled = is_locked
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cell := VBoxContainer.new()
+		cell.alignment = BoxContainer.ALIGNMENT_CENTER
+		cell.add_theme_constant_override("separation", 0)
+		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var shape_icon := UI.heading(level.shape.display_name.left(1), P.SIZE_H2, P.SKY if not is_current else Color.WHITE)
+		shape_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		shape_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(shape_icon)
+		var number := UI.heading(str(index + 1), P.SIZE_H2, Color.WHITE if is_current else P.INK)
+		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(number)
+		var star_count := int(stars[index]) if index < stars.size() else 0
+		var rating := UI.meta("★".repeat(star_count) + "☆".repeat(3 - star_count))
+		rating.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rating.add_theme_color_override("font_color", P.STAR if not is_current else Color.WHITE)
+		rating.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(rating)
+		tile.add_child(cell)
+		tile.accessibility_name = ("Locked level" if is_locked else "Level %d, %s, %d stars" % [index + 1, level.shape.display_name, star_count])
+		grid.add_child(tile)
+
+
+func _start_arrow_level(index: int) -> void:
+	SaveManager.pending_arrow_hunt_level = index
+	get_tree().change_scene_to_file("res://scenes/arrow_hunt.tscn")
+
+
+func _open_classic() -> void:
+	_chapter_index = clampi(int(_progress.get("current_level", 0)) / 25, 0, 3)
+	_build_classic_page()
+
+
+func _build_classic_page() -> void:
+	var content := _build_page("Classic")
+	var highest := int(_progress.get("highest_unlocked", 0))
+	var current := int(_progress.get("current_level", 0))
+	content.add_child(UI.meta("%d / %d levels open" % [highest + 1, LevelCatalog.get_level_count()]))
+	var tabs := GridContainer.new()
+	tabs.columns = 4
+	tabs.add_theme_constant_override("h_separation", 6)
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(tabs)
+	for index in 4:
+		var kind: StringName = &"TileCurrent" if index == _chapter_index else &"SecondaryButton"
+		var tab := UI.button(CHAPTERS[index], kind, Callable(self, "_select_chapter").bind(index), Vector2(0, P.TOUCH_TARGET))
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tabs.add_child(tab)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 16)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(grid)
+	var first_level := _chapter_index * 25
+	for index in range(first_level, mini(first_level + 25, LevelCatalog.get_level_count())):
+		var locked := index > highest
+		var active := index == current
+		var kind: StringName = &"TileLocked" if locked else (&"TileCurrent" if active else &"Tile")
+		var level_button := UI.button(str(index + 1), kind, Callable(self, "_start_classic_level").bind(index), Vector2(0, maxf(P.TOUCH_TARGET, 104.0 * _ui_scale())))
+		level_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		level_button.disabled = locked
+		level_button.accessibility_name = "Locked level %d" % (index + 1) if locked else "Play level %d" % (index + 1)
+		grid.add_child(level_button)
+	content.add_child(UI.meta("Chapter stars are not stored by the current campaign save."))
+
+
+func _select_chapter(index: int) -> void:
+	_chapter_index = index
+	_build_classic_page()
+
+
+func _start_classic_level(index: int) -> void:
+	SaveManager.pending_campaign_level = index
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
+func _open_journal() -> void:
+	var content := _build_page("Journal")
+	var stats := SaveManager.player_stats()
+	var metrics := GridContainer.new()
+	metrics.columns = 2
+	metrics.add_theme_constant_override("h_separation", 16)
+	metrics.add_theme_constant_override("v_separation", 16)
+	content.add_child(metrics)
+	metrics.add_child(_metric_tile(str(_progress.get("arrow_hunt_total_stars", 0)), "Arrow Hunt stars", P.CORAL, Color.WHITE))
+	metrics.add_child(_metric_tile(str(stats.get("unique_campaign_clears", 0)), "Classic levels cleared", P.BUTTER, P.INK))
+	metrics.add_child(_metric_tile(str(stats.get("daily_streak", 0)), "Daily streak", P.MINT, P.INK))
+	metrics.add_child(_metric_tile(str(stats.get("daily_arrows_removed", 0)), "Daily arrows removed", P.SKY, P.INK))
+	content.add_child(UI.heading("Modes", P.SIZE_H2))
+	var arrow_unlocked := int(_progress.get("arrow_hunt_unlocked_level", 0)) + 1
+	content.add_child(_progress_card("Arrow Hunt", arrow_unlocked, SaveManager.ARROW_HUNT_LEVEL_COUNT, P.CORAL))
+	content.add_child(_progress_card("Classic", int(stats.get("unique_campaign_clears", 0)), LevelCatalog.get_level_count(), P.MINT))
+	content.add_child(_progress_card("Daily", int(stats.get("daily_clears", 0)), 30, P.SKY))
+	content.add_child(UI.heading("Milestones", P.SIZE_H2))
+	var unlocked_ids: Array = stats.get("achievements", [])
+	for achievement in PLAYER_RECORDS.ACHIEVEMENTS:
+		var unlocked := unlocked_ids.has(str(achievement.id))
+		var line := HBoxContainer.new()
+		line.add_child(UI.heading("◆" if unlocked else "○", P.SIZE_H2, P.STAR if unlocked else P.MUTED))
+		var label := VBoxContainer.new()
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.add_child(UI.heading(str(achievement.title), P.SIZE_META))
+		label.add_child(UI.meta(str(achievement.description) if unlocked else "Locked"))
+		line.add_child(label)
+		content.add_child(_wrap_card(line))
+	if int(stats.get("total_clears", 0)) == 0 and int(stats.get("daily_clears", 0)) == 0:
+		content.add_child(UI.meta("Your journal begins with your first clear. Progress stays on this device."))
+
+
+func _metric_tile(value: String, caption: String, fill: Color, text_color: Color) -> PanelContainer:
+	var tile := UI.panel(fill, _edge_for(fill), P.RADIUS_CARD, false)
+	tile.custom_minimum_size = Vector2(0, 150)
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(UI.heading(value, P.SIZE_H1, text_color))
+	column.add_child(UI.meta(caption))
+	tile.add_child(column)
+	return tile
+
+
+func _progress_card(title: String, value: int, total: int, fill: Color) -> PanelContainer:
+	var card := UI.panel()
+	var column := VBoxContainer.new()
+	var row := HBoxContainer.new()
+	row.add_child(UI.heading(title, P.SIZE_H2))
+	var count := UI.meta("%d / %d" % [mini(value, total), total])
+	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(count)
+	column.add_child(row)
+	var bar := ProgressBar.new()
+	bar.min_value = 0
+	bar.max_value = maxi(1, total)
+	bar.value = clampi(value, 0, total)
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 28
+	bar.add_theme_stylebox_override("background", UI.track_style(P.SURFACE_SUNK))
+	bar.add_theme_stylebox_override("fill", UI.track_style(fill))
+	column.add_child(bar)
+	card.add_child(column)
+	return card
+
+
+func _open_skins() -> void:
+	var content := _build_page("Skins")
+	var preview := _metric_tile("→  ↑  ↗", SKIN_NAMES[_skin_selected], SKIN_COLORS[_skin_selected], Color.WHITE if _skin_selected == 2 else P.INK)
+	preview.custom_minimum_size.y = 190
+	content.add_child(preview)
+	var grid := GridContainer.new()
+	grid.name = "SkinGrid"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(grid)
+	var unlocks: Array[int] = SaveManager.ARROW_HUNT_SKIN_UNLOCKS
+	for index in SKIN_NAMES.size():
+		var locked := int(_progress.get("arrow_hunt_total_stars", 0)) < unlocks[index]
+		var action := Callable(self, "_select_skin").bind(index)
+		var card := UI.button("", &"Tile", action, Vector2(0, 150))
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.disabled = locked
+		var face := UI.block_style(SKIN_COLORS[index], _edge_for(SKIN_COLORS[index]), P.RADIUS_CARD, P.EDGE_CARD)
+		card.add_theme_stylebox_override("normal", face)
+		var stack := VBoxContainer.new()
+		stack.alignment = BoxContainer.ALIGNMENT_CENTER
+		stack.add_child(UI.heading("● ● ●", P.SIZE_H2, Color.WHITE if SKIN_COLORS[index] == P.CORAL else P.INK))
+		stack.add_child(UI.heading(SKIN_NAMES[index], P.SIZE_H2, Color.WHITE if SKIN_COLORS[index] == P.CORAL else P.INK))
+		var note := "EQUIPPED" if index == _skin_selected else ("★ %d" % unlocks[index] if locked else "SELECT")
+		stack.add_child(UI.meta(note))
+		card.add_child(stack)
+		card.accessibility_name = "%s palette. %s" % [SKIN_NAMES[index], note]
+		grid.add_child(card)
+	var equip := UI.button("EQUIP SELECTED", &"PrimaryButton", Callable(self, "_select_skin").bind(_skin_selected), Vector2(0, 112))
+	equip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(equip)
+	content.add_child(UI.meta("Unlocks use the existing star thresholds. No separate skin currency is used."))
+
+
+func _select_skin(index: int) -> void:
+	if SaveManager.set_arrow_hunt_skin(index):
+		_skin_selected = index
+		_progress = SaveManager.load_progress()
+		_open_skins()
+
+
+func _open_settings() -> void:
+	var content := _build_page("Settings")
+	content.add_child(UI.heading("Sound", P.SIZE_H2))
+	var volume_card := UI.panel()
+	var volume_column := VBoxContainer.new()
+	volume_column.add_child(UI.heading("Master volume", P.SIZE_META))
+	var volume := HSlider.new()
+	volume.min_value = 0
+	volume.max_value = 100
+	volume.step = 1
+	volume.value = float(_progress.get("master_volume", SaveManager.DEFAULT_MASTER_VOLUME)) * 100.0
+	volume.custom_minimum_size = Vector2(0, P.LARGE_TOUCH_TARGET)
+	volume.value_changed.connect(func(value: float) -> void:
+		SaveManager.save_setting(SaveManager.KEY_MASTER_VOLUME, value / 100.0)
+	)
+	volume_column.add_child(volume)
+	volume_card.add_child(volume_column)
+	content.add_child(volume_card)
+	content.add_child(UI.heading("Feel", P.SIZE_H2))
+	_add_toggle_card(content, "Sound effects", "sound_enabled", true)
+	_add_toggle_card(content, "Haptics", "haptics_enabled", true)
+	content.add_child(UI.heading("Accessibility", P.SIZE_H2))
+	_add_toggle_card(content, "High-contrast Classic palette", "high_contrast_palette_enabled", false)
+	_add_toggle_card(content, "Larger text", "large_text_enabled", false)
+	_add_toggle_card(content, "Reduce motion", "reduced_motion_enabled", false)
+	content.add_child(UI.heading("Game", P.SIZE_H2))
+	var mode_card := UI.panel()
+	var mode_column := VBoxContainer.new()
+	mode_column.add_child(UI.heading("Default Arrow Hunt mode", P.SIZE_META))
+	var mode_row := HBoxContainer.new()
+	mode_row.add_child(UI.button("ZEN", &"SecondaryButton", Callable(self, "_set_default_mode").bind(true), Vector2(0, P.LARGE_TOUCH_TARGET)))
+	mode_row.add_child(UI.button("CHALLENGE", &"SecondaryButton", Callable(self, "_set_default_mode").bind(false), Vector2(0, P.LARGE_TOUCH_TARGET)))
+	mode_column.add_child(mode_row)
+	mode_card.add_child(mode_column)
+	content.add_child(mode_card)
+	content.add_child(UI.heading("About", P.SIZE_H2))
+	var privacy_url := str(ProjectSettings.get_setting("application/config/privacy_policy_url", "")).strip_edges()
+	if privacy_url.begins_with("https://"):
+		var privacy := UI.button("Privacy policy", &"SecondaryButton", Callable(self, "_open_privacy_policy"), Vector2(0, P.LARGE_TOUCH_TARGET))
+		privacy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		content.add_child(privacy)
+	var version := _export_version()
+	content.add_child(UI.meta("Version %s" % version))
+
+
+func _add_toggle_card(parent: Control, label: String, key: String, default_value: bool) -> void:
+	var card := UI.panel()
+	var row := HBoxContainer.new()
+	row.add_child(UI.heading(label, P.SIZE_META))
+	var toggle := UI.button("", &"ChipButton", Callable(), Vector2(144, P.LARGE_TOUCH_TARGET))
+	toggle.accessibility_name = label
+	toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var state := bool(_progress.get(key, default_value))
+	toggle.text = "ON" if state else "OFF"
+	toggle.pressed.connect(func() -> void:
+		SaveManager.save_setting(key, not state)
+		_progress = SaveManager.load_progress()
+		_open_settings()
+	)
+	row.add_child(toggle)
+	card.add_child(row)
+	parent.add_child(card)
+
+
+func _set_default_mode(zen: bool) -> void:
+	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, zen)
+	_progress = SaveManager.load_progress()
+	_open_settings()
+
+
+func _open_privacy_policy() -> void:
+	var url := str(ProjectSettings.get_setting("application/config/privacy_policy_url", "")).strip_edges()
+	if url.begins_with("https://"):
+		OS.shell_open(url)
+
+
+func _export_version() -> String:
+	var config := ConfigFile.new()
+	if config.load("res://export_presets.cfg") == OK:
+		for section in config.get_sections():
+			if section.begins_with("preset.") and not section.ends_with(".options") and str(config.get_value(section, "platform", "")) == "Android":
+				var version: Variant = config.get_value(section + ".options", "version/name", "")
+				if not str(version).is_empty():
+					return str(version)
+	return "Development"
+
+
+func _colored_info_card(title: String, detail: String, fill: Color, edge: Color) -> PanelContainer:
+	var card := UI.panel(fill, edge, P.RADIUS_CARD, true)
+	var column := VBoxContainer.new()
+	column.add_child(UI.heading(title, P.SIZE_H2, P.INK))
+	column.add_child(UI.meta(detail))
+	card.add_child(column)
+	return card
+
+
+func _wrap_card(child: Control) -> PanelContainer:
+	var card := UI.panel()
+	card.add_child(child)
+	return card
+
+
+func _edge_for(color: Color) -> Color:
+	if color == P.CORAL: return P.CORAL_EDGE
+	if color == P.MINT: return P.MINT_EDGE
+	if color == P.BUTTER: return P.BUTTER_EDGE
+	if color == P.SKY: return P.SKY_EDGE
+	return P.BORDER
+
+
+func _until_midnight_utc() -> String:
+	var now := int(Time.get_unix_time_from_system())
+	var seconds_left := posmod(86400 - posmod(now, 86400), 86400)
+	return "%dh %02dm" % [int(seconds_left / 3600), int((seconds_left % 3600) / 60)]
+
+
+func _open_arrow_hunt() -> void:
+	SaveManager.pending_arrow_hunt_level = -1
+	get_tree().change_scene_to_file("res://scenes/arrow_hunt.tscn")
+
+
+func _on_viewport_changed() -> void:
+	if _header == null or _home_scroll == null:
 		return
-	if _scroll_container != null:
-		var is_landscape := vp_size.x > vp_size.y
-		var safe_insets := TOUCH_METRICS.safe_area_insets(get_viewport())
-		var compact := vp_size.y < 720.0
-		var side_margin := maxf(minf(20.0 if not compact else 16.0, vp_size.x * 0.05), maxf(safe_insets.x, safe_insets.z))
-		var vertical_margin := maxf(minf(32.0 if not compact else 14.0, vp_size.y * 0.05), maxf(safe_insets.y, safe_insets.w))
-		if _menu_margin != null:
-			_menu_margin.add_theme_constant_override("margin_left", int(side_margin))
-			_menu_margin.add_theme_constant_override("margin_right", int(side_margin))
-			_menu_margin.add_theme_constant_override("margin_top", int(vertical_margin))
-			_menu_margin.add_theme_constant_override("margin_bottom", int(vertical_margin))
-		# Short phones need the menu cards and gaps to give way so the bottom
-		# controls are not pushed below the first screen.
-		if _content_vbox != null:
-			_content_vbox.add_theme_constant_override("separation", 8 if compact else 18)
-		for card in _mode_cards:
-			card.custom_minimum_size.y = 96.0 if compact else 130.0
-		if _daily_card != null:
-			_daily_card.custom_minimum_size.y = 64.0 if compact else 72.0
-		if _bottom_controls != null:
-			_bottom_controls.add_theme_constant_override("separation", 8 if compact else 12)
-			_bottom_controls.columns = 4 if is_landscape and vp_size.x >= 640.0 else 2
-			var column_count := _bottom_controls.columns
-			var button_width := maxf(44.0, minf(104.0, (vp_size.x - side_margin * 2.0 - 12.0 * float(column_count - 1)) / float(column_count)))
-			for child in _bottom_controls.get_children():
-				if child is Button:
-					(child as Button).custom_minimum_size.x = button_width
-		if is_landscape:
-			_scroll_container.custom_minimum_size = Vector2(maxf(0.0, minf(vp_size.x - side_margin * 2.0, 760.0)), 0)
-		else:
-			_scroll_container.custom_minimum_size = Vector2(0, 0)
+	var size := get_viewport().get_visible_rect().size
+	UI.apply_scale(self, _ui_scale())
+	if _home_cards != null:
+		_home_cards.columns = 2 if size.x >= 560.0 else 1
+	var safe := TOUCH_METRICS.safe_area_insets(get_viewport())
+	_header.offset_top = safe.y
+	_header.offset_right = -safe.z
+	_home_scroll.offset_left = maxf(0, safe.x)
+	_home_scroll.offset_right = -maxf(0, safe.z)
+	_home_scroll.offset_top = maxf(size.y * 0.105, safe.y + P.TOUCH_TARGET + 8)
+	_home_scroll.offset_bottom = -maxf(0, safe.w)
+	_home_content.add_theme_constant_override("separation", 10 if size.y < 760 else 14)
+	if _page != null:
+		var page_scroll := _page.find_child("PageScroll", true, false) as ScrollContainer
+		if page_scroll != null:
+			page_scroll.offset_left = maxf(0, safe.x)
+			page_scroll.offset_right = -maxf(0, safe.z)
+			page_scroll.offset_top = maxf(size.y * 0.105, safe.y + P.TOUCH_TARGET + 8)
+			page_scroll.offset_bottom = -maxf(0, safe.w)
+			UI.apply_scale(_page, _ui_scale())
 
 
-func _apply_large_text(node: Node) -> void:
-	if node is Control:
-		var control := node as Control
-		var key := str(control.get_instance_id())
-		if not _base_font_sizes.has(key):
-			_base_font_sizes[key] = control.get_theme_font_size("font_size")
-		var base_size := int(_base_font_sizes[key])
-		control.add_theme_font_size_override("font_size", base_size + (3 if _large_text_enabled else 0))
-	for child in node.get_children():
-		_apply_large_text(child)
+func _ui_scale() -> float:
+	return clampf(get_viewport().get_visible_rect().size.x / 720.0, 0.5, 2.0)
+
+
+func _apply_page_scale() -> void:
+	if _page != null:
+		UI.apply_scale(_page, _ui_scale())
