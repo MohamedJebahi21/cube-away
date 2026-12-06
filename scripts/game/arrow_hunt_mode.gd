@@ -330,7 +330,7 @@ func _complete_level() -> void:
 	# stars there would unlock every skin without ever playing Challenge mode.
 	var awarded_stars := SCORING_SCRIPT.stars_for_completion(_level.arrows.size(), _move_count, _zen_mode)
 	_total_stars = SaveManager.record_arrow_hunt_result(_level_index, awarded_stars, _zen_mode)
-	_unlocked_level = mini(SaveManager.ARROW_HUNT_LEVEL_COUNT - 1, maxi(_unlocked_level, _level_index + 1))
+	_unlocked_level = maxi(_unlocked_level, _level_index + 1)
 	SaveManager.save_arrow_hunt_progress(_unlocked_level)
 	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit)
 	_hud.set_completion(awarded_stars, _total_stars, _zen_mode)
@@ -433,7 +433,7 @@ func _arrow_world_direction(arrow: SurfaceArrow) -> Vector3:
 
 
 func _next_level() -> void:
-	if _level_index >= SaveManager.ARROW_HUNT_LEVEL_COUNT - 1 or _level_index + 1 > _unlocked_level:
+	if _level_index + 1 > _unlocked_level:
 		return
 	_level_index += 1
 	_combo.reset()
