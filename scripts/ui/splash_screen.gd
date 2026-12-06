@@ -4,10 +4,14 @@ extends Control
 const UI := preload("res://scripts/ui/soft_toy_ui.gd")
 const P := preload("res://ui/theme/palette.gd")
 
+@export var preview_only := false
+
 
 func _ready() -> void:
 	UI.configure(self)
 	_build()
+	if preview_only:
+		return
 	modulate.a = 0.0
 	var fade_in := create_tween()
 	fade_in.tween_property(self, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

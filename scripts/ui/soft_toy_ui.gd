@@ -29,7 +29,8 @@ static func font(weight: int = 500) -> Font:
 		return _font_cache[weight] as Font
 	var variation := FontVariation.new()
 	variation.base_font = load(FONT_PATH) as Font
-	variation.variation_opentype = {"wght": float(clampi(weight, 300, 700))}
+	var weight_axis := TextServerManager.get_primary_interface().name_to_tag("wght")
+	variation.variation_opentype = {weight_axis: float(clampi(weight, 300, 700))}
 	_font_cache[weight] = variation
 	return variation
 

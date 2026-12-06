@@ -2,16 +2,20 @@ class_name ArrowHuntRenderer
 extends Node3D
 ## Builds the single-material shape, arrow batches, and per-arrow pick areas.
 
-const BODY_COLOR := Color("#F1F3F2")
-const ARROW_COLOR := Color.BLACK
-const REMOVED_TRACE_COLOR := Color("#B7CEE3")
+const PALETTE := preload("res://ui/theme/palette.gd")
+const BLOCK_MESH_BUILDER := preload("res://scripts/visuals/rounded_arrow_block_mesh.gd")
+const GLYPH_MESH_BUILDER := preload("res://scripts/visuals/arrow_glyph_mesh.gd")
+const BODY_COLOR := PALETTE.SURFACE
+const ARROW_COLOR := PALETTE.CORAL
+const REMOVED_TRACE_COLOR := PALETTE.SKY
 const ARROW_PICK_LAYER := 2
-const ARROW_PATH_BUILDER := preload("res://scripts/visuals/arrow_path_mesh.gd")
 
 var level: ArrowHuntLevel
 var grid: ArrowHuntGrid
 var _body_material: StandardMaterial3D
 var _arrow_material: StandardMaterial3D
+var _glyph_material: StandardMaterial3D
+var _block_mesh: ArrayMesh
 var _arrow_mesh: ArrayMesh
 var _arrow_meshes: Dictionary = {}
 var _material_cache: Dictionary = {}
@@ -21,6 +25,8 @@ var _blocked_arrow_ids: Dictionary = {}
 var _animation_hidden_arrow_ids: Dictionary = {}
 var _multimesh_by_key: Dictionary = {}
 var _instance_ids_by_key: Dictionary = {}
+var _glyph_multimesh_by_key: Dictionary = {}
+var _glyph_instance_ids_by_key: Dictionary = {}
 var _skin_index := 0
 
 
@@ -38,15 +44,19 @@ func setup(p_level: ArrowHuntLevel, p_grid: ArrowHuntGrid) -> void:
 	_animation_hidden_arrow_ids.clear()
 	_multimesh_by_key.clear()
 	_instance_ids_by_key.clear()
+	_glyph_multimesh_by_key.clear()
+	_glyph_instance_ids_by_key.clear()
 	var center := (Vector3(level.shape.bounds_min) + Vector3(level.shape.bounds_max + Vector3i.ONE)) * 0.5
 	position = Vector3(-center.x, 5.5 - center.y, -center.z)
 	_body_material = _material(BODY_COLOR, false)
-	_arrow_material = _material(Color.WHITE, true)
+	_arrow_material = _material(Color.WHITE, false)
+	_glyph_material = _material(Color.WHITE, true)
+	_block_mesh = BLOCK_MESH_BUILDER.build()
 	_arrow_mesh = _build_arrow_mesh()
 	_arrow_meshes = {
 		SurfaceArrow.ArrowType.STANDARD: _arrow_mesh,
-		SurfaceArrow.ArrowType.WRAP: _build_arrow_mesh(SurfaceArrow.ArrowType.WRAP),
-		SurfaceArrow.ArrowType.DOUBLE_ENDED: _build_arrow_mesh(SurfaceArrow.ArrowType.DOUBLE_ENDED),
+		SurfaceArrow.ArrowType.WRAP: GLYPH_MESH_BUILDER.build(SurfaceArrow.ArrowType.WRAP),
+		SurfaceArrow.ArrowType.DOUBLE_ENDED: GLYPH_MESH_BUILDER.build(SurfaceArrow.ArrowType.DOUBLE_ENDED),
 	}
 	for region in level.face_regions:
 		_region_by_id[region.region_id] = region
@@ -61,8 +71,11 @@ func set_skin(skin_index: int) -> void:
 	refresh_arrows()
 
 
-func set_arrow_blocked(arrow_id: int) -> void:
-	_blocked_arrow_ids[arrow_id] = true
+func set_arrow_blocked(arrow_id: int, blocked: bool = true) -> void:
+	if blocked:
+		_blocked_arrow_ids[arrow_id] = true
+	else:
+		_blocked_arrow_ids.erase(arrow_id)
 	refresh_arrows()
 
 
@@ -75,7 +88,12 @@ func set_arrow_hidden_for_animation(arrow_id: int, hidden: bool) -> void:
 
 
 func arrow_color(arrow_id: int) -> Color:
-	return Color.RED if _blocked_arrow_ids.has(arrow_id) else _skin_color(_skin_index)
+	if _blocked_arrow_ids.has(arrow_id):
+		return PALETTE.CORAL_EDGE
+	if _skin_index == 0:
+		var arrow := grid.arrow_for_id(arrow_id) if grid != null else null
+		return PALETTE.PALETTE[arrow.region_id % PALETTE.PALETTE.size()] if arrow != null else PALETTE.CORAL
+	return _skin_color(_skin_index)
 
 
 func region(region_id: int) -> ArrowFaceRegion:
@@ -115,6 +133,10 @@ func refresh_arrows() -> void:
 		var multimesh := _multimesh_by_key[key] as MultiMesh
 		multimesh.visible_instance_count = 0
 		_instance_ids_by_key[key] = 0
+	for key in _glyph_multimesh_by_key.keys():
+		var glyph_multimesh := _glyph_multimesh_by_key[key] as MultiMesh
+		glyph_multimesh.visible_instance_count = 0
+		_glyph_instance_ids_by_key[key] = 0
 	for arrow_id in grid.active_ids_sorted():
 		var arrow := grid.arrow_for_id(arrow_id)
 		if _animation_hidden_arrow_ids.has(arrow_id):
@@ -125,9 +147,19 @@ func refresh_arrows() -> void:
 		multimesh.set_instance_transform(instance_index, arrow_local_transform(arrow))
 		multimesh.set_instance_color(instance_index, arrow_color(arrow_id))
 		_instance_ids_by_key[key] = instance_index + 1
+		var glyph_multimesh := _glyph_multimesh_by_key[key] as MultiMesh
+		var glyph_index := int(_glyph_instance_ids_by_key[key])
+		var glyph_transform := arrow_local_transform(arrow)
+		var face_region := region(arrow.region_id)
+		glyph_transform.origin += (face_region.normal_3d if face_region.is_faceted else Vector3(face_region.normal)) * 0.095
+		glyph_multimesh.set_instance_transform(glyph_index, glyph_transform)
+		glyph_multimesh.set_instance_color(glyph_index, Color.WHITE)
+		_glyph_instance_ids_by_key[key] = glyph_index + 1
 	for key in _multimesh_by_key.keys():
 		var multimesh := _multimesh_by_key[key] as MultiMesh
 		multimesh.visible_instance_count = int(_instance_ids_by_key[key])
+		var glyph_multimesh := _glyph_multimesh_by_key[key] as MultiMesh
+		glyph_multimesh.visible_instance_count = int(_glyph_instance_ids_by_key[key])
 	for arrow_id in _arrow_pick_areas.keys():
 		var area := _arrow_pick_areas[arrow_id] as Area3D
 		area.collision_layer = ARROW_PICK_LAYER if grid.is_active(int(arrow_id)) and not _animation_hidden_arrow_ids.has(arrow_id) else 0
@@ -158,11 +190,26 @@ func _build_arrow_pick_areas() -> void:
 
 func make_arrow_instance(parent: Node3D, arrow: SurfaceArrow, tint: Color = ARROW_COLOR) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
-	instance.mesh = arrow_mesh(arrow.arrow_type)
-	instance.material_override = _material(tint, true)
-	instance.transform = arrow_local_transform(arrow)
+	configure_arrow_instance(instance, arrow, tint)
 	parent.add_child(instance)
+	var glyph := MeshInstance3D.new()
+	glyph.name = "SurfaceArrowGlyph"
+	glyph.mesh = arrow_mesh(arrow.arrow_type)
+	glyph.material_override = _glyph_material
+	glyph.position = Vector3(0.0, 0.0, 0.095)
+	instance.add_child(glyph)
 	return instance
+
+
+func configure_arrow_instance(instance: MeshInstance3D, arrow: SurfaceArrow, tint: Color) -> void:
+	instance.mesh = _block_mesh
+	instance.material_override = _material(tint, false)
+	instance.transform = arrow_local_transform(arrow)
+	var glyph := instance.get_node_or_null("SurfaceArrowGlyph") as MeshInstance3D
+	if glyph != null:
+		glyph.mesh = arrow_mesh(arrow.arrow_type)
+		glyph.material_override = _glyph_material
+		glyph.position = Vector3(0.0, 0.0, 0.095)
 
 
 func anchor_world_for_cell(region_id: int, cell: Vector2i) -> Vector3:
@@ -176,7 +223,7 @@ func arrow_mesh(arrow_type: int = SurfaceArrow.ArrowType.STANDARD) -> ArrayMesh:
 
 
 func material_for_tint(color: Color) -> StandardMaterial3D:
-	return _material(color, true)
+	return _material(color, false)
 
 
 func show_removed_trace(arrow: SurfaceArrow) -> void:
@@ -260,7 +307,7 @@ func _build_arrow_groups() -> void:
 			continue
 		var multimesh := MultiMesh.new()
 		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.mesh = arrow_mesh(arrow.arrow_type)
+		multimesh.mesh = _block_mesh
 		multimesh.use_colors = true
 		multimesh.instance_count = level.arrows.size()
 		multimesh.custom_aabb = _instance_bounds()
@@ -272,6 +319,20 @@ func _build_arrow_groups() -> void:
 		_multimesh_by_key[key] = multimesh
 		_instance_ids_by_key[key] = 0
 		multimesh.visible_instance_count = 0
+		var glyph_multimesh := MultiMesh.new()
+		glyph_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		glyph_multimesh.mesh = arrow_mesh(arrow.arrow_type)
+		glyph_multimesh.use_colors = true
+		glyph_multimesh.instance_count = level.arrows.size()
+		glyph_multimesh.custom_aabb = _instance_bounds()
+		var glyph_instance := MultiMeshInstance3D.new()
+		glyph_instance.name = "ArrowGlyphGroup_%s" % key
+		glyph_instance.multimesh = glyph_multimesh
+		glyph_instance.material_override = _glyph_material
+		add_child(glyph_instance)
+		_glyph_multimesh_by_key[key] = glyph_multimesh
+		_glyph_instance_ids_by_key[key] = 0
+		glyph_multimesh.visible_instance_count = 0
 
 
 func _group_key(arrow: SurfaceArrow) -> String:
@@ -279,15 +340,15 @@ func _group_key(arrow: SurfaceArrow) -> String:
 
 
 func _build_arrow_mesh(arrow_type: int = SurfaceArrow.ArrowType.STANDARD) -> ArrayMesh:
-	return ARROW_PATH_BUILDER.build_mesh(arrow_type)
+	return GLYPH_MESH_BUILDER.build(arrow_type)
 
 
 func _skin_color(skin_index: int) -> Color:
 	match skin_index:
-		1: return Color("#54C8A8")
-		2: return Color("#F07C78")
-		3: return Color("#F1C75B")
-		_: return Color.BLACK
+		1: return PALETTE.MINT
+		2: return PALETTE.CORAL
+		3: return PALETTE.BUTTER
+		_: return PALETTE.INK
 
 
 func _instance_bounds() -> AABB:
@@ -308,5 +369,7 @@ func _material(color: Color, unshaded: bool = false) -> StandardMaterial3D:
 	material.vertex_color_use_as_albedo = true
 	if unshaded:
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	else:
+		material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	_material_cache[cache_key] = material
 	return material

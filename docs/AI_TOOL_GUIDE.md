@@ -144,7 +144,7 @@ godot --headless --path . --script res://tests/test_gestures.gd
 godot --headless --path . --script res://tests/test_arrow_hunt_generation.gd
 ```
 
-The current working tree had recent Godot parser failures for helper-class lookup and one indentation error. Those were addressed with explicit preloads and indentation repair, but the project has not yet been relaunched after those edits. Treat current runtime integrity as unverified until the commands above or an equivalent editor launch are run.
+**Latest desktop verification:** On 2026-12-06 with Godot 4.7.2, `tests/test_scene_integrity.gd` and `tests/run_tests.gd` passed on the current Soft Toy UI changes. `tests/capture_layouts.gd` rendered all 13 target screens at three portrait sizes. `scenes/main.tscn` and `scenes/arrow_hunt.tscn` each launched for 120 frames without script errors. This confirms desktop source/runtime integrity only; it does not replace Android export, physical-device, accessibility, or release verification.
 
 ## Read next by task
 
