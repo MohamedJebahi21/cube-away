@@ -140,5 +140,8 @@ review. Captures are from Godot 4.7.2 on desktop Vulkan, not Android devices.
   gameplay HUD and bottom actions. The fit follows the camera's `KEEP_WIDTH`
   field of view on portrait devices, centers the shape in that play area, and is
   reused by Reset view and viewport resize handling.
+- Pause, completion, failure, and tutorial cards wrap their visible content.
+  The first three center vertically; the tutorial card stays attached to the
+  bottom safe area.
 - Capture-only result samples are generated without touching the user's normal
   `user://progress.cfg` save.
