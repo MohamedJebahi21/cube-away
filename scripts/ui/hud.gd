@@ -17,7 +17,7 @@ signal level_selected(level_index: int)
 signal journal_pressed
 signal daily_play_pressed
 signal campaign_return_pressed
-signal indicator_mode_toggled(enabled: bool)
+signal performance_debug_toggled(enabled: bool)
 signal hint_pressed
 signal accessibility_pressed
 signal accessible_clear_move_pressed
@@ -89,10 +89,9 @@ var _selected_chapter := 0
 var _level_select_current := 0
 var _level_select_highest := 0
 var _gameplay_input_regions: Array[Control] = []
-var _indicator_debug_root: Control = null
-var _indicator_debug_button: Button = null
-var _indicator_metrics_label: Label = null
-var _hybrid_indicator_mode := false
+var _performance_debug_root: Control = null
+var _performance_debug_button: Button = null
+var _performance_debug_enabled := false
 var _landscape_top_row: HBoxContainer = null
 var _portrait_top_column: VBoxContainer = null
 var _top_margin: MarginContainer = null
@@ -154,7 +153,7 @@ func _ready() -> void:
 	_build_accessibility_overlay()
 	_build_tutorial_overlay()
 	_build_leave_confirm()
-	_build_indicator_debug_control()
+	_build_performance_debug_control()
 	_apply_responsive_layout()
 	get_viewport().size_changed.connect(_apply_responsive_layout)
 
@@ -291,8 +290,8 @@ func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
 		var accessibility_panel := _accessibility_root.find_child("AccessibilityPanel", true, false) as Control
 		if accessibility_panel != null:
 			accessibility_panel.custom_minimum_size = Vector2(_fit_overlay_dimension(460.0, overlay_width, 40.0), _fit_overlay_dimension(400.0, overlay_height, 32.0))
-	if _indicator_debug_root != null:
-		var debug_panel := _indicator_debug_root.find_child("IndicatorPrototypePanel", true, false) as Control
+	if _performance_debug_root != null:
+		var debug_panel := _performance_debug_root.find_child("PerformanceDebugPanel", true, false) as Control
 		if debug_panel != null:
 			# Never let the debug monitor start off the left edge of a narrow phone.
 			debug_panel.offset_left = -minf(410.0, maxf(0.0, viewport_size.x - 44.0))
@@ -307,17 +306,17 @@ func _fit_overlay_dimension(preferred: float, available: float, margin: float) -
 	return maxf(0.0, minf(preferred, available - margin))
 
 
-func _build_indicator_debug_control() -> void:
+func _build_performance_debug_control() -> void:
 	if not OS.is_debug_build():
 		return
-	_indicator_debug_root = Control.new()
-	_indicator_debug_root.name = "IndicatorPrototypeControls"
-	_indicator_debug_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_indicator_debug_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_indicator_debug_root)
+	_performance_debug_root = Control.new()
+	_performance_debug_root.name = "PerformanceDebugControls"
+	_performance_debug_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_performance_debug_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_performance_debug_root)
 
 	var panel := PanelContainer.new()
-	panel.name = "IndicatorPrototypePanel"
+	panel.name = "PerformanceDebugPanel"
 	panel.anchor_left = 1.0
 	panel.anchor_top = 1.0
 	panel.anchor_right = 1.0
@@ -328,7 +327,7 @@ func _build_indicator_debug_control() -> void:
 	panel.offset_right = -22.0
 	panel.offset_bottom = -82.0
 	panel.add_theme_stylebox_override("panel", _panel_style(PANEL_COLOR, 10))
-	_indicator_debug_root.add_child(panel)
+	_performance_debug_root.add_child(panel)
 	_gameplay_input_regions.append(panel)
 	var panel_content := VBoxContainer.new()
 	panel_content.add_theme_constant_override("separation", 4)
@@ -338,45 +337,29 @@ func _build_indicator_debug_control() -> void:
 	row.add_theme_constant_override("separation", 10)
 	panel_content.add_child(row)
 
-	_indicator_debug_button = Button.new()
-	_indicator_debug_button.name = "IndicatorPrototypeToggle"
-	_indicator_debug_button.text = "CUES: BASELINE"
-	_indicator_debug_button.focus_mode = Control.FOCUS_ALL
-	_indicator_debug_button.custom_minimum_size = Vector2(144, 42)
-	_indicator_debug_button.add_theme_font_size_override("font_size", 11)
-	_style_button(_indicator_debug_button, Color(0.83, 0.90, 0.84, 0.10), TEXT_COLOR)
-	_indicator_debug_button.pressed.connect(_toggle_indicator_debug_mode)
-	row.add_child(_indicator_debug_button)
-
-	_indicator_metrics_label = Label.new()
-	_indicator_metrics_label.name = "IndicatorPrototypeMetrics"
-	_indicator_metrics_label.text = "V 0 · S 0 · I 0 · F 0"
-	_indicator_metrics_label.add_theme_color_override("font_color", MUTED_TEXT)
-	_indicator_metrics_label.add_theme_font_size_override("font_size", 11)
-	row.add_child(_indicator_metrics_label)
+	_performance_debug_button = Button.new()
+	_performance_debug_button.name = "PerformanceDebugToggle"
+	_performance_debug_button.text = "PERF: OFF"
+	_performance_debug_button.focus_mode = Control.FOCUS_ALL
+	_performance_debug_button.custom_minimum_size = Vector2(144, 42)
+	_performance_debug_button.add_theme_font_size_override("font_size", 11)
+	_style_button(_performance_debug_button, Color(0.83, 0.90, 0.84, 0.10), TEXT_COLOR)
+	_performance_debug_button.pressed.connect(_toggle_performance_debug)
+	row.add_child(_performance_debug_button)
 	_performance_metrics_label = Label.new()
 	_performance_metrics_label.name = "PerformanceMetrics"
 	_performance_metrics_label.text = "FPS -- · CPU -- ms · nodes -- · draws -- · RAM -- MB"
 	_performance_metrics_label.add_theme_color_override("font_color", MUTED_TEXT)
 	_performance_metrics_label.add_theme_font_size_override("font_size", 10)
+	_performance_metrics_label.visible = false
 	panel_content.add_child(_performance_metrics_label)
 
 
-func _toggle_indicator_debug_mode() -> void:
-	_hybrid_indicator_mode = not _hybrid_indicator_mode
-	_indicator_debug_button.text = "CUES: HYBRID" if _hybrid_indicator_mode else "CUES: BASELINE"
-	indicator_mode_toggled.emit(_hybrid_indicator_mode)
-
-
-func set_indicator_debug_metrics(metrics: Dictionary) -> void:
-	if _indicator_metrics_label == null:
-		return
-	_indicator_metrics_label.text = "V %d · S %d · C %d · F %d" % [
-		int(metrics.get("visible", 0)),
-		int(metrics.get("selectable", 0)),
-		int(metrics.get("cue_readable", 0)),
-		int(metrics.get("fallback", 0)),
-	]
+func _toggle_performance_debug() -> void:
+	_performance_debug_enabled = not _performance_debug_enabled
+	_performance_debug_button.text = "PERF: ON" if _performance_debug_enabled else "PERF: OFF"
+	_performance_metrics_label.visible = _performance_debug_enabled
+	performance_debug_toggled.emit(_performance_debug_enabled)
 
 
 func set_performance_debug_metrics(metrics: Dictionary) -> void:

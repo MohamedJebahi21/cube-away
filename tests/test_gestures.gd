@@ -170,7 +170,7 @@ func _test_four_direction_arrow_vectors_across_supported_views() -> void:
 		Directions.Dir.PX, Directions.Dir.NX, Directions.Dir.PZ, Directions.Dir.NZ,
 	]
 	for direction in horizontal_dirs:
-		var arrow_world := Basis(Vector3.UP, Directions.badge_yaw(direction)) * Vector3(0.0, 0.0, 1.0)
+		var arrow_world := Directions.arrow_face_basis(Directions.Dir.PY, direction) * Vector3.FORWARD
 		var exit_world := Vector3(Directions.vector(direction))
 		_check(arrow_world.is_equal_approx(exit_world), "%s arrow points along its rule exit vector" % Directions.name_of(direction))
 		for camera_yaw in [-PI, -PI * 0.5, 0.0, PI * 0.5]:

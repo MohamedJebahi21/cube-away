@@ -6,7 +6,7 @@ Source: the post-audit follow-up list (2026-12-06). Status is updated as work la
 |---|------|--------|
 | 1 | Release path: preflight, signing, policy URL, internal test | **Partial** — preflight script added; keystore and public policy URL are still supplied by the publisher |
 | 2 | Automated guardrails: scene integrity, layout invariants, layout captures, CI | **Done** |
-| 3 | Performance: cut per-level and per-removal work | **Done** — board-wide exposure work now runs only in debug hybrid mode; cube meshes were already cached. Device measurement still open |
+| 3 | Performance: cut per-level and per-removal work | **Done** — hybrid-cue board scans and side labels have been removed. The optional debug performance overlay remains off by default. Device measurement still open |
 | 4 | Progression integrity: zen star award, mastery meaning | **Done** — zen now awards 1 star |
 | 5 | Confirm leaving a level instead of silently discarding it | **Done** |
 | 6 | First-session clarity: guided first move after the tutorial | **Done** |
