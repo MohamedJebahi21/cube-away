@@ -31,8 +31,8 @@ var _background_tween: Tween = null
 var _is_daily_challenge := false
 var _daily_level_index := 0
 var _daily_date := ""
-var _hybrid_indicators_enabled := false
-var _indicator_metrics_elapsed := 0.0
+var _performance_debug_enabled := false
+var _performance_metrics_elapsed := 0.0
 var _is_multiface_demo := false
 var _active_demo_index := 0
 var _multiface_tutorial_seen := false
@@ -68,7 +68,7 @@ func _ready() -> void:
 	_hud.journal_pressed.connect(_on_journal_pressed)
 	_hud.daily_play_pressed.connect(_on_daily_play_pressed)
 	_hud.campaign_return_pressed.connect(_exit_daily_challenge)
-	_hud.indicator_mode_toggled.connect(_on_indicator_mode_toggled)
+	_hud.performance_debug_toggled.connect(_on_performance_debug_toggled)
 	_hud.hint_pressed.connect(_on_hint_pressed)
 	_hud.daily_share_pressed.connect(_on_daily_share_pressed)
 	_hud.multi_face_mode_pressed.connect(_on_multi_face_mode_pressed)
@@ -139,14 +139,12 @@ func _handle_back_request() -> void:
 
 
 func _process(delta: float) -> void:
-	if not OS.is_debug_build():
+	if not OS.is_debug_build() or not _performance_debug_enabled:
 		return
-	_indicator_metrics_elapsed += delta
-	if _indicator_metrics_elapsed < 0.5:
+	_performance_metrics_elapsed += delta
+	if _performance_metrics_elapsed < 0.5:
 		return
-	_indicator_metrics_elapsed = 0.0
-	if _hybrid_indicators_enabled:
-		_hud.set_indicator_debug_metrics(_board.hybrid_indicator_metrics())
+	_performance_metrics_elapsed = 0.0
 	_hud.set_performance_debug_metrics({
 		"fps": Engine.get_frames_per_second(),
 		"frame_ms": float(Performance.get_monitor(Performance.TIME_PROCESS)) * 1000.0,
@@ -213,7 +211,6 @@ func _start_level() -> void:
 		_current_level_index = 0
 
 	_board.build(level)
-	_board.set_hybrid_indicator_mode(_hybrid_indicators_enabled, _camera_rig.get_camera())
 	_camera_rig.frame_bounds(level.bounds_min, level.bounds_max)
 	_apply_level_background()
 	_hud.set_multi_face_mode_active(_is_multiface_demo)
@@ -298,12 +295,10 @@ func _on_reset_camera() -> void:
 	_camera_rig.reset_view()
 
 
-func _on_indicator_mode_toggled(enabled: bool) -> void:
+func _on_performance_debug_toggled(enabled: bool) -> void:
 	if not OS.is_debug_build():
 		return
-	_hybrid_indicators_enabled = enabled
-	_board.set_hybrid_indicator_mode(enabled, _camera_rig.get_camera())
-	_hud.set_indicator_debug_metrics(_board.hybrid_indicator_metrics())
+	_performance_debug_enabled = enabled
 
 
 func _on_hint_pressed() -> void:
@@ -448,7 +443,6 @@ func _on_multi_face_demo_selected(demo_index: int) -> void:
 	_is_daily_challenge = false
 	_is_multiface_demo = true
 	_active_demo_index = demo_index
-	_hybrid_indicators_enabled = false
 	_start_level()
 	_camera_rig.reset_view()
 	if not _multiface_tutorial_seen:

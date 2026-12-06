@@ -104,6 +104,7 @@ Arrow Hunt's surface arrows are not `GridCube`s. Keep its model and solver (`Arr
 - Prefer explicit `const SOME_SCRIPT = preload("res://...")` for new shared utility scripts and use that script resource for static members. `UiPalette` was deliberately changed to no `class_name` and explicit preloads after a fresh Godot launch reported it undeclared. `TouchMetrics` follows the same pattern.
 - Use `Vector3i` for grid positions and cardinal direction data. Do not infer puzzle legality from 3D collision contacts.
 - Node paths in `@onready` declarations must match the `.tscn` hierarchy. Many HUD controls are created dynamically in GDScript, not serialized in scenes.
+- Classic uses only the arrow badge on each cube's configured face. Do not reintroduce the retired side-axis/fallback cue prototype. The performance monitor exists only in debug builds and starts hidden until its `PERF` toggle is enabled.
 - `config/features` includes the `4.5` feature tag so APIs such as accessibility metadata are represented; the checked development/runtime binary is Godot 4.7.2. Check both feature compatibility and installed engine version when changing APIs.
 - If a new script file does not appear to resolve by global class name, explicitly preload it or open/reimport the project in Godot to refresh the script class scan. Never “fix” a parse error by removing a real dependency or hiding the parse failure.
 
