@@ -1,0 +1,74 @@
+{
+  "kind": "lovable.ui_kit.v1",
+  "app": "Exit Vector",
+  "design_spec": {
+    "design_id": "exit-vector",
+    "version": 1,
+    "rules": [
+      {
+        "section": "type-and-color",
+        "rule": "Soft toy look: warm cream ground, chunky rounded blocks in coral, mint, butter and sky, pressed-edge pill buttons, Fredoka type.",
+        "quote": "Go with 2 · Home · Soft toy",
+        "at": "2026-12-06"
+      }
+    ]
+  },
+  "direction_id": "exit-vector/soft-toy",
+  "name": "Soft toy",
+  "version": 1,
+  "notes": "Playful, squishy puzzle-toy mood: everything feels like a chunky rounded block you could press. Warm cream ground with cocoa ink text, and four candy block colours (coral as the primary action, mint, butter, sky), each paired with a darker pressed edge that sits under the block as a solid drop. Fredoka throughout, bold for headings and buttons, medium for meta lines. Shape language is full pills for buttons, chips and controls, 28px rounded blocks for cards and bubbles, and white surfaces lifted by a beige pressed edge.",
+  "tokens_css": "@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap');\n:root{--kit-bg:#fbf3e4;--kit-surface:#ffffff;--kit-surface-sunk:#f1e4cc;--kit-text:#4a3a33;--kit-muted:rgba(74,58,51,.6);--kit-accent:#ff7a6b;--kit-accent-edge:#d9584b;--kit-accent-text:#ffffff;--kit-mint:#7fd9b8;--kit-mint-edge:#52b592;--kit-butter:#ffd66b;--kit-butter-edge:#e0b23f;--kit-sky:#86c5f4;--kit-sky-edge:#5ea3d6;--kit-star:#f0b429;--kit-border:#ecdcc0;--kit-edge-soft:#e3cfac;--kit-radius-sm:16px;--kit-radius-md:24px;--kit-radius-lg:28px;--kit-radius-pill:9999px;--kit-font:'Fredoka',sans-serif;--kit-font-display:'Fredoka',sans-serif;--kit-lift:0 4px 0 #ecdcc0,0 10px 20px -8px rgba(201,167,122,.4)}\nbody{background:var(--kit-bg);color:var(--kit-text);font-family:var(--kit-font)}",
+  "shells": {
+    "mobile": {
+      "header": "<div class=\"flex items-center justify-between px-5 h-[60px] bg-[var(--kit-bg)]\" style=\"font-family:var(--kit-font)\"><div class=\"flex items-center gap-1.5 bg-[var(--kit-surface)] rounded-full pl-3 pr-4 h-11 shadow-[var(--kit-lift)] font-semibold text-[17px] text-[var(--kit-text)]\"><span class=\"text-[var(--kit-star)] text-xl\">★</span>214</div><div class=\"flex flex-col items-center min-w-0 px-2\"><span class=\"text-[20px] leading-tight font-bold text-[var(--kit-accent)] truncate\">{{title}}</span><span class=\"text-[13px] font-medium text-[var(--kit-muted)] truncate\">{{subtitle}}</span></div><button class=\"w-11 h-11 rounded-full bg-[var(--kit-surface)] grid place-items-center shadow-[var(--kit-lift)]\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#4a3a33\" stroke-width=\"2.2\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"12\" r=\"3.2\"></circle><path d=\"M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1\"></path></svg></button></div>",
+      "composer": "<div class=\"flex items-center gap-2 px-4 h-[68px] bg-[var(--kit-bg)]\" style=\"font-family:var(--kit-font)\"><div class=\"flex-1 h-12 rounded-full bg-[var(--kit-surface)] shadow-[var(--kit-lift)] flex items-center px-5 text-[16px] font-medium text-[var(--kit-muted)]\">{{placeholder}}</div><button class=\"w-12 h-12 rounded-full bg-[var(--kit-accent)] grid place-items-center shadow-[0_4px_0_var(--kit-accent-edge)]\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 19V5M5 12l7-7 7 7\"></path></svg></button></div>",
+      "tabs": "<div class=\"absolute left-5 right-5 bottom-5 h-[58px] bg-[var(--kit-surface-sunk)] rounded-full p-1.5 flex gap-1 shadow-[0_10px_24px_-10px_rgba(201,167,122,.6)]\" style=\"font-family:var(--kit-font)\"><a class=\"flex-1 h-full rounded-full flex items-center justify-center gap-1.5 text-[14px] font-semibold text-[var(--kit-muted)] data-[active]:bg-[var(--kit-surface)] data-[active]:text-[var(--kit-text)] data-[active]:shadow-[0_3px_0_var(--kit-edge-soft)]\" data-tab=\"home\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linejoin=\"round\"><path d=\"M4 11l8-6.5 8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1Z\"></path></svg>Home</a><a class=\"flex-1 h-full rounded-full flex items-center justify-center gap-1.5 text-[14px] font-semibold text-[var(--kit-muted)] data-[active]:bg-[var(--kit-surface)] data-[active]:text-[var(--kit-text)] data-[active]:shadow-[0_3px_0_var(--kit-edge-soft)]\" data-tab=\"levels\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linejoin=\"round\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"4\"></rect><path d=\"M4 12h16M12 4v16\"></path></svg>Levels</a><a class=\"flex-1 h-full rounded-full flex items-center justify-center gap-1.5 text-[14px] font-semibold text-[var(--kit-muted)] data-[active]:bg-[var(--kit-surface)] data-[active]:text-[var(--kit-text)] data-[active]:shadow-[0_3px_0_var(--kit-edge-soft)]\" data-tab=\"skins\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"></circle><circle cx=\"9\" cy=\"9.5\" r=\"1.2\" fill=\"#ff7a6b\" stroke=\"none\"></circle><circle cx=\"14.5\" cy=\"8.5\" r=\"1.2\" fill=\"#86c5f4\" stroke=\"none\"></circle><circle cx=\"15.5\" cy=\"13.5\" r=\"1.2\" fill=\"#7fd9b8\" stroke=\"none\"></circle></svg>Skins</a><a class=\"flex-1 h-full rounded-full flex items-center justify-center gap-1.5 text-[14px] font-semibold text-[var(--kit-muted)] data-[active]:bg-[var(--kit-surface)] data-[active]:text-[var(--kit-text)] data-[active]:shadow-[0_3px_0_var(--kit-edge-soft)]\" data-tab=\"journal\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\"><path d=\"M6 3.5h11a1.5 1.5 0 0 1 1.5 1.5v14.5H7a1.5 1.5 0 0 1-1.5-1.5V4Z\"></path><path d=\"M9.5 8h5M9.5 12h5\"></path></svg>Journal</a></div>"
+    }
+  },
+  "components": [
+    {
+      "id": "bubble-user",
+      "html": "<div data-kit=\"bubble-user\" class=\"ml-auto max-w-[78%] rounded-[var(--kit-radius-lg)] rounded-br-[10px] bg-[var(--kit-accent)] text-[var(--kit-accent-text)] px-4 py-3 text-[16px] font-medium shadow-[0_4px_0_var(--kit-accent-edge)]\" style=\"font-family:var(--kit-font)\">{{content}}</div>"
+    },
+    {
+      "id": "bubble-agent",
+      "html": "<div data-kit=\"bubble-agent\" class=\"mr-auto max-w-[78%] rounded-[var(--kit-radius-lg)] rounded-bl-[10px] bg-[var(--kit-surface)] text-[var(--kit-text)] px-4 py-3 text-[16px] font-medium shadow-[var(--kit-lift)]\" style=\"font-family:var(--kit-font)\">{{content}}</div>"
+    },
+    {
+      "id": "card",
+      "html": "<div data-kit=\"card\" class=\"rounded-[var(--kit-radius-lg)] bg-[var(--kit-surface)] p-6 shadow-[0_6px_0_var(--kit-border),0_16px_24px_-12px_rgba(201,167,122,.6)] text-[var(--kit-text)]\" style=\"font-family:var(--kit-font)\"><div class=\"text-[17px] font-semibold leading-snug\">{{content}}</div><div class=\"mt-2 text-[14px] font-medium text-[var(--kit-muted)]\">{{meta}}</div></div>"
+    },
+    {
+      "id": "list-row",
+      "html": "<div data-kit=\"list-row\" class=\"flex items-center gap-3 min-h-[60px] px-4 py-2.5 rounded-[var(--kit-radius-md)] bg-[var(--kit-surface)] shadow-[0_4px_0_var(--kit-border)]\" style=\"font-family:var(--kit-font)\"><div class=\"w-10 h-10 rounded-[var(--kit-radius-sm)] bg-[var(--kit-mint)] shadow-[0_3px_0_var(--kit-mint-edge)] shrink-0\"></div><div class=\"flex-1 min-w-0\"><div class=\"text-[16px] font-semibold text-[var(--kit-text)] truncate\">{{content}}</div><div class=\"text-[13px] font-medium text-[var(--kit-muted)] truncate\">{{meta}}</div></div><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#4a3a33\" stroke-opacity=\".5\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 5l7 7-7 7\"></path></svg></div>"
+    },
+    {
+      "id": "chip",
+      "html": "<span data-kit=\"chip\" class=\"inline-flex items-center gap-1 h-8 px-3 rounded-full bg-[var(--kit-butter)] text-[var(--kit-text)] text-[14px] font-bold shadow-[0_3px_0_var(--kit-butter-edge)]\" style=\"font-family:var(--kit-font)\">{{content}}</span>"
+    },
+    {
+      "id": "button-primary",
+      "html": "<button data-kit=\"button-primary\" class=\"w-full h-[64px] rounded-full bg-[var(--kit-accent)] text-[var(--kit-accent-text)] text-[22px] font-bold tracking-wide shadow-[0_7px_0_var(--kit-accent-edge),0_18px_28px_-10px_rgba(217,88,75,.6)] flex items-center justify-center gap-3 active:translate-y-[4px] active:shadow-[0_3px_0_var(--kit-accent-edge)]\" style=\"font-family:var(--kit-font)\">{{content}}</button>"
+    },
+    {
+      "id": "button-secondary",
+      "html": "<button data-kit=\"button-secondary\" class=\"w-full h-[52px] rounded-full bg-[var(--kit-surface)] text-[var(--kit-text)] text-[17px] font-semibold shadow-[0_5px_0_var(--kit-border)] flex items-center justify-center gap-2 active:translate-y-[3px] active:shadow-[0_2px_0_var(--kit-border)]\" style=\"font-family:var(--kit-font)\">{{content}}</button>"
+    },
+    {
+      "id": "section-title",
+      "html": "<div data-kit=\"section-title\" class=\"flex items-baseline justify-between px-1\" style=\"font-family:var(--kit-font)\"><h2 class=\"text-[20px] font-bold text-[var(--kit-text)]\">{{content}}</h2><span class=\"text-[14px] font-medium text-[var(--kit-muted)]\">{{meta}}</span></div>"
+    },
+    {
+      "id": "input",
+      "html": "<label data-kit=\"input\" class=\"block\" style=\"font-family:var(--kit-font)\"><span class=\"block mb-1.5 px-2 text-[14px] font-semibold text-[var(--kit-muted)]\">{{meta}}</span><div class=\"h-12 rounded-full bg-[var(--kit-surface)] shadow-[inset_0_3px_0_var(--kit-border)] border-2 border-[var(--kit-border)] flex items-center px-5 text-[16px] font-medium text-[var(--kit-muted)]\">{{content}}</div></label>"
+    },
+    {
+      "id": "avatar",
+      "html": "<div data-kit=\"avatar\" class=\"w-11 h-11 rounded-[var(--kit-radius-sm)] bg-[var(--kit-sky)] shadow-[0_3px_0_var(--kit-sky-edge)] grid place-items-center text-white text-[18px] font-bold\" style=\"font-family:var(--kit-font)\">{{content}}</div>"
+    },
+    {
+      "id": "badge",
+      "html": "<span data-kit=\"badge\" class=\"inline-flex items-center justify-center min-w-[24px] h-6 px-2 rounded-full bg-[var(--kit-accent)] text-[var(--kit-accent-text)] text-[13px] font-bold shadow-[0_2px_0_var(--kit-accent-edge)]\" style=\"font-family:var(--kit-font)\">{{content}}</span>"
+    }
+  ]
+}
