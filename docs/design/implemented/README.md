@@ -1,9 +1,17 @@
 # Exit Vector implemented UI captures
 
-Generated from the current Godot 4.7.2 source on 2026-12-06 with
+Generated from the current Godot 4.7.2 source on 2026-12-07 with
 `tests/capture_layouts.gd`. The desktop Vulkan screenshots cover 13 screens at
 three portrait sizes. They are visual review artifacts, not Android device
 captures or release evidence.
+
+This pass refreshes all 39 captures after the Soft Toy redesign fixes. The
+Arrow Hunt board now uses the level-based arrow curve, frames its shape between
+the HUD and bottom controls, and keeps projected tiles at least 96.9 px wide at
+720 × 1280 across the 300-level capture report. The screenshots also reflect
+content-sized pause, completion, failure, and tutorial overlays; the optional
+Assist control; 104 px round controls with 34 px icons and 22 px captions; cocoa
+level-map shape labels; and the daily puzzle preview filling its card.
 
 The harness uses an isolated save fixture: Arrow Hunt level 27 and Classic
 level 58 are unlocked, while recorded stars and daily history remain at their
