@@ -14,6 +14,7 @@ const SCREENS: Array[String] = [
 const SIZES: Array[Vector2i] = [Vector2i(720, 1280), Vector2i(1080, 2400), Vector2i(1440, 3200)]
 const OUTPUT_DIRECTORY := "res://docs/design/implemented"
 const SAVE_FIXTURE := preload("res://tests/test_support.gd")
+const ARROW_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
 
 
 func _initialize() -> void:
@@ -33,8 +34,19 @@ func _run() -> void:
 	for screen in SCREENS:
 		for size in SIZES:
 			await _capture(screen, size)
+	_report_projected_tile_sizes()
 	SAVE_FIXTURE.cleanup()
 	quit()
+
+
+func _report_projected_tile_sizes() -> void:
+	print("PROJECTED TILE SIZE (canonical default camera; 96 px minimum at 720x1280)")
+	for level_index in SaveManager.ARROW_HUNT_LEVEL_COUNT + 264:
+		var level := ArrowHuntGenerator.build_level(level_index)
+		var size_720 := ARROW_FRAMING.projected_tile_size_px(level, Vector2(720, 1280), ARROW_FRAMING.default_orientation())
+		var size_1080 := ARROW_FRAMING.projected_tile_size_px(level, Vector2(1080, 2400), ARROW_FRAMING.default_orientation())
+		var size_1440 := ARROW_FRAMING.projected_tile_size_px(level, Vector2(1440, 3200), ARROW_FRAMING.default_orientation())
+		print("  level=%03d arrows=%03d tile_px=%.1f/%.1f/%.1f" % [level_index + 1, level.arrows.size(), size_720, size_1080, size_1440])
 
 
 func _capture(screen: String, size: Vector2i) -> void:

@@ -4,6 +4,7 @@ extends RefCounted
 
 const FACETED_BUILDER := preload("res://scripts/core/arrow_hunt_faceted_builder.gd")
 const PICKING_SCRIPT := preload("res://scripts/core/arrow_hunt_picking.gd")
+const ARROW_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
 
 
 static func run() -> Array[String]:
@@ -59,7 +60,11 @@ static func _test_faceted_levels_generation_and_solvability() -> void:
 		assert(level.shape.is_faceted, "level %d must use a faceted shape" % level_idx)
 		var problems := level.validate()
 		assert(problems.is_empty(), "faceted level %d has issues: %s" % [level_idx, str(problems)])
-		assert(level.arrows.size() >= 20, "level %d must have sufficient arrow quota (found %d)" % [level_idx, level.arrows.size()])
+		if level.arrows.size() < 20:
+			var tile_size := ARROW_FRAMING.projected_tile_size_px(level, Vector2(720, 1280), ARROW_FRAMING.default_orientation())
+			assert(tile_size >= ARROW_FRAMING.TILE_MIN_PIXELS, "faceted level %d may reduce density only when its tile reaches 96 px (found %d px)" % [level_idx + 1, roundi(tile_size)])
+		else:
+			assert(level.arrows.size() <= ArrowHuntGenerator._target_count(level.level_index), "faceted level %d stays within its requested arrow target" % (level_idx + 1))
 
 		# Independent solver verification
 		var solve_result := ArrowHuntSolver.solve(level)

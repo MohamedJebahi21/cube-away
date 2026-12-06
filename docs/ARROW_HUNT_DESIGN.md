@@ -12,6 +12,8 @@
 
 > **Source implementation update (2026-12-06, phone-count pass):** Generated levels now target 8–20 arrows on levels 1–5, 20–45 on 6–15, 40–75 on 16–30, 70–110 on 31–36, then grow by about one arrow every six levels to a hard cap of 120. Counts are still bounded by exposed-surface capacity and levels remain solver-verified. The projected 44 dp tile-size requirement is handled in a separate camera/framing pass.
 
+> **Source implementation update (2026-12-06, tile-size pass):** The shared portrait framing helper measures the smallest camera-facing tile edge against a 96 px floor at 720×1280. Voxel recipes step down in size and faceted recipes coarsen their face-cell spacing until that edge clears the floor. The requested count curve remains the target; generation lowers actual counts only when the larger face cells leave less surface capacity. Every level remains validated and solver-checked. Capture diagnostics report the projected edge at all three reference sizes for levels 1–300.
+
 ---
 
 ## Vue d'ensemble et Objectif
