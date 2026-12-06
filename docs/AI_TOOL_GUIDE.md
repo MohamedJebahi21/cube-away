@@ -57,7 +57,7 @@ There are no project autoload singletons. `SaveManager`, catalogs and data helpe
 - `scenes/main.tscn` for Classic Blocks and the internal 6-SIDE demonstrations.
 - `scenes/arrow_hunt.tscn` for Arrow Hunt campaign levels and the daily puzzle.
 
-### Campaign and 6-SIDE path
+### Classic Blocks and internal compatibility path
 
 ```text
 HomeMenu → Main/GameManager

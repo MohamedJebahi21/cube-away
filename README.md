@@ -1,173 +1,89 @@
 # Exit Vector
 
-A 3D directional cube-removal puzzle game for Android, built in Godot 4 with GDScript.
+Exit Vector is a 3D arrow puzzle for Android, built with Godot 4.7.2 and GDScript. Rotate a faceted shape, read each arrow’s exit path, and remove arrows in an order that opens routes through the puzzle.
 
-Tap a cube whose exit arrow points at open space. If another cube stands anywhere
-along that arrow's path before the board edge, the cube is blocked and shakes.
-Clear every cube to solve the puzzle and advance through the campaign.
+## Modes
 
-Campaign arrows use a white badge on the cube's top face and leave only in the four
-horizontal directions: +X, -X, +Z, and -Z. The optional 6-SIDE demo mode adds three
-separate hand-authored puzzles whose arrows sit on exposed cube faces and may point
-along any of the six world axes. The camera can orbit freely around the pack.
+- **Arrow Hunt** is the main mode. Its deterministic, endlessly generated campaign introduces standard arrows, edge-wrapping arrows, and double-ended arrows over time. A separate daily puzzle is generated from the current UTC date.
+- **Classic Blocks** is a secondary 100-level cube campaign with five chapters, a level selector, and local completion records.
 
-## Features
+The modes have separate rule grids and progression. A clear path removes an arrow or cube; the first occupied position along its path blocks it. In-progress Arrow Hunt runs resume after app pause or restart. Daily runs resume only on the same UTC date.
 
-- **100-Level Campaign**: Five chapters with progressive difficulty, a level selector,
-  completion states, unlocks, and deterministic structural motifs.
-- **Arrow Hunt**: A separate 36-level 3D surface-arrow mode with generated connected voxel
-  shapes, Zen and challenge play, stars, unlocks, and cosmetic arrow styles.
-- **Save & Persistence**: Progress and settings automatically persist to
-  `user://progress.cfg` via `SaveManager`, with graceful fallback for missing or corrupted data.
-- **Audio & Haptic Feedback**: Procedural synthesized audio cues (`AudioManager`)
-  for removals, blocked taps, and completions, with separate sound and haptics toggles.
-- **Intuitive Controls**: Responsive one-finger orbit rotation, two-finger pinch zoom,
-  quick-tap selection with gesture disambiguation, and a one-tap HUD Recenter button.
-- **Clear Feedback**: The HUD shows level progress, explains the exit rule, and identifies
-  why a blocked cube cannot move.
-- **First-run guide**: A short, skippable tutorial introduces arrow reading, blockers,
-  camera orbit, pinch zoom, and hints. Tutorial completion is saved locally.
-- **Accessibility**: Optional color-blind-friendly cube colors, larger interface text,
-  and reduced-motion controls are available and persist across launches.
-- **Daily sharing**: After a daily clear, copy a spoiler-free result message to share in any chat.
-- **6-SIDE demonstrations**: Three opt-in, hand-authored puzzles introduce face-mounted arrows and six-direction exits without changing campaign levels or saves.
-- **Debug performance monitor**: Debug builds show live FPS, CPU frame time, scene-node count,
-  draw calls, and memory so Android performance can be checked on-device.
-- **Android Export Presets**: Android AAB and debug APK presets target SDK 36, min SDK 24,
-  and use application ID `com.mohamedjebahi.exitvector`. Signing credentials and store/privacy setup remain outstanding.
-- **Monetization**: No ads or rewarded hint flow are active. The existing `AdManager` is a disabled stub
-  and is not a shippable ad integration.
+## Player features
 
-## Opening Levels
+- One-finger orbit, two-finger pinch zoom, tap selection, hints, and a clear-move action.
+- Zen and challenge play, challenge stars, unlockable arrow styles, and daily streaks in Arrow Hunt.
+- Sound, haptics, reduced-motion, high-contrast colors, and larger text settings.
+- Local save backups and Android platform backup. No accounts, cloud sync, analytics, or active ads are implemented.
 
-| Level | Name | Cubes | Structure |
-|---|---|---|---|
-| 1 | First Light | 10 | Introductory slab with stacked core |
-| 2 | Crossroads | 14 | Cross-axial interlocking paths |
-| 3 | The Vault | 18 | Solid two-layer block with internal dependencies |
-| 4 | Prism | 22 | Stepped pyramid structure with multi-directional exits |
-| 5 | Monolith | 26 | Dense three-tier cube with deep dependency chains |
-
-The complete campaign contains 100 levels across five 20-level chapters. Generated levels now
-rotate across ten structural motifs rather than repeating the same five-motif cycle. Levels 1–5 retain
-their original hand-authored layouts. Levels 6–100 use fixed, deterministic connected-shape
-recipes across crossings, staircases, towers, bridges, and layered cores. Their arrow paths are
-constructed acyclically and the campaign test solver checks every level. See
-`docs/LEVEL_CATALOG.md` for all levels, design notes, difficulty labels, and solver metrics.
+Keyboard focus and alternate clear-move actions are implemented. Android TalkBack support has not been validated on a device and is not claimed here.
 
 ## Controls
 
 | Action | Mouse | Touch |
-|---|---|---|
-| Select a cube | Left click | Tap |
-| Orbit camera | Left drag | One-finger drag |
+| --- | --- | --- |
+| Select a clear arrow/cube | Click | Tap |
+| Rotate the shape/board | Drag | One-finger drag |
 | Zoom | Mouse wheel | Two-finger pinch |
-| Recenter view | Recenter button | Recenter button |
-| Select a level | Levels button | Levels button |
-| Open 6-SIDE demos | 6-SIDE button | 6-SIDE button |
-| Clear one legal move without aiming | Keyboard/controller focus to “Remove a clear-path cube” | Accessibility overlay action |
+| Find a legal move | HUD clear-move action | HUD clear-move action |
+| Ask for a hint | HUD hint action | HUD hint action |
+| Restart or return home | HUD action | HUD action |
 
-A mouse press counts as a tap within an 8 px movement threshold and 700 ms. A touch
-uses an 8 dp target converted to Godot viewport units using device DPI and viewport
-dimensions (12 viewport units is the fallback); the campaign touch tap window is
-1200 ms. Once a gesture becomes an orbit drag, it cannot also select a cube. A second
-finger cancels a pending campaign tap. Arrow Hunt has its own touch gesture handler.
-Both game modes provide a “clear move” action for keyboard/controller users.
+Arrow Hunt and Classic Blocks use separate input handlers and puzzle rules. The game targets a portrait 720 × 1280 design viewport, adapts to landscape, and accounts for mobile safe-area insets.
 
-## Tests
+## Project layout
 
-Run the full automated test suite headlessly:
+| Path | Responsibility |
+| --- | --- |
+| `scripts/core/` | Puzzle models, generators, solvers, level definitions, and persistence |
+| `scripts/game/` | Runtime coordinators, boards, Arrow Hunt mode, audio, and effects |
+| `scripts/input/` | Touch thresholds and campaign gesture classification |
+| `scripts/camera/` | Campaign camera and Arrow Hunt trackball rotation |
+| `scripts/ui/` | Home menu, HUDs, and shared UI palette |
+| `scripts/visuals/` | Arrow Hunt surface renderer and arrow-path geometry |
+| `scenes/` | Home, Classic Blocks, Arrow Hunt, and component scenes |
+| `tests/` | Rule, persistence, generation, input, and scene-layout checks |
+| `docs/AI_TOOL_GUIDE.md` | Architecture map and instructions for AI coding tools |
 
-```bash
-godot --headless --path . --script res://tests/run_tests.gd
+Read [AGENTS.md](AGENTS.md) and [docs/AI_TOOL_GUIDE.md](docs/AI_TOOL_GUIDE.md) before changing code. `PuzzleGrid` owns Classic Blocks legality; `ArrowHuntGrid` owns Arrow Hunt legality. HUDs and renderers present model state and must not implement puzzle rules.
+
+## Local saves
+
+Progress and settings are stored in `user://progress.cfg` under the stable custom user-data directory `exit_vector`. On the first run after the rename, `SaveManager` imports an existing save from the previous default project-name directory if one is present. Saves remain on-device; Android backup is enabled in both export presets.
+
+## Run and test
+
+Open the project in Godot 4.7.2 or run it from the project root:
+
+```powershell
+& 'F:\Tools\Godot\Godot_v4.7.2-stable_win64.exe' --path .
 ```
 
-Covered suites:
-- **`TestPuzzleGrid`**: Obstruction along all six directions, nearest-blocker reporting,
-  off-axis cubes, empty-cell traversal, boundary exit, blocked removal rejection,
-  double removal rejection, fixed bounds, and negative coordinates.
-- **`TestLevel01`**: Level 1 determinism, solvability, and dependency depth.
-- **`TestCampaign`**: All 100 levels checked for structural validity, unique layouts,
-  monotonic size progression, solvability, initial free counts,
-  and `SaveManager` persistence.
-- **`smoke_gameplay.gd`**: Real scene instantiation, level-selector unlock/current states,
-  raycasting, removal animations, and completion overlay verification.
-- **`test_gestures.gd`**: Drag-vs-tap disambiguation, pinch zoom, jitter tolerance,
-  and touch cancellation.
-- **`test_tap_stress.gd`**: 300 deterministic taps through the game input classifier,
-  raycast, board, and puzzle rules, with removal-count and HUD consistency checks.
-- **`TestMultiFaceMode`**: Six-axis clear/block checks, exposed/perpendicular arrow faces,
-  solver validation for all three demos, arrow orientation bases, and frozen legacy campaign signatures.
-- **Arrow Hunt tests**: `test_arrow_hunt_data.gd`, `test_arrow_hunt_generation.gd`,
-  `test_faceted_shapes.gd`, `test_removal_combo_tracker.gd`, and `test_mastery_rating.gd`
-  cover generated data, geometry, scoring and progression logic.
+Run the full headless suite and the separate scene/layout checks:
 
-## Android Export & Google Play
+```powershell
+& 'F:\Tools\Godot\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --script res://tests/run_tests.gd
+& 'F:\Tools\Godot\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --script res://tests/test_scene_integrity.gd
+```
 
-Export presets are defined in `export_presets.cfg`:
+The scene check loads project scripts/scenes and checks the home, Classic Blocks, and Arrow Hunt views at 360×640, 720×1280, 1080×2400, 1440×3200, and 1280×720. It opens the level selector and player journal at the three larger portrait sizes. These viewport checks do not replace physical-device testing.
 
-- **Preset 0: `Android AAB (Release)`**: Configured to generate an Android App Bundle (`.aab`),
-  configured for `package/name="Exit Vector"`, `package/unique_name="com.mohamedjebahi.exitvector"`, `target_sdk="36"`, and `min_sdk="24"`.
-- **Preset 1: `Android APK (Debug)`**: Generates debug APK for direct sideloading and ADB testing.
+## Android export
 
-To build a signed release bundle after installing Godot's Android export template and SDK, creating an upload keystore, and supplying its path, alias, and password to the temporary-project exporter:
-```bash
+Both Android presets use application ID `com.mohamedjebahi.exitvector`, display name `Exit Vector`, minimum API 24, and target API 36. The release preset produces an AAB; the debug preset produces an APK.
+
+To export a debug APK:
+
+```powershell
+& 'F:\Tools\Godot\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --export-debug 'Android APK (Debug)' 'build/exit-vector-debug.apk'
+```
+
+To produce a signed release AAB, install Godot’s Android export template and Android SDK, keep the upload keystore outside the repository, then run:
+
+```powershell
 python scripts/release/export_release.py
 ```
 
-To build the debug APK:
-```bash
-  godot --headless --path . --export-debug "Android APK (Debug)" build/exit-vector-debug.apk
-```
+The script prompts for key details locally and stages them in a temporary project. Never place signing passwords or keystores in the repository, command history, or chat. Run `python scripts/release/preflight.py` and review [docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md](docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md) before release. A successful desktop export is not a substitute for physical-device testing or Play Console review.
 
-The presets are configuration only; this repository is not yet release-ready. Configure a non-debug
-keystore outside version control, set `application/config/privacy_policy_url` to the published HTTPS
-policy, verify the generated AAB, and complete Play Console declarations and testing before
-publication. To export without persisting signing secrets in the tracked preset, run
-`python scripts/release/export_release.py`. See `docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md` for launch gaps.
-
-## Structure
-
-| Path | Responsibility |
-|---|---|
-| `scripts/core/` | Pure puzzle logic, level catalog, save manager, level definitions |
-| `scripts/game/` | `Board`, `CubeView`, `CubeMesh`, `GameManager`, `AudioManager` |
-| `scripts/camera/` | `OrbitCamera` damped rig |
-| `scripts/input/` | `TapOrbitInput` gesture classification |
-| `scripts/ui/` | `HUD`, `HomeMenu`, `ArrowHuntHUD`, shared semantic palette |
-| `scripts/visuals/` | Arrow Hunt instanced renderer and generated arrow-path geometry |
-| `scripts/monetization/` | Disabled `AdManager` stub; no provider integration |
-| `shaders/` | Screen-space vignette drawn behind the HUD |
-| `scenes/` | Home, campaign, Arrow Hunt, cube and HUD scenes |
-| `tests/` | Headless unit, integration, gesture, and stress tests |
-| `docs/PUZZLE_RULES.md` | Authoritative puzzle and campaign specification |
-
-## Automated checks
-
-Run the focused suite first, then the structural and runtime checks:
-
-```sh
-godot --headless --path . --script res://tests/run_tests.gd
-godot --headless --path . --script res://tests/smoke_gameplay.gd
-godot --headless --path . --script res://tests/test_gestures.gd
-godot --headless --path . --script res://tests/test_tap_stress.gd
-godot --headless --path . --script res://tests/test_scene_integrity.gd
-```
-
-`test_scene_integrity.gd` loads every script and scene and checks the three entry
-scenes at 360×640, 720×1280 and 1280×720, so a HUD control pushed off a narrow
-screen fails the build. `.github/workflows/godot-tests.yml` runs the same set on
-push and pull request.
-
-Capture the layouts for visual review (windowed, not `--headless`):
-
-```sh
-godot --path . --script res://tests/capture_layouts.gd
-```
-
-Images land in the Git-ignored `artifacts/layout-check/`. Before a release build,
-run `python scripts/release/preflight.py`; it reports repository-side blockers and
-never prints signing secrets.
-
-For the current system map, module boundaries, AI-agent instructions, and documentation
-index, start with [AGENTS.md](AGENTS.md) and [docs/AI_TOOL_GUIDE.md](docs/AI_TOOL_GUIDE.md).
+The public privacy-policy URL remains blank until the publisher provides a finalized HTTPS policy. Ads are a disabled stub. The repository contains Android export presets only; it has no iOS or desktop export presets.

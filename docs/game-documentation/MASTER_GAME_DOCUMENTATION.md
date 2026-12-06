@@ -1,14 +1,14 @@
 # Exit Vector — Complete Game Documentation
 
-**Purpose:** Current technical and gameplay brief for maintainers and AI coding assistants. Refreshed 2026-12-03 against source. Recorded tests and device evidence below are historical evidence with their dates; they do not validate untested source edits made after those dates. Start with [AGENTS.md](../../AGENTS.md) and [AI Tool Guide](../AI_TOOL_GUIDE.md) for repository workflow and the architecture map.
+**Purpose:** Current technical and gameplay brief for maintainers and AI coding assistants. Refreshed 2026-12-06 against source. Recorded device evidence remains historical and does not validate untested source edits. Start with [AGENTS.md](../../AGENTS.md) and [AI Tool Guide](../AI_TOOL_GUIDE.md) for repository workflow and the architecture map.
 
 ## 1. Game concept and objective
 
-Exit Vector is a portrait-first 3D arrow-removal puzzle made with Godot 4.7.2 and GDScript for Android, with an adaptive landscape HUD. Players inspect a 3D shape, select arrows whose exit paths are clear, and remove them to open routes for others. This source contains its own implementation and assets.
+Exit Vector is a portrait-first 3D arrow puzzle made with Godot 4.7.2 and GDScript for Android, with an adaptive landscape HUD. Arrow Hunt is the primary mode: players inspect a 3D shape, select arrows whose exit paths are clear, and remove them to open routes for others. Classic Blocks is a secondary cube-puzzle campaign.
 
-The player clears every cube from a 3D structure. A cube's top badge points along one of four horizontal world axes: `+X`, `-X`, `+Z`, or `-Z`. If any other occupied cell lies along that ray before it leaves the fixed level bounds, the cube is blocked. A clear cube may leave. There is no timer, lives, score, or failure screen. Since removal only deletes occupancy, legal moves cannot make another cube newly blocked; solvable levels have a monotonic clear path.
+In Arrow Hunt, the player clears arrows from the faces of a 3D shape. Standard arrows point along a face, wrap arrows cross to an adjacent exposed face, and double-ended arrows may leave from either end. A path is blocked by the first active arrow in its way. The separate Classic Blocks campaign uses top-face arrows on cubes. Since removal only deletes occupancy, a legal move cannot create a new blocker.
 
-The campaign loop is: load the saved current level → inspect/orbit the board → tap a visible cube or use the accessible clear-move action → validate against the occupancy grid → fly it out or show blocked feedback → update HUD/audio/haptics → show completion and unlock the next level when the grid empties. The home screen also launches Daily Puzzle, the three 6-SIDE demonstrations, and a separate 36-level Arrow Hunt mode.
+The primary loop is: load an Arrow Hunt campaign or UTC daily shape → rotate it → tap an arrow or request a clear move → validate against `ArrowHuntGrid` → animate a clear arrow or show blocker feedback → update the HUD → record completion. The home screen launches Arrow Hunt first and Classic Blocks second. Internal MultiFace demonstrations are not part of the player-facing route.
 
 ## 2. Exact puzzle model and interaction
 
@@ -50,7 +50,7 @@ The recipe builder grows a connected shape using a six-neighbor frontier. A moti
 
 Difficulty labels now come from rule-derived structural metrics: dependency depth, initial-choice scarcity, blocker density, horizontal direction variety, and branching. The model is deterministic and solver-based, but still needs human playtesting to calibrate labels. `docs/LEVEL_CATALOG.md` lists per-level measurements and scores.
 
-`GameManager` stores zero-based `_current_level_index` and `_highest_unlocked`. Completing a level unlocks the next; the player advances explicitly via Next. The level selector disables indices greater than highest unlocked. `SaveManager` (`scripts/core/save_manager.gd`) stores campaign indices, sound/haptics settings, unique campaign clears, lifetime clear/cube totals, and UTC Arrow Hunt daily completion/streak data in `user://progress.cfg`. The daily is generated from the UTC `YYYYMMDD` date and does not select from or advance campaign levels. Values are validated and campaign indices clamped. Reopening campaign rebuilds the selected level from its original cube array; individual removed cubes and camera angle are not saved. Records stay on this device; there is no cloud save.
+`GameManager` stores zero-based Classic Blocks indices. `SaveManager` (`scripts/core/save_manager.gd`) stores campaign indices, settings, Arrow Hunt progression, local records, and the active Arrow Hunt run in `user://progress.cfg`. The project uses a stable custom directory named `exit_vector` and imports an older default-name save if present. Arrow Hunt run snapshots contain the deterministic level index, removed arrow IDs, move count, mode, and UTC daily date when applicable. Successful removals, app pause/focus loss, and window close persist the snapshot; restart, completion, and mode changes clear it. Daily runs resume only on the same UTC date. Records stay on this device; there is no cloud save.
 
 ## 5. 3D presentation and Android renderer
 
@@ -119,7 +119,7 @@ Important exact APIs and details are in [FUNCTION_REFERENCE.md](FUNCTION_REFEREN
 - Godot `tests/run_tests.gd`: puzzle and all 100 campaign tests passed.
 - `tests/test_gestures.gd`: drag/tap distinction, pinch, jitter, native touch, and camera-above/below checks passed.
 - `tests/test_tap_stress.gd`: 300 deterministic input-classifier-to-raycast/board taps passed (142 removals and 14 clears in the latest run). It also verifies underside bottom-row ray-picking and the complete blocked response: reaches safe touching distance, red state, fixed blocker, exact return, animation guard, material restoration.
-- Android debug APK exported to `build/cube-away-debug.apk`, installed/launched over ADB on Samsung SM-G991B. Manual blocked selection showed a red cube and HUD warning, kept the count at 35/35, then returned the cube to its original position.
+- Historical Android debug APK from 2026-12-02 was exported as `build/cube-away-debug.apk` and installed/launched over ADB on Samsung SM-G991B. Manual blocked selection showed a red cube and HUD warning, kept the count at 35/35, then returned the cube to its original position. This predates the Exit Vector application ID and does not verify current source on a phone.
 - Screenshots during earlier phone checks showed the camera can look below the board and the cubes render as solid colors.
 - The player journal opens from the HUD and shows saved records and milestone states. The previous campaign-backed daily behavior is historical; on 2026-12-06 the home menu daily route moved to the separate UTC-seeded Arrow Hunt scene.
 - UTC daily date/seed rules, streak idempotency, spoiler-free result text, and the Arrow Hunt daily scene/HUD route are covered by the 2026-12-06 test run. Earlier daily campaign-return checks describe the retired route.
@@ -135,15 +135,15 @@ Important exact APIs and details are in [FUNCTION_REFERENCE.md](FUNCTION_REFEREN
 
 ## 9. Confirmed technical weaknesses and improvement ideas
 
-1. **Release pipeline (P1):** configure a protected release key, production icons, consistent Android SDK/build tools, export and inspect a signed AAB, and test release configuration.
-2. **Difficulty and repetition (P2):** generated motifs repeat in five recipe families; continue human playtesting to validate structural difficulty labels and tune recipe variety.
-3. **Touch threshold (P2):** 90-pixel/1200-ms native touch tolerance can make short slow drags select cubes; test density-aware thresholds and actual finger drags.
-4. **UI adaptation/accessibility (P2):** portrait layout and reduced motion exist; safe-area, screen-reader, localization, and text-scaling support need device/accessibility review.
+1. **Release pipeline (P1):** debug APK export is verified. Configure a protected upload key, export and inspect a signed AAB, and complete Play declarations and device testing.
+2. **Difficulty and repetition (P2):** continue human playtesting to validate difficulty labels and the feel of generated Arrow Hunt progression.
+3. **Touch threshold (P2):** density-aware tap thresholds are implemented; test actual finger feel on physical Android devices.
+4. **UI adaptation/accessibility (P2):** responsive layouts and safe-area insets are implemented and viewport-checked; TalkBack, device safe areas, and text scaling need physical review.
 5. **Ad integration (P2):** keep disabled; integrate a consent-aware provider and verified reward callbacks before any enablement.
 6. **Visual shading (P3):** unshaded body fulfills solid color goals but reduces shape shading; experiment with subtle opaque face shading.
 7. **Exit travel length (P3):** successful removal always travels three units, so at the largest bounds it may disappear before visually reaching the outer edge; derive travel from level bounds.
 8. **Android performance (P3):** headless structure counts and desktop CPU lookups improved; measure frame time, memory, and thermal behavior on actual Android hardware before considering deeper batching.
-9. **Save migration (P3):** add a save schema version before changing configuration fields.
+9. **Save durability (P3):** schema migration, backup recovery, old-directory migration, and active Arrow Hunt run restore are implemented and covered by tests. Physical Android interruption/restore testing remains open.
 10. **Arrow helper clarity (P3):** projection helper functions/comments are not the current badge path; align documentation/tests with actual fixed-world runtime behavior.
 
 More detail and confirmed-vs-hypothesis separation: [TECHNICAL_AUDIT.md](TECHNICAL_AUDIT.md).
@@ -173,14 +173,14 @@ More detail and confirmed-vs-hypothesis separation: [TECHNICAL_AUDIT.md](TECHNIC
 
 ## 12. Boundaries and unresolved questions
 
-This is a technical knowledge handoff, not a Play Store readiness certification. Only one Samsung SM-G991B was used for historic manual game interaction. There is no evidence in this repository for cloud saves, account identity, analytics, level telemetry, live ads, localization, or production release signing. The code supports the behavior described above, but frame-rate/performance conclusions need measurements on more Android devices. The tap-threshold documentation was refreshed on 2026-12-03. The current source changes still need a clean Godot parse/run after the recent parser fixes.
+This is a technical handoff, not a Play Store readiness certification. Previous Samsung SM-G991B interaction is historical. No cloud saves, account identity, analytics, level telemetry, live ads, or production release signing are implemented. The current debug APK exports successfully, but frame-rate/performance conclusions need measurements on more Android devices. TalkBack, release AAB signing, privacy-policy publication, and Play Console declarations remain unverified or incomplete.
 
-## 13. Current source-change verification note (2026-12-03)
+## 13. Current source-change verification note (2026-12-06)
 
-Source edits on 2026-12-03 added responsive controls, density-aware touch thresholds, focus navigation, accessible clear-move actions, shared palette tokens, idle-processing changes, and a temporary-project release exporter. Godot 4.7.2 subsequently reported missing global identifiers for newly introduced helpers and an indentation parse error; those code issues were corrected by explicit script preloads and indentation repair. The project has not yet been reopened in Godot after those corrections. Do not describe these changes as runtime-verified until a fresh editor/project launch and relevant test runs succeed.
+Godot 4.7.2 completed the full test suite and scene-integrity checks on 2026-12-06. The level selector and player journal fit the 720×1280, 1080×2400, and 1440×3200 portrait viewports in the automated checks. Godot exported `build/exit-vector-debug.apk`; `aapt2` confirmed package ID, label, min/target API, and vibration permission. This is not a signed release AAB or a physical-device test.
 
 ### Arrow Hunt architecture
 
 Arrow Hunt is a separate game path, not a variant of `PuzzleGrid`. `ArrowHuntMode` obtains deterministic generated content from `ArrowHuntGenerator`, tracks removals in `ArrowHuntGrid`, resolves surface-arrow picking with `ArrowHuntPicking`, and sends packed geometry to `ArrowHuntRenderer`. The mode has an endless deterministic level path, a UTC-seeded medium daily puzzle, standard/wrap/double-ended arrow rules, Zen/challenge state, stars, unlocked cosmetic styles, pooled removal views, and its own HUD. `ArrowHuntGrid` owns clear-path legality and adjacent-face wrap transfers. Its accessible clear-move action chooses a free arrow from the model; UI and renderer are not rule authorities.
 
-The launch scene is `scenes/home_menu.tscn`. It switches into `scenes/main.tscn` for Classic Blocks and internal 6-SIDE demonstrations, and `scenes/arrow_hunt.tscn` for Arrow Hunt campaign and UTC daily play. No project autoloads are declared; shared services are static/ref-counted classes or children created by the active mode. Shared interface colors live in `scripts/ui/ui_palette.gd`; consumers explicitly preload this script as `UI_PALETTE` rather than depending on global class-cache registration.
+The launch scene is `scenes/home_menu.tscn`. Arrow Hunt is the primary card and switches to `scenes/arrow_hunt.tscn` for campaign and UTC daily play. Classic Blocks is secondary and switches to `scenes/main.tscn`; internal MultiFace demos are not linked from the player menu. No project autoloads are declared; shared services are static/ref-counted classes or children created by the active mode. Shared interface colors live in `scripts/ui/ui_palette.gd`; consumers explicitly preload this script as `UI_PALETTE` rather than depending on global class-cache registration.

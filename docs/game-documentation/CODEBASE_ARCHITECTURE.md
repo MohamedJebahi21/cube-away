@@ -73,6 +73,6 @@ Some data is accessed across component boundaries through underscored members in
 
 Arrow Hunt runs through `ArrowHuntMode`, not `GameManager`. Its content path is `ArrowHuntGenerator` → `ArrowHuntLevel`/`ArrowHuntShape` → `ArrowHuntGrid`; `ArrowHuntGrid` is the rules authority. `ArrowHuntPicking` resolves the visual selection, `ArrowHuntRenderer` batches repeated board/arrow geometry, and `ArrowHuntHUD` emits user actions. `ArrowHuntTrackball` handles orientation math. The renderer and input must not calculate legal removals. Shared touch conversion is implemented by `scripts/input/touch_metrics.gd`; shared semantic colors are in `scripts/ui/ui_palette.gd`.
 
-There are no project autoloads in `project.godot`. `HomeMenu` changes scenes to the campaign/daily/6-SIDE path or Arrow Hunt. `SaveManager` and `PlayerRecords` hold local configuration and record methods; mode coordinators create runtime audio and effect services.
+There are no project autoloads in `project.godot`. `HomeMenu` launches Arrow Hunt as the primary mode and Classic Blocks as the secondary mode. Internal MultiFace examples are not routed from the player menu. `SaveManager` and `PlayerRecords` hold local configuration and record methods; mode coordinators create runtime audio and effect services.
 
 New utility scripts are explicitly preloaded by path when used by multiple scripts. This avoids relying on the editor having refreshed its global `class_name` cache immediately after a new file is added. The shared palette intentionally does not declare a global class name.

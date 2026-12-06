@@ -4,7 +4,7 @@
 
 ## Information the current game stores
 
-Exit Vector stores campaign progress, game settings, and play records (such as completed puzzles and arrows removed) on the device in the app’s private storage. The current project does not implement accounts, cloud synchronization, analytics, or enabled advertising. The Android presets declare vibration permission only.
+Exit Vector stores campaign progress, game settings, and play records (such as completed puzzles and arrows removed) in the app’s private storage. Android backup is enabled for this data, so the device’s Android backup service may restore it according to the player’s device and account settings. The game does not implement its own account or cloud-sync service, analytics, or enabled advertising. The Android presets declare vibration permission. The publisher must confirm this backup behavior and explain it in the final policy and Play Data safety declaration.
 
 ## Sharing and retention
 
