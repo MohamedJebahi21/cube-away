@@ -1,10 +1,10 @@
-# Cube Away: Game Overview
+# Exit Vector: Game Overview
 
 ## What the game is
 
-Cube Away is a **portrait-first 3D directional cube-removal puzzle for Android**, built with Godot 4.7.2 and GDScript. The HUD adapts to portrait and landscape viewports. The player studies a compact stack of colored cubes. Each cube has a top-face arrow showing one of four horizontal exit directions: left/right on X or forward/back on Z.
+Exit Vector is a **portrait-first 3D arrow-removal puzzle for Android**, built with Godot 4.7.2 and GDScript. The HUD adapts to portrait and landscape viewports. The player rotates a compact 3D shape and clears arrows whose paths are unobstructed.
 
-The game takes inspiration from the directional block-removal puzzle format associated with *Cube Away 3D Puzzle*: inspect arrows, find an unobstructed route to the structure's edge, and remove cubes in an order that opens routes for others. This repository contains its own implementation, authored level data, procedural campaign recipes, materials, UI, audio, and shaders. The source does not establish any licensing or affiliation with another game's publisher.
+The game belongs to the 3D directional puzzle genre: inspect arrows, find an unobstructed route off the shape, and remove them in an order that opens routes for others. This repository contains its own implementation, authored level data, procedural campaign recipes, materials, UI, audio, and shaders.
 
 ## Objective and challenge
 

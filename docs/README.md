@@ -1,4 +1,4 @@
-# Cube Away documentation index
+# Exit Vector documentation index
 
 Use this page to choose the current source of truth. Older audit and reconstruction files are valuable history, but check their dates and compare claims with source before acting on them.
 
@@ -20,6 +20,7 @@ Use this page to choose the current source of truth. Older audit and reconstruct
 
 ## Release, privacy, and testing
 
+- [Google Play store listing draft](STORE_LISTING.md) — current title and subtitle metadata.
 - [Google Play release checklist](GOOGLE_PLAY_RELEASE_CHECKLIST.md)
 - [Release preflight](../scripts/release/preflight.py) — repository-side blockers before an upload.
 - [Android signing guide](RELEASE_SIGNING_GUIDE.md)

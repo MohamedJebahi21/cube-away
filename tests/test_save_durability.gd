@@ -18,6 +18,7 @@ static func run() -> Array[String]:
 	_test_corrupt_primary_recovers(failures, path)
 	_test_missing_primary_recovers(failures, path)
 	_test_legacy_save_migrates(failures, path)
+	_test_previous_project_folder_migration(failures, path)
 	_test_arrow_hunt_run_round_trip(failures, path)
 	_test_no_temp_file_left_behind(failures, path)
 	SaveFixture.cleanup()
@@ -136,6 +137,21 @@ static func _test_arrow_hunt_run_round_trip(failures: Array[String], path: Strin
 	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "daily_date", "")
 	_check(failures, malformed.save(path) == OK, "a malformed run snapshot fixture can be written")
 	_check(failures, SaveManager.load_arrow_hunt_run().is_empty(), "malformed run data is discarded instead of trusted")
+
+
+static func _test_previous_project_folder_migration(failures: Array[String], path: String) -> void:
+	var legacy_path := path + ".old-project-folder"
+	var legacy := ConfigFile.new()
+	legacy.set_value(SaveManager.SECTION_GAME, SaveManager.KEY_HIGHEST_UNLOCKED, 8)
+	_check(failures, legacy.save(legacy_path) == OK, "a previous-folder save fixture can be written")
+	for target in [path, path + ".bak"]:
+		if FileAccess.file_exists(target):
+			DirAccess.remove_absolute(target)
+	_check(failures, SaveManager._migrate_save_from_path(legacy_path), "a prior project-folder save imports to the configured user directory")
+	_check(failures, int(SaveManager.load_progress().get("highest_unlocked", -1)) == 8, "folder migration preserves unlocked progress")
+	DirAccess.remove_absolute(legacy_path)
+	if FileAccess.file_exists(path + ".bak"):
+		DirAccess.remove_absolute(path + ".bak")
 
 
 static func _check(failures: Array[String], condition: bool, label: String) -> void:

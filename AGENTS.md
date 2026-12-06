@@ -1,4 +1,4 @@
-# Cube Away repository guide
+# Exit Vector repository guide
 
 This is a Godot 4.7.2 GDScript Android puzzle game. The audience is a broad Google Play market; changes should preserve readable touch gameplay and work toward a polished, accessible mobile release.
 

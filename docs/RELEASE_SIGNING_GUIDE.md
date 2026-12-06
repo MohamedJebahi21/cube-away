@@ -1,4 +1,4 @@
-# Android Release Signing Guide for Cube Away
+# Exit Vector Android Release Signing Guide
 
 This guide walks through generating a secure Android release keystore, configuring Godot's export preset, and building a production-ready signed Android App Bundle (`.aab`) for the Google Play Store.
 
@@ -20,7 +20,7 @@ Run Java's `keytool` (included with Android Studio and OpenJDK) in your terminal
 ```powershell
 keytool -v -genkeypair `
   -keystore release.keystore `
-  -alias cubeaway `
+  -alias exitvector `
   -keyalg RSA `
   -keysize 2048 `
   -validity 10000 `
@@ -31,7 +31,7 @@ keytool -v -genkeypair `
 ```bash
 keytool -v -genkeypair \
   -keystore release.keystore \
-  -alias cubeaway \
+  -alias exitvector \
   -keyalg RSA \
   -keysize 2048 \
   -validity 10000 \
@@ -80,13 +80,13 @@ Before uploading to Google Play Console:
 
 1. **Verify signature using `bundletool` or `jarsigner`:**
    ```bash
-   jarsigner -verify -verbose -certs build/cube-away-release.aab
+   jarsigner -verify -verbose -certs build/exit-vector-release.aab
    ```
 2. **Test on a physical device using `bundletool`:**
    Generate universal test APK from the bundle and install:
    ```bash
-   bundletool build-apks --bundle=build/cube-away-release.aab --output=build/cube-away.apks --mode=universal
-   bundletool install-apks --apks=build/cube-away.apks
+   bundletool build-apks --bundle=build/exit-vector-release.aab --output=build/exit-vector.apks --mode=universal
+   bundletool install-apks --apks=build/exit-vector.apks
    ```
 3. **Google Play Console Release Checklist:**
    - Enrol in **Google Play App Signing** (recommended: let Google manage the app signing key, use your keystore as upload key).

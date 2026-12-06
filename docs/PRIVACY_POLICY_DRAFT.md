@@ -1,10 +1,10 @@
-# Cube Away — privacy policy draft
+# Exit Vector — privacy policy draft
 
 **Draft for review; not yet published.** The publisher name and a working privacy contact are still required. Confirm this text against the final exported app and every included SDK, publish it at a public HTTPS URL, then set that URL in `application/config/privacy_policy_url` so the in-app Privacy Policy button opens it.
 
 ## Information the current game stores
 
-Cube Away stores campaign progress, game settings, and play records (such as completed puzzles and cubes removed) on the device in the app’s private storage. The current project does not implement accounts, cloud synchronization, analytics, or enabled advertising. The current debug APK declares no Android permissions.
+Exit Vector stores campaign progress, game settings, and play records (such as completed puzzles and arrows removed) on the device in the app’s private storage. The current project does not implement accounts, cloud synchronization, analytics, or enabled advertising. The Android presets declare vibration permission only.
 
 ## Sharing and retention
 

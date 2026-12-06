@@ -18,6 +18,8 @@ const SCENES: Array[String] = [
 const VIEWPORTS: Array[Vector2i] = [
 	Vector2i(360, 640),
 	Vector2i(720, 1280),
+	Vector2i(1080, 2400),
+	Vector2i(1440, 3200),
 	Vector2i(1280, 720),
 ]
 const CONTENT_DIRECTORIES: Array[String] = [
@@ -110,10 +112,38 @@ func _check_layout(scene_path: String, size: Vector2i) -> void:
 		_check_main_menu_order(instance)
 	if scene_path == "res://scenes/main.tscn" and size == Vector2i(720, 1280):
 		_check(instance.find_child("MultiFaceModeButton", true, false) == null, "6-SIDE demo entry point is absent from the player HUD")
+	if scene_path == "res://scenes/main.tscn" and size in [Vector2i(720, 1280), Vector2i(1080, 2400), Vector2i(1440, 3200)]:
+		await _check_campaign_overlays(instance, size)
 	if scene_path == "res://scenes/arrow_hunt.tscn" and size == Vector2i(720, 1280):
 		_check_arrow_hunt_tutorial(instance)
 	viewport.queue_free()
 	await process_frame
+
+
+func _check_campaign_overlays(scene_root: Node, size: Vector2i) -> void:
+	var hud := scene_root.get_node_or_null("HUD") as CanvasLayer
+	if hud == null:
+		_fail("campaign HUD is available for overlay layout checks")
+		return
+	hud.call("show_level_select", 12, 5)
+	await process_frame
+	_check_overlay_panel_inside_viewport("level selector", size, hud.get("_level_select_panel") as Control)
+	_check_buttons("level selector", size, scene_root)
+	hud.call("close_level_select")
+	hud.call("show_journal", 0, SaveManager.player_stats(), false)
+	await process_frame
+	_check_overlay_panel_inside_viewport("player journal", size, hud.get("_journal_panel") as Control)
+	_check_buttons("player journal", size, scene_root)
+	hud.call("hide_journal")
+
+
+func _check_overlay_panel_inside_viewport(label: String, size: Vector2i, panel: Control) -> void:
+	if panel == null:
+		_fail("%s @%dx%d: panel exists" % [label, size.x, size.y])
+		return
+	var rect := panel.get_global_rect()
+	var screen := Rect2(Vector2.ZERO, Vector2(size))
+	_check(screen.encloses(rect), "%s panel stays in viewport at %dx%d" % [label, size.x, size.y])
 
 
 func _check_arrow_hunt_tutorial(scene_root: Node) -> void:

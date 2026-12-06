@@ -74,7 +74,7 @@ def main() -> int:
 	output = (ROOT / output_raw).resolve() if not Path(output_raw).is_absolute() else Path(output_raw).resolve()
 	output.parent.mkdir(parents=True, exist_ok=True)
 
-	with tempfile.TemporaryDirectory(prefix="cubeaway-release-") as temp_name:
+	with tempfile.TemporaryDirectory(prefix="exitvector-release-") as temp_name:
 		staged_project = Path(temp_name) / "project"
 		staged_project.mkdir()
 		copy_project(staged_project)

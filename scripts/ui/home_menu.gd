@@ -1,6 +1,6 @@
 class_name HomeMenu
 extends Control
-## Main launch screen for Cube Away:
+## Main launch screen for Exit Vector:
 ## Choose between Classic Campaign, Arrow Hunt 3D, and the Daily Challenge.
 
 const UI_PALETTE := preload("res://scripts/ui/ui_palette.gd")
@@ -100,7 +100,7 @@ func _build_ui() -> void:
 	_content_vbox.add_child(header)
 
 	var title := Label.new()
-	title.text = "CUBE AWAY"
+	title.text = "EXIT VECTOR"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", MENU_TEXT)
 	title.add_theme_font_size_override("font_size", 36)
@@ -189,10 +189,10 @@ func _build_ui() -> void:
 	bottom_row.add_child(rules_btn)
 
 	_privacy_button = _build_small_button("PRIVACY POLICY", Callable(self, "_open_privacy_policy"))
-	_privacy_button.accessibility_description = "Opens Cube Away's privacy policy in your browser."
+	_privacy_button.accessibility_description = "Opens Exit Vector's privacy policy in your browser."
 	var privacy_url := str(ProjectSettings.get_setting("application/config/privacy_policy_url", "")).strip_edges()
 	_privacy_button.disabled = not privacy_url.begins_with("https://")
-	_privacy_button.tooltip_text = "Configure a public HTTPS privacy policy URL before release." if _privacy_button.disabled else "Read the Cube Away privacy policy"
+	_privacy_button.tooltip_text = "Configure a public HTTPS privacy policy URL before release." if _privacy_button.disabled else "Read the Exit Vector privacy policy"
 	bottom_row.add_child(_privacy_button)
 
 	_build_rules_overlay()
