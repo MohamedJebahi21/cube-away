@@ -18,6 +18,9 @@ const LINE_BOARD_CROP_TOP := 280
 const OUTPUT_DIRECTORY := "res://docs/design/implemented"
 const SAVE_FIXTURE := preload("res://tests/test_support.gd")
 const ARROW_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
+const LINE_ARROW_MESH_BUILDER := preload("res://scripts/visuals/line_arrow_mesh.gd")
+
+var _capture_failures: Array[String] = []
 
 
 func _initialize() -> void:
@@ -39,9 +42,44 @@ func _run() -> void:
 			await _capture(screen, size)
 	for level_number in LINE_BOARD_CROP_LEVELS:
 		await _capture_line_board_crop(level_number)
+	_check_projected_arrowheads()
 	_report_projected_tile_sizes()
 	SAVE_FIXTURE.cleanup()
-	quit()
+	if _capture_failures.is_empty():
+		quit(0)
+	else:
+		for failure in _capture_failures:
+			push_error(failure)
+		quit(1)
+
+
+func _check_projected_arrowheads() -> void:
+	var viewport := Vector2(720.0, 1280.0)
+	for level_number in LINE_BOARD_CROP_LEVELS:
+		var level := ArrowHuntGenerator.build_level(level_number - 1)
+		var projected_cell_px := ARROW_FRAMING.projected_tile_size_px(
+			level,
+			viewport,
+			ARROW_FRAMING.default_orientation(),
+			ARROW_FRAMING.FOV_DEGREES,
+			true,
+			ARROW_FRAMING.FIT_FRACTION
+		)
+		var projected_head_px := projected_cell_px * LINE_ARROW_MESH_BUILDER.HEAD_WIDTH
+		var projected_stroke_px := projected_cell_px * LINE_ARROW_MESH_BUILDER.STROKE_WIDTH
+		var minimum_ratio := INF
+		var all_heads_pass := projected_stroke_px > 0.0
+		for line_value in level.line_arrows:
+			var line_arrow := line_value as LineArrow
+			if line_arrow == null:
+				all_heads_pass = false
+				continue
+			var ratio := projected_head_px / maxf(0.001, projected_stroke_px)
+			minimum_ratio = minf(minimum_ratio, ratio)
+			all_heads_pass = all_heads_pass and ratio >= 3.0
+		print("HEAD CAPTURE CHECK level=%02d heads=%d projected_px=%.1f/%.1f ratio=%.3f" % [level_number, level.line_arrows.size(), projected_head_px, projected_stroke_px, minimum_ratio])
+		if not all_heads_pass:
+			_capture_failures.append("Level %d contains a projected arrowhead under 3x its stroke width at 720x1280" % level_number)
 
 
 func _report_projected_tile_sizes() -> void:
