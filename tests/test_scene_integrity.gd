@@ -176,22 +176,31 @@ func _check_arrow_hunt_overlays(scene_root: Node, size: Vector2i) -> void:
 	if hud == null:
 		return
 	var assist_clear := hud.get("_assist_clear_action") as Control
+	var bottom_actions := hud.get("_bottom_actions") as HBoxContainer
 	hud.call("set_assist_clear_enabled", false)
-	_check(assist_clear != null and not assist_clear.visible, "Arrow Hunt free-arrow assist is hidden when its setting is off")
+	_check(assist_clear != null and not assist_clear.visible and assist_clear.get_parent() == null and bottom_actions != null and bottom_actions.get_child_count() == 2, "disabled Arrow Hunt assist leaves no empty action slot")
 	hud.call("set_assist_clear_enabled", true)
-	_check(assist_clear != null and assist_clear.visible, "Arrow Hunt free-arrow assist can be shown by its setting")
+	_check(assist_clear != null and assist_clear.visible and assist_clear.get_parent() == bottom_actions and bottom_actions.get_child_count() == 3, "Arrow Hunt free-arrow assist joins the action row when enabled")
 	hud.call("set_assist_clear_enabled", false)
+	_check(assist_clear != null and assist_clear.get_parent() == null and bottom_actions != null and bottom_actions.get_child_count() == 2, "disabling Arrow Hunt assist removes its action slot again")
 	if size == Vector2i(720, 1280):
 		var pause_button := hud.get_node_or_null("SoftToyArrowHuntHUD/PauseButton") as Button
-		var bottom_actions := hud.get("_bottom_actions") as HBoxContainer
 		var hint_column := bottom_actions.get_node_or_null("HINTAction") as VBoxContainer if bottom_actions != null else null
+		var reset_column := bottom_actions.get_node_or_null("ResetAction") as VBoxContainer if bottom_actions != null else null
 		var hint_button := hint_column.get_node_or_null("ActionButton") as Button if hint_column != null else null
 		var hint_caption := hint_column.get_child(1) as Label if hint_column != null and hint_column.get_child_count() > 1 else null
+		var reset_caption := reset_column.get_child(1) as Label if reset_column != null and reset_column.get_child_count() > 1 else null
 		_check(pause_button != null and pause_button.size.is_equal_approx(Vector2(104, 104)), "Arrow Hunt pause button is 104 px square")
 		var hint_size := str(hint_button.size) if hint_button != null else "missing"
 		var hint_font_size := hint_button.get_theme_font_size("font_size") if hint_button != null else -1
 		_check(hint_button != null and hint_button.size.is_equal_approx(Vector2(104, 104)) and hint_font_size == 34, "Arrow Hunt round action buttons use 104 px buttons and 34 px icons (%s, %d)" % [hint_size, hint_font_size])
 		_check(hint_caption != null and hint_caption.get_theme_font_size("font_size") == 22, "Arrow Hunt round action captions use 22 px labels")
+		await process_frame
+		var hint_center_x := hint_column.get_global_rect().get_center().x if hint_column != null else -1.0
+		var reset_center_x := reset_column.get_global_rect().get_center().x if reset_column != null else -1.0
+		var actions_center_x := bottom_actions.get_global_rect().get_center().x if bottom_actions != null else -1.0
+		_check(reset_caption != null and reset_caption.text == "RESET" and reset_caption.get_line_count() == 1, "Reset view caption fits on one line")
+		_check(absf((hint_center_x + reset_center_x) * 0.5 - actions_center_x) <= 1.0, "Hint and Reset view are centered as a pair when assist is hidden")
 	var tutorial := hud.get("_tutorial_overlay") as Control
 	if tutorial != null and tutorial.visible:
 		hud.call("_skip_tutorial")
@@ -212,6 +221,13 @@ func _check_arrow_hunt_overlays(scene_root: Node, size: Vector2i) -> void:
 	var fail_panel := hud.get_node_or_null("SoftToyArrowHuntHUD/FailOverlay/Panel") as Control
 	_check(fail_panel != null and screen.encloses(fail_panel.get_global_rect()), "Arrow Hunt failure card fits viewport at %dx%d" % [size.x, size.y])
 	_check_overlay_card_sizes("failure", size, fail_panel, false)
+	var retry_button := fail_panel.find_child("TryAgain", true, false) as Button if fail_panel != null else null
+	var finish_zen_button := fail_panel.find_child("FinishZen", true, false) as Button if fail_panel != null else null
+	var zen_caption := fail_panel.find_child("FinishZenCaption", true, false) as Label if fail_panel != null else null
+	var scale := clampf(minf(float(size.x) / 720.0, float(size.y) / 1280.0), 0.65, 2.0)
+	var retry_zen_gap := finish_zen_button.global_position.y - retry_button.global_position.y - retry_button.size.y if retry_button != null and finish_zen_button != null else -1.0
+	_check(absf(retry_zen_gap - 16.0 * scale) <= 1.0, "out-of-moves buttons have a 16 px gap at %dx%d" % [size.x, size.y])
+	_check(zen_caption != null and zen_caption.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER, "Finish in Zen caption is centered")
 	_check_buttons("Arrow Hunt failure", size, scene_root)
 	hud.call("handle_back_action")
 	hud.call("set_completion", 2, 12, false, false, 0, 15, 2, true)
@@ -280,6 +296,10 @@ func _check_main_menu_order(scene_root: Node) -> void:
 	for icon_name in ["SettingsButton", "NavClassicButton", "NavJournalButton", "NavSkinsButton"]:
 		var icon_button := scene_root.find_child(icon_name, true, false) as Button
 		_check(icon_button != null and icon_button.size.is_equal_approx(Vector2(P.ICON_BUTTON_SIDE, P.ICON_BUTTON_SIDE)), "home %s uses the 104 px round icon-button size" % icon_name)
+		if icon_name.begins_with("Nav") and icon_button != null:
+			var caption := icon_button.get_parent().get_child(1) as Label
+			_check(icon_button.get_theme_font_size("font_size") == P.ICON_GLYPH_SIZE, "home %s uses the HUD-sized icon" % icon_name)
+			_check(caption != null and caption.get_theme_font_size("font_size") == P.ICON_CAPTION_SIZE, "home %s uses the HUD-sized caption" % icon_name)
 
 
 func _check_home_pages(scene_root: Node, size: Vector2i) -> void:
@@ -297,16 +317,26 @@ func _check_home_pages(scene_root: Node, size: Vector2i) -> void:
 			_check_buttons("home %s" % method_name.trim_prefix("_open_"), size, scene_root)
 			if size == Vector2i(720, 1280) and method_name == "_open_daily":
 				var preview := page.find_child("DailyBoardPreview", true, false) as SubViewportContainer
+				var preview_card := page.find_child("DailyPreviewCard", true, false) as PanelContainer
+				var shape_card := page.find_child("DailyShapeCard", true, false) as PanelContainer
 				var preview_viewport := preview.get_child(0) as SubViewport if preview != null and preview.get_child_count() > 0 else null
 				var preview_world := preview_viewport.get_node_or_null("DailyPreviewWorld") as Node3D if preview_viewport != null else null
 				var preview_camera := preview_world.get_node_or_null("DailyPreviewCamera") as Camera3D if preview_world != null else null
 				var preview_renderer := preview_world.get_node_or_null("DailyPreviewRenderer") if preview_world != null else null
 				var preview_level: ArrowHuntLevel = preview_renderer.get("level") if preview_renderer != null else null
 				var preview_center := Vector3(0.0, 5.5, 0.0)
-				var expected_distance := ARROW_HUNT_FRAMING.preview_fit_distance(preview_level, Vector2(520, 360), preview_camera.quaternion, preview_camera.fov, true) if preview_level != null and preview_camera != null else -1.0
-				_check(preview != null and preview.size.y >= 280.0, "daily 3D preview fills its card area")
+				var expected_distance := ARROW_HUNT_FRAMING.preview_fit_distance(preview_level, Vector2(preview_viewport.size), preview_camera.quaternion, preview_camera.fov, true, 0.85) if preview_level != null and preview_camera != null and preview_viewport != null else -1.0
+				_check(preview != null and preview.size.y >= 400.0, "daily 3D preview fills its rounded card area")
+				_check(preview_card != null and preview_card.get_child(0) == preview, "daily 3D preview sits inside a rounded card")
+				_check(preview_card != null and shape_card != null and absf(preview_card.size.x - shape_card.size.x) <= 1.0, "daily preview and elbow summary card share a width")
 				var actual_distance := preview_camera.position.distance_to(preview_center) if preview_camera != null else -1.0
-				_check(preview_camera != null and expected_distance > 0.0 and absf(actual_distance - expected_distance) <= 0.1, "daily 3D preview camera frames its actual generated board (%.2f vs %.2f)" % [actual_distance, expected_distance])
+				_check(preview_camera != null and preview_viewport != null and Vector2(preview_viewport.size).distance_to(preview.size) <= 1.5, "daily preview rendering matches the card's actual aspect ratio")
+				_check(preview_camera != null and expected_distance > 0.0 and absf(actual_distance - expected_distance) <= 0.1, "daily 3D preview camera frames its board to 85%% of the card (%.2f vs %.2f)" % [actual_distance, expected_distance])
+				var stat_card := page.find_child("DailyPuzzlesPlayedStat", true, false) as PanelContainer
+				var stat_value := stat_card.find_child("StatValue", true, false) as Label if stat_card != null else null
+				var stat_caption := stat_card.find_child("StatCaption", true, false) as Label if stat_card != null else null
+				_check(stat_card != null, "daily puzzles played is presented as a stat card, not a button")
+				_check(stat_value != null and stat_caption != null and stat_value.get_theme_font_size("font_size") > stat_caption.get_theme_font_size("font_size"), "daily played count uses a large value and small label")
 			if size == Vector2i(720, 1280) and method_name == "_open_level_map":
 				var expected_shape := ArrowHuntGenerator.build_level(0).shape.display_name.replace("_", " ")
 				var shape_name_label: Label

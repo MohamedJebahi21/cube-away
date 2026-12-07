@@ -55,12 +55,12 @@ Mint, Coral, and Gold skins tint all tiles with their selected palette. Material
 remain rough, nonmetallic, and lightly lit against the cream world background.
 
 The HUD reads the current shape name, moves, and arrows removed from the live
-level/grid. Its lower actions are Clear (the accessible free-move action already
-present in source), Hint (the existing unlimited hint), and Reset view (returns
-the camera to its starting orientation and zoom). Undo and a hint counter are
-omitted because the game has no undo history or limited hint inventory. The
-standard hint text remains visible during play; it is not currently stored as a
-one-time display preference.
+level/grid. Its lower actions are Hint (the existing unlimited hint) and Reset
+(returns the camera to its starting orientation and zoom). The Clear action is
+inserted only while the session's optional accessibility assist is enabled.
+Undo and a hint counter are omitted because the game has no undo history or
+limited hint inventory. The standard hint text remains visible during play; it
+is not currently stored as a one-time display preference.
 
 Clearing arrows continues to use the existing removal animation and completion
 scoring. A blocked tap now adds a short squash and return while the existing
@@ -141,11 +141,15 @@ review. Captures are from Godot 4.7.2 on desktop Vulkan, not Android devices.
 - Arrow Hunt round controls and home icon controls use a 104 px base size, 34 px
   glyphs, and 22 px captions. Shape names on the level map use ink text for contrast.
 - The home hero reflects the selected palette, and the daily page renders the
-  current generated puzzle as a live 3D preview framed to use about 82% of its card.
-- Arrow Hunt frames the exact shape bounds to 85% of the space between the top
+  current generated puzzle inside a rounded card, framed to use about 85% of
+  the card. “Daily puzzles played” is shown as a large count with a small label.
+- Arrow Hunt frames the exact shape bounds to 90% of the space between the top
   gameplay HUD and bottom actions. The fit follows the camera's `KEEP_WIDTH`
   field of view on portrait devices, centers the shape in that play area, and is
   reused by Reset view and viewport resize handling.
+- When Clear is hidden, its action column is removed and the Hint/Reset pair is
+  centered. Reset stays on one line. The out-of-moves actions use a 16 px gap
+  and a centered Zen caption.
 - Pause, completion, failure, and tutorial cards wrap their visible content.
   The first three center vertically; the tutorial card stays attached to the
   bottom safe area.

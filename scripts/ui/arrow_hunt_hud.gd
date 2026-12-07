@@ -219,8 +219,17 @@ func set_pause_audio_state(sound_enabled: bool, haptics_enabled: bool) -> void:
 
 
 func set_assist_clear_enabled(enabled: bool) -> void:
-	if _assist_clear_action != null:
-		_assist_clear_action.visible = enabled
+	if _assist_clear_action == null or _bottom_actions == null:
+		return
+	if enabled:
+		if _assist_clear_action.get_parent() != _bottom_actions:
+			_bottom_actions.add_child(_assist_clear_action)
+			_bottom_actions.move_child(_assist_clear_action, 0)
+		_assist_clear_action.visible = true
+		return
+	_assist_clear_action.visible = false
+	if _assist_clear_action.get_parent() == _bottom_actions:
+		_bottom_actions.remove_child(_assist_clear_action)
 
 
 func show_pause() -> void:
@@ -454,11 +463,11 @@ func _build() -> void:
 	_bottom_actions = bottom
 	_assist_clear_action = _action_column("✓", "CLEAR", "Remove a free arrow", func() -> void: accessible_clear_move_requested.emit())
 	_assist_clear_action.visible = false
-	bottom.add_child(_assist_clear_action)
 	var hint_action := _action_column("✦", "HINT", "Highlight a free arrow", func() -> void: hint_requested.emit())
 	_hint_button = hint_action.get_node("ActionButton") as Button
 	bottom.add_child(hint_action)
-	var reset_action := _action_column("⟳", "RESET VIEW", "Return the shape to its starting view", func() -> void: reset_view_requested.emit())
+	var reset_action := _action_column("⟳", "RESET", "Return the shape to its starting view", func() -> void: reset_view_requested.emit())
+	reset_action.name = "ResetAction"
 	bottom.add_child(reset_action)
 	_build_completion_overlay(root)
 	_build_result_overlay(root, false)
@@ -843,15 +852,23 @@ func _build_result_overlay(root: Control, unused: bool) -> void:
 	_fail_move_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_fail_move_label)
 	var retry := _button("Try again", true)
+	retry.name = "TryAgain"
 	retry.pressed.connect(func() -> void: restart_requested.emit())
 	content.add_child(retry)
+	var retry_zen_gap := Control.new()
+	retry_zen_gap.name = "RetryZenGap"
+	retry_zen_gap.custom_minimum_size.y = 4.0 * ui_scale
+	content.add_child(retry_zen_gap)
 	var zen := SOFT_TOY_UI.button("Finish in Zen", &"ChipButton", func() -> void: finish_in_zen_requested.emit(), Vector2(0, 96 * ui_scale))
 	zen.add_theme_font_size_override("font_size", roundi(P.SIZE_BUTTON * ui_scale))
 	zen.name = "FinishZen"
 	zen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(zen)
 	var zen_copy := SOFT_TOY_UI.meta("No move limit · one star max")
+	zen_copy.name = "FinishZenCaption"
 	zen_copy.add_theme_font_size_override("font_size", roundi(P.SIZE_META * ui_scale))
+	zen_copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	zen_copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(zen_copy)
 	var home := Button.new()
 	home.text = "Home"

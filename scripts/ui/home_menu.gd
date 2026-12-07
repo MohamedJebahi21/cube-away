@@ -257,6 +257,7 @@ func _create_board_preview(level: ArrowHuntLevel, height: float) -> Control:
 	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	container.stretch = true
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	container.clip_contents = true
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(520, 360)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -305,7 +306,26 @@ func _create_board_preview(level: ArrowHuntLevel, height: float) -> Control:
 	var fit_distance := ARROW_HUNT_FRAMING.preview_fit_distance(level, Vector2(viewport.size), camera.quaternion, camera.fov, camera.keep_aspect == Camera3D.KEEP_WIDTH)
 	camera.position = preview_center + camera.basis.z * fit_distance
 	world.add_child(camera)
+	container.resized.connect(func() -> void:
+		_fit_daily_preview(container, viewport, camera, level, preview_center)
+	)
 	return container
+
+
+func _fit_daily_preview(container: SubViewportContainer, viewport: SubViewport, camera: Camera3D, level: ArrowHuntLevel, preview_center: Vector3) -> void:
+	if container.size.x < 1.0 or container.size.y < 1.0:
+		return
+	var preview_size := Vector2i(maxi(1, roundi(container.size.x)), maxi(1, roundi(container.size.y)))
+	viewport.size = preview_size
+	var fit_distance := ARROW_HUNT_FRAMING.preview_fit_distance(
+		level,
+		Vector2(preview_size),
+		camera.quaternion,
+		camera.fov,
+		camera.keep_aspect == Camera3D.KEEP_WIDTH,
+		0.85
+	)
+	camera.position = preview_center + camera.basis.z * fit_distance
 
 
 func _material(color: Color) -> StandardMaterial3D:
@@ -491,8 +511,14 @@ func _open_daily() -> void:
 	var date := Time.get_datetime_dict_from_system(true)
 	var date_string := "%s, %s %d" % [WEEKDAYS[int(date.weekday) % WEEKDAYS.size()], MONTHS[int(date.month) - 1], int(date.day)]
 	content.add_child(UI.meta(date_string))
-	content.add_child(_create_board_preview(daily_level, 300.0))
-	content.add_child(_colored_info_card(daily_level.shape.display_name, "%d arrows · Today’s fixed puzzle" % daily_level.arrows.size(), P.BUTTER, P.BUTTER_EDGE))
+	var preview_card := UI.panel(P.BUTTER, P.BUTTER_EDGE, P.RADIUS_CARD, true)
+	preview_card.name = "DailyPreviewCard"
+	preview_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preview_card.add_child(_create_board_preview(daily_level, 420.0))
+	content.add_child(preview_card)
+	var shape_card := _colored_info_card(daily_level.shape.display_name, "%d arrows · Today’s fixed puzzle" % daily_level.arrows.size(), P.BUTTER, P.BUTTER_EDGE)
+	shape_card.name = "DailyShapeCard"
+	content.add_child(shape_card)
 	var streak := int(_progress.get("daily_streak", 0))
 	content.add_child(UI.heading("🔥 %d day streak" % streak, P.SIZE_H2))
 	var dots := HBoxContainer.new()
@@ -512,7 +538,7 @@ func _open_daily() -> void:
 	content.add_child(play)
 	content.add_child(UI.meta("Next puzzle in %s · Daily seeds use UTC" % _until_midnight_utc()))
 	var stats := SaveManager.player_stats()
-	content.add_child(_colored_info_card("Daily puzzles played", str(stats.get("daily_clears", 0)), P.SKY, P.SKY_EDGE))
+	content.add_child(_stat_card(str(stats.get("daily_clears", 0)), "Daily puzzles played", P.SKY, P.SKY_EDGE))
 
 
 func _play_daily() -> void:
@@ -921,6 +947,26 @@ func _colored_info_card(title: String, detail: String, fill: Color, edge: Color)
 	var column := VBoxContainer.new()
 	column.add_child(UI.heading(title, P.SIZE_H2, P.INK))
 	column.add_child(UI.meta(detail))
+	card.add_child(column)
+	return card
+
+
+func _stat_card(value: String, caption: String, fill: Color, edge: Color) -> PanelContainer:
+	var card := UI.panel(fill, edge, P.RADIUS_CARD, true)
+	card.name = "DailyPuzzlesPlayedStat"
+	card.custom_minimum_size.y = 136.0 * _ui_scale()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	var value_label := UI.heading(value, P.SIZE_H1, P.INK)
+	value_label.name = "StatValue"
+	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var caption_label := UI.meta(caption)
+	caption_label.name = "StatCaption"
+	caption_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(value_label)
+	column.add_child(caption_label)
 	card.add_child(column)
 	return card
 

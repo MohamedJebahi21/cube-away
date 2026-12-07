@@ -144,7 +144,9 @@ godot --headless --path . --script res://tests/test_gestures.gd
 godot --headless --path . --script res://tests/test_arrow_hunt_generation.gd
 ```
 
-**Latest desktop verification:** On 2026-12-06 with Godot 4.7.2, `tests/test_scene_integrity.gd` and `tests/run_tests.gd` passed on the current Soft Toy UI changes. `tests/capture_layouts.gd` rendered all 13 target screens at three portrait sizes. `scenes/main.tscn` and `scenes/arrow_hunt.tscn` each launched for 120 frames without script errors. This confirms desktop source/runtime integrity only; it does not replace Android export, physical-device, accessibility, or release verification.
+**Latest desktop verification:** On 2026-12-07 with Godot 4.7.2, `tests/test_scene_integrity.gd` and `tests/run_tests.gd` passed for the current UI polish. `tests/capture_layouts.gd` rendered all 13 target screens at 720×1280, 1080×2400, and 1440×3200, and reported projected tile sizes for 300 levels; the minimum was 101.8 px at 720×1280. These are desktop Vulkan checks only; they do not replace Android export, physical-device, accessibility, or release verification.
+
+**Previous runtime check:** On 2026-12-06, `scenes/main.tscn` and `scenes/arrow_hunt.tscn` each launched for 120 frames without script errors. This predates the 2026-12-07 polish pass.
 
 ## Read next by task
 

@@ -603,7 +603,8 @@ func _fit_camera_to_play_area() -> void:
 		viewport_size,
 		_orientation_target,
 		_camera.fov,
-		_camera.keep_aspect == Camera3D.KEEP_WIDTH
+		_camera.keep_aspect == Camera3D.KEEP_WIDTH,
+		ARROW_HUNT_FRAMING.FIT_FRACTION
 	)
 	_starting_camera_distance = _camera_distance_target
 	var aspect := maxf(0.01, viewport_size.x / maxf(1.0, viewport_size.y))

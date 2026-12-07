@@ -2,7 +2,8 @@ extends RefCounted
 ## Canonical portrait camera fit and projected arrow-tile sizing.
 
 const FOV_DEGREES := 42.0
-const FIT_FRACTION := 0.85
+const FIT_FRACTION := 0.90
+const GENERATION_FIT_FRACTION := 0.85
 const SAFE_WIDTH_FRACTION := 0.92
 const PLAY_AREA_TOP_FRACTION := 0.17
 const PLAY_AREA_BOTTOM_FRACTION := 0.855
@@ -55,12 +56,14 @@ static func fit_distance(
 	viewport_size: Vector2,
 	orientation: Quaternion = Quaternion.IDENTITY,
 	fov_degrees: float = FOV_DEGREES,
-	keep_width: bool = true
+	keep_width: bool = true,
+	fit_fraction: float = GENERATION_FIT_FRACTION
 ) -> float:
 	if level == null or level.shape == null:
 		return 7.0
-	var safe_width := maxf(1.0, viewport_size.x * SAFE_WIDTH_FRACTION * FIT_FRACTION)
-	var usable_height := maxf(1.0, viewport_size.y * (PLAY_AREA_BOTTOM_FRACTION - PLAY_AREA_TOP_FRACTION) * FIT_FRACTION)
+	var fit := clampf(fit_fraction, 0.1, 1.0)
+	var safe_width := maxf(1.0, viewport_size.x * SAFE_WIDTH_FRACTION * fit)
+	var usable_height := maxf(1.0, viewport_size.y * (PLAY_AREA_BOTTOM_FRACTION - PLAY_AREA_TOP_FRACTION) * fit)
 	var aspect := maxf(0.01, viewport_size.x / maxf(1.0, viewport_size.y))
 	var tan_horizontal := tan(deg_to_rad(fov_degrees * 0.5))
 	var tan_vertical := tan_horizontal / aspect if keep_width else tan_horizontal
@@ -84,7 +87,7 @@ static func preview_fit_distance(
 	orientation: Quaternion = Quaternion.IDENTITY,
 	fov_degrees: float = 38.0,
 	keep_width: bool = true,
-	fill_fraction: float = 0.82
+	fill_fraction: float = 0.85
 ) -> float:
 	if level == null or level.shape == null:
 		return 7.0
@@ -95,15 +98,29 @@ static func preview_fit_distance(
 		tan_horizontal *= aspect
 	var fill := clampf(fill_fraction, 0.1, 1.0)
 	var inverse_basis := Basis(orientation).inverse()
-	var half_bounds := shape_bounds_size(level.shape) * 0.5
 	var required_distance := 1.0
-	for x_sign in [-1.0, 1.0]:
-		for y_sign in [-1.0, 1.0]:
-			for z_sign in [-1.0, 1.0]:
-				var corner := inverse_basis * Vector3(half_bounds.x * x_sign, half_bounds.y * y_sign, half_bounds.z * z_sign)
-				required_distance = maxf(required_distance, corner.z + absf(corner.x) / (tan_horizontal * fill))
-				required_distance = maxf(required_distance, corner.z + absf(corner.y) / (tan_vertical * fill))
+	for vertex in preview_fit_vertices(level.shape):
+		var point := inverse_basis * vertex
+		required_distance = maxf(required_distance, point.z + absf(point.x) / (tan_horizontal * fill))
+		required_distance = maxf(required_distance, point.z + absf(point.y) / (tan_vertical * fill))
 	return required_distance
+
+
+static func preview_fit_vertices(shape: ArrowHuntShape) -> Array[Vector3]:
+	var vertices: Array[Vector3] = []
+	if shape == null:
+		return vertices
+	var center := shape_bounds_center(shape)
+	if shape.is_faceted:
+		for vertex in shape.mesh_triangles:
+			vertices.append(vertex - center)
+		return vertices
+	for cell in shape.cells:
+		for x in [0.0, 1.0]:
+			for y in [0.0, 1.0]:
+				for z in [0.0, 1.0]:
+					vertices.append(Vector3(cell) + Vector3(x, y, z) - center)
+	return vertices
 
 
 static func play_area_center_fraction() -> float:
@@ -115,11 +132,12 @@ static func projected_tile_size_px(
 	viewport_size: Vector2,
 	orientation: Quaternion = Quaternion.IDENTITY,
 	fov_degrees: float = FOV_DEGREES,
-	keep_width: bool = true
+	keep_width: bool = true,
+	fit_fraction: float = GENERATION_FIT_FRACTION
 ) -> float:
 	if level == null or level.face_regions.is_empty():
 		return 0.0
-	var distance := fit_distance(level, viewport_size, orientation, fov_degrees, keep_width)
+	var distance := fit_distance(level, viewport_size, orientation, fov_degrees, keep_width, fit_fraction)
 	var basis := Basis(orientation)
 	var inverse_basis := basis.inverse()
 	var bounds_center := shape_bounds_center(level.shape)
