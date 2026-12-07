@@ -1,6 +1,6 @@
 # Implementation Status
 
-Status reflects source inspection and checks run through 2026-12-06. The full Godot suite, scene-integrity checks, and Android debug APK export passed after the current save/resume and product-identity changes. Viewport checks do not replace physical-device evidence; earlier device results remain historical. “Verified” applies only to the specific behavior and check stated here.
+Status reflects source inspection and checks run through 2026-12-07. Earlier export and device notes are historical; the line-arrow renderer and Android interaction still need their own runtime verification. Viewport checks do not replace physical-device evidence. “Verified” applies only to the specific behavior and check stated here.
 
 | Feature | Status | Evidence and limit |
 |---|---|---|
@@ -10,6 +10,7 @@ Status reflects source inspection and checks run through 2026-12-06. The full Go
 | Idle camera processing | **Implemented in source; profiling pending** | Campaign and Arrow Hunt camera smoothing stop processing after settling and wake on relevant input. Android frame time, memory and thermals are unmeasured. |
 | Android identity and debug export | **Verified by debug export** | Both Android presets use title `Exit Vector` and ID `com.mohamedjebahi.exitvector`. Godot exported `build/exit-vector-debug.apk`; `aapt2` confirmed ID, label, min API 24, target API 36, and vibration permission. No signed AAB was created. |
 | Arrow Hunt run resume | **Implemented and tested** | Active level, removed IDs, move count, mode, and daily date persist; wrong-date daily runs do not resume. Save and grid restoration tests pass. Physical pause/kill testing remains open. |
+| Arrow Hunt line data, rules, and generation | **Implemented in source; view migration in progress** | `LineArrow` validates tail-to-head orthogonal paths, `ArrowHuntGrid` indexes each body cell, and seeded reverse placement is replayed by the solver. The current renderer still draws head-only adapters; cube-only level bands, line meshes, animation, body picking, and run-version invalidation are pending. |
 | Stable user-data directory | **Implemented and tested** | `exit_vector` is configured as the custom user directory; a save from the prior project-name directory is imported if present. The migration helper test preserves unlock data. |
 | Portrait overlay layout | **Passed viewport checks** | Level selector and player journal remain in the viewport at 720×1280, 1080×2400, and 1440×3200. Device-specific safe-area insets still need physical-device validation. |
 | Release exporter | **Prepared; signed artifact not created** | `scripts/release/export_release.py` stages signing values in a temporary project copy. Release fields are blank; a private upload key and signed AAB are not available in this checkout. |

@@ -18,6 +18,8 @@
 
 > **Rules migration (2026-12-07):** `ArrowHuntGrid` now indexes every body cell of each line and checks the straight exit ray from its head. Blocked attempts leave the logical state unchanged. `LineArrow.snake_positions_at()` supplies a deterministic tail-to-head polyline for continuous view animation; the old `SurfaceArrow` sweep remains available for compatibility.
 
+> **Generator migration (2026-12-07):** Arrow Hunt now grows seeded self-avoiding line paths and records a reverse removal order. The solver uses line occupancy; `SurfaceArrow` head adapters exist only for the renderer during this migration. The old multi-shape level recipes still supply the face regions in this intermediate commit; the next level pass switches generated play to cube-only face grids.
+
 ---
 
 ## Vue d'ensemble et Objectif
