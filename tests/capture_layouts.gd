@@ -43,9 +43,9 @@ func _report_projected_tile_sizes() -> void:
 	print("PROJECTED TILE SIZE (canonical default camera; 96 px minimum at 720x1280)")
 	for level_index in SaveManager.ARROW_HUNT_LEVEL_COUNT + 264:
 		var level := ArrowHuntGenerator.build_level(level_index)
-		var size_720 := ARROW_FRAMING.projected_tile_size_px(level, Vector2(720, 1280), ARROW_FRAMING.default_orientation())
-		var size_1080 := ARROW_FRAMING.projected_tile_size_px(level, Vector2(1080, 2400), ARROW_FRAMING.default_orientation())
-		var size_1440 := ARROW_FRAMING.projected_tile_size_px(level, Vector2(1440, 3200), ARROW_FRAMING.default_orientation())
+		var size_720 := ARROW_FRAMING.projected_tile_size_px(level, Vector2(720, 1280), ARROW_FRAMING.default_orientation(), ARROW_FRAMING.FOV_DEGREES, true, ARROW_FRAMING.FIT_FRACTION)
+		var size_1080 := ARROW_FRAMING.projected_tile_size_px(level, Vector2(1080, 2400), ARROW_FRAMING.default_orientation(), ARROW_FRAMING.FOV_DEGREES, true, ARROW_FRAMING.FIT_FRACTION)
+		var size_1440 := ARROW_FRAMING.projected_tile_size_px(level, Vector2(1440, 3200), ARROW_FRAMING.default_orientation(), ARROW_FRAMING.FOV_DEGREES, true, ARROW_FRAMING.FIT_FRACTION)
 		print("  level=%03d arrows=%03d tile_px=%.1f/%.1f/%.1f" % [level_index + 1, level.arrows.size(), size_720, size_1080, size_1440])
 
 
