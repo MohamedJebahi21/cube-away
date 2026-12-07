@@ -2,9 +2,9 @@ extends RefCounted
 ## Canonical portrait camera fit and projected arrow-tile sizing.
 
 const FOV_DEGREES := 42.0
-const FIT_FRACTION := 0.90
+const FIT_FRACTION := 0.88
 const GENERATION_FIT_FRACTION := 0.85
-const SAFE_WIDTH_FRACTION := 0.92
+const SAFE_WIDTH_FRACTION := 0.93
 const PLAY_AREA_TOP_FRACTION := 0.17
 const PLAY_AREA_BOTTOM_FRACTION := 0.855
 const TILE_WIDTH_FRACTION := 1.10

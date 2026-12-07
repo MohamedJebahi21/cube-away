@@ -26,6 +26,8 @@
 
 > **Opaque cube material pass (2026-12-07):** Arrow Hunt's cube material explicitly uses `#FFFFFF`, roughness 0.90, disabled transparency, and zero instance transparency. Ambient, key, and fill colors are neutral white; the pale-blue sky remains the scene background. There is no ghost-through geometry or material pass. Automated checks verify material and light settings; rendered face-color targets are reviewed with the final captures.
 
+> **Camera fit pass (2026-12-07):** The reset/default view fits the cube to 88% of the safe play-area width, centers it between the HUD and bottom actions, and respects `KEEP_WIDTH` on portrait viewports. The safe horizontal fraction is 0.93; the generation capture check measures the smallest visible level-1 cell at 96.7 px on 720×1280, above the 96 px floor. Reset view calls the same fit routine used after loading a level.
+
 > **Face seam inset pass (2026-12-07):** Static line geometry is clamped to a 0.12-cell inset from each face's rectangular bounds so strokes and heads cannot cross cube seams. The transient snake-flight mesh keeps its full travel range for the exit animation. Geometry tests cover all four face edges and the renderer's static mesh path.
 
 > **Line movement and feedback pass (2026-12-07):** A clear tap moves the whole path as a snake along the head's exit ray at about 14 cells per second, then fades it as the tail leaves the face. A blocked line advances to its blocker, turns `#E5484D`, returns over 0.25 seconds, and stays red for 0.4 seconds. The existing light clear and heavier blocked haptics are retained. Grid state remains authoritative; tests cover fractional movement along a bend and rebuilding the moving mesh. Physical Android performance and haptic feel are not verified.
