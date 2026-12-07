@@ -21,7 +21,12 @@ var face_regions: Array[ArrowFaceRegion] = []
 # Hunt levels populate `line_arrows` exclusively.
 var arrows: Array[SurfaceArrow] = []
 var line_arrows: Array = []
+var solution_order: Array[int] = []
 var difficulty: Dictionary = {}
+
+
+func arrow_count() -> int:
+	return line_arrows.size() if not line_arrows.is_empty() else arrows.size()
 
 
 func validate() -> Array[String]:
@@ -34,8 +39,6 @@ func validate() -> Array[String]:
 	problems.append_array(shape.validate())
 	if arrows.is_empty() and line_arrows.is_empty():
 		problems.append("level contains no arrows")
-	if not arrows.is_empty() and not line_arrows.is_empty():
-		problems.append("level mixes legacy surface arrows and line arrows")
 	var arrow_count := line_arrows.size() if not line_arrows.is_empty() else arrows.size()
 	if arrow_count > MAX_ARROWS:
 		problems.append("level exceeds the limit of %d arrows" % MAX_ARROWS)
@@ -83,23 +86,26 @@ func validate() -> Array[String]:
 			if arrow_cells.has(placement_key):
 				problems.append("multiple arrows occupy cell %s" % str(cell))
 			arrow_cells[placement_key] = true
-	for arrow in arrows:
-		if arrow == null:
-			problems.append("level contains a null arrow")
-			continue
-		if arrow_ids.has(arrow.arrow_id):
-			problems.append("duplicate arrow ID %d" % arrow.arrow_id)
-		arrow_ids[arrow.arrow_id] = true
-		if not arrow.has_cardinal_direction():
-			problems.append("arrow %d does not have a cardinal local direction" % arrow.arrow_id)
-		var region := regions_by_id.get(arrow.region_id) as ArrowFaceRegion
-		if region == null:
-			problems.append("arrow %d references an unknown region" % arrow.arrow_id)
-			continue
-		if not region.contains_cell(arrow.cell_2d):
-			problems.append("arrow %d is outside its face region" % arrow.arrow_id)
-		var placement_key := "%d:%d:%d" % [arrow.region_id, arrow.cell_2d.x, arrow.cell_2d.y]
-		if arrow_cells.has(placement_key):
-			problems.append("multiple arrows occupy cell %s" % str(arrow.cell_2d))
-		arrow_cells[placement_key] = true
+	# `arrows` may mirror each line's head for legacy presentation code. Those
+	# adapters do not participate in validation or occupancy when lines exist.
+	if line_arrows.is_empty():
+		for arrow in arrows:
+			if arrow == null:
+				problems.append("level contains a null arrow")
+				continue
+			if arrow_ids.has(arrow.arrow_id):
+				problems.append("duplicate arrow ID %d" % arrow.arrow_id)
+			arrow_ids[arrow.arrow_id] = true
+			if not arrow.has_cardinal_direction():
+				problems.append("arrow %d does not have a cardinal local direction" % arrow.arrow_id)
+			var region := regions_by_id.get(arrow.region_id) as ArrowFaceRegion
+			if region == null:
+				problems.append("arrow %d references an unknown region" % arrow.arrow_id)
+				continue
+			if not region.contains_cell(arrow.cell_2d):
+				problems.append("arrow %d is outside its face region" % arrow.arrow_id)
+			var placement_key := "%d:%d:%d" % [arrow.region_id, arrow.cell_2d.x, arrow.cell_2d.y]
+			if arrow_cells.has(placement_key):
+				problems.append("multiple arrows occupy cell %s" % str(arrow.cell_2d))
+			arrow_cells[placement_key] = true
 	return problems

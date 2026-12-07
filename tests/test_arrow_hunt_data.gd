@@ -463,20 +463,13 @@ static func _test_special_arrow_types(failures: Array[String]) -> void:
 static func _test_special_type_generation(failures: Array[String]) -> void:
 	var wrap_level := ArrowHuntGenerator.build_level(39)
 	var double_level := ArrowHuntGenerator.build_level(79)
-	var wrap_count := 0
-	var double_count := 0
-	for arrow in wrap_level.arrows:
-		if arrow.arrow_type == SurfaceArrow.ArrowType.WRAP:
-			wrap_count += 1
-	for arrow in double_level.arrows:
-		if arrow.arrow_type == SurfaceArrow.ArrowType.WRAP:
-			wrap_count += 1
-		elif arrow.arrow_type == SurfaceArrow.ArrowType.DOUBLE_ENDED:
-			double_count += 1
-	_check(failures, wrap_count >= 1, "generated levels introduce a solvable wrap arrow around level 40")
-	_check(failures, double_count >= 1, "generated levels introduce a solvable double arrow around level 80")
-	_check(failures, bool(ArrowHuntSolver.solve(wrap_level).solvable), "wrap-arrow level is solver-complete")
-	_check(failures, bool(ArrowHuntSolver.solve(double_level).solvable), "double-arrow level is solver-complete")
+	_check(failures, not wrap_level.line_arrows.is_empty() and not double_level.line_arrows.is_empty(), "generated levels use line arrows after the former special-type thresholds")
+	var generated_special_type := false
+	for arrow in wrap_level.arrows + double_level.arrows:
+		generated_special_type = generated_special_type or arrow.arrow_type != SurfaceArrow.ArrowType.STANDARD
+	_check(failures, not generated_special_type, "generated line arrows do not use legacy wrap or double types")
+	_check(failures, bool(ArrowHuntSolver.solve(wrap_level).solvable), "level 40 line arrows are solver-complete")
+	_check(failures, bool(ArrowHuntSolver.solve(double_level).solvable), "level 80 line arrows are solver-complete")
 
 
 static func _direction_for_world(region: ArrowFaceRegion, world_direction: Vector3i) -> Vector2i:

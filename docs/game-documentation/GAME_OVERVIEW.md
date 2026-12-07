@@ -8,7 +8,7 @@ The game belongs to the 3D directional puzzle genre: inspect arrows, find an uno
 
 ## Objective and challenge
 
-In Arrow Hunt, clear arrows from the shape. Standard arrows exit along their face, wrap arrows transfer across an exposed edge, and double-ended arrows may leave from either end. Active arrows can block another arrow's path. Classic Blocks uses the same first-blocker idea on a fixed 3D cube grid. Removing an object cannot create a new blocker.
+In Arrow Hunt, clear multi-cell line arrows from a 3D shape. Each line follows an orthogonal path on one face and can leave when its head's straight ray is clear. Active line cells can block another line's exit. Classic Blocks keeps its separate cube-grid rules and content.
 
 Levels vary in shape, number of occupied cells, initial clear cubes, and dependency depth. The campaign reports initial free-cube counts and rule-simulated removal waves. Difficulty labels come from a structural score combining dependency depth, initial-choice scarcity, path constraints, horizontal direction variety, and branching blockers. Human playtesting is still needed to calibrate how these estimates feel.
 

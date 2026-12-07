@@ -6,6 +6,7 @@ enum RemovalResult { REMOVED, BLOCKED, MISSING }
 
 var level: ArrowHuntLevel
 var _arrows_by_id: Dictionary = {}
+var _surface_views_by_id: Dictionary = {}
 var _arrows_by_region_cell: Dictionary = {}
 var _active_ids: Dictionary = {}
 var _completion_emitted := false
@@ -21,6 +22,14 @@ func _init(p_level: ArrowHuntLevel = null) -> void:
 		for arrow_value in level.line_arrows:
 			var arrow: Variant = arrow_value
 			_arrows_by_id[arrow.arrow_id] = arrow
+			var view_arrow: SurfaceArrow = null
+			for candidate in level.arrows:
+				if candidate.arrow_id == arrow.arrow_id:
+					view_arrow = candidate
+					break
+			if view_arrow == null:
+				view_arrow = SurfaceArrow.new(arrow.arrow_id, arrow.region_id, arrow.head_cell(), arrow.exit_direction())
+			_surface_views_by_id[arrow.arrow_id] = view_arrow
 			for cell in arrow.cells:
 				_arrows_by_region_cell[_cell_key(arrow.region_id, cell)] = arrow.arrow_id
 			_active_ids[arrow.arrow_id] = true
@@ -71,8 +80,14 @@ func restore_removed_ids(removed_ids: Array) -> bool:
 	return true
 
 
-func arrow_for_id(arrow_id: int):
+func arrow_for_id(arrow_id: int) -> SurfaceArrow:
+	if _uses_line_arrows:
+		return _surface_views_by_id.get(arrow_id, null)
 	return _arrows_by_id.get(arrow_id, null)
+
+
+func line_arrow_for_id(arrow_id: int):
+	return _arrows_by_id.get(arrow_id, null) if _uses_line_arrows else null
 
 
 func sweep(arrow_id: int, active_override: Dictionary = {}) -> Dictionary:

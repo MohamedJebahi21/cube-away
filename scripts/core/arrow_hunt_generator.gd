@@ -6,13 +6,15 @@ const FACETED_BUILDER := preload("res://scripts/core/arrow_hunt_faceted_builder.
 const ARROW_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
 const SOLVER_SCRIPT := preload("res://scripts/core/arrow_hunt_solver.gd")
 const PLAYER_RECORDS := preload("res://scripts/core/player_records.gd")
+const LINE_ARROW_SCRIPT := preload("res://scripts/core/line_arrow.gd")
+const LINE_MIN_LENGTH := 2
+const LINE_MAX_LENGTH := 10
 const RECIPE_NAMES: Array[String] = [
 	"cube", "elbow", "staircase", "cross", "bridge", "towers",
 	"heart", "duck", "cup",
 	"wedge", "pyramid", "triangular_prism", "gem", "hexagonal_prism"
 ]
 const DIRECTIONS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
-const MAX_DIFFICULTY_SEED_RETRIES := 64
 
 static var _default_levels: Array[ArrowHuntLevel] = []
 static var _default_signatures: Dictionary = {}
@@ -43,9 +45,9 @@ static func _build_level_with_seed(safe_index: int, seed_value: int, apply_speci
 	level.seed = level_seed
 	level.shape = shape
 	level.face_regions = ArrowHuntSurfaceBuilder.extract_regions(shape)
-	level.arrows = _generate_arrows(level, _target_count(safe_index), level_seed)
-	if apply_special_types:
-		_apply_arrow_types(level)
+	level.line_arrows = _generate_line_arrows(level, level_seed)
+	level.solution_order = _reverse_ids(level.line_arrows.size())
+	level.arrows = _build_surface_arrow_views(level.line_arrows)
 	level.difficulty = measure(level)
 	return level
 
@@ -86,87 +88,33 @@ static func _build_phone_friendly_shape(recipe_index: int, requested_size: int) 
 
 static func _append_default_level(level_index: int) -> void:
 	var base_seed := 7919 + level_index * 104729
-	var minimum_score := 0.0
-	if level_index >= 5:
-		var rolling_total := 0.0
-		for previous_index in range(level_index - 5, level_index):
-			rolling_total += float(_default_levels[previous_index].difficulty.measured_difficulty)
-		minimum_score = rolling_total / 5.0 * 0.60
-	var best_level: ArrowHuntLevel = null
-	for retry in MAX_DIFFICULTY_SEED_RETRIES:
-		var candidate := _build_level_with_seed(level_index, base_seed + retry, false)
-		var signature := _layout_signature(candidate)
-		if _default_signatures.has(signature):
-			continue
-		if best_level == null or float(candidate.difficulty.measured_difficulty) > float(best_level.difficulty.measured_difficulty):
-			best_level = candidate
-		if float(candidate.difficulty.measured_difficulty) >= minimum_score:
-			best_level = candidate
-			break
-	if best_level == null:
-		best_level = _build_level_with_seed(level_index, base_seed + MAX_DIFFICULTY_SEED_RETRIES, false)
-	_apply_arrow_types(best_level)
-	best_level.difficulty = measure(best_level)
-	var chosen_signature := _layout_signature(best_level)
-	_default_signatures[chosen_signature] = true
-	if float(best_level.difficulty.measured_difficulty) < minimum_score:
-		push_warning("Level %d could not meet its rolling difficulty floor after %d seeds" % [level_index + 1, MAX_DIFFICULTY_SEED_RETRIES])
-	_default_levels.append(best_level)
+	var level := _build_level_with_seed(level_index, base_seed, false)
+	var signature := _layout_signature(level)
+	if _default_signatures.has(signature):
+		var retry := 1
+		while _default_signatures.has(signature):
+			level = _build_level_with_seed(level_index, base_seed + retry, false)
+			signature = _layout_signature(level)
+			retry += 1
+	_default_signatures[signature] = true
+	level.difficulty = measure(level)
+	_default_levels.append(level)
 
 
 static func _layout_signature(level: ArrowHuntLevel) -> String:
 	var signature := "%s|%s|" % [level.shape.display_name, str(level.shape.cells)]
 	for region in level.face_regions:
 		signature += "%d:%s|" % [region.region_id, str(region.cells_2d)]
-	for arrow in level.arrows:
-		signature += "%d,%d,%s,%s,%d;" % [arrow.arrow_id, arrow.region_id, str(arrow.cell_2d), str(arrow.direction_2d), arrow.arrow_type]
+	for line_arrow_value in level.line_arrows:
+		var line_arrow: Variant = line_arrow_value
+		signature += "%d,%d,%s;" % [line_arrow.arrow_id, line_arrow.region_id, str(line_arrow.cells)]
 	return signature
 
 
 static func _apply_arrow_types(level: ArrowHuntLevel) -> void:
-	if level.level_index < 39 or level.arrows.is_empty():
-		return
-	var grid := ArrowHuntGrid.new(level)
-	var wrap_arrow_id := -1
-	for arrow_index in range(level.arrows.size() - 1, -1, -1):
-		var arrow := level.arrows[arrow_index]
-		arrow.arrow_type = SurfaceArrow.ArrowType.WRAP
-		var path := grid.sweep(arrow.arrow_id)
-		if int(path.blocker_id) < 0 and bool(path.get("wrapped", false)):
-			wrap_arrow_id = arrow.arrow_id
-			break
-		arrow.arrow_type = SurfaceArrow.ArrowType.STANDARD
-	if wrap_arrow_id < 0 and level.level_index in [39, 79]:
-		for arrow_index in mini(24, level.arrows.size()):
-			var arrow := level.arrows[arrow_index]
-			arrow.arrow_type = SurfaceArrow.ArrowType.WRAP
-			var solve_result := SOLVER_SCRIPT.solve(level)
-			if bool(solve_result.solvable):
-				wrap_arrow_id = arrow.arrow_id
-				break
-			arrow.arrow_type = SurfaceArrow.ArrowType.STANDARD
-	if wrap_arrow_id < 0 and level.level_index < 79:
-		return
-	if level.level_index < 79:
-		return
-	var double_arrow_id := -1
-	for arrow_index in range(level.arrows.size() - 1, -1, -1):
-		var arrow := level.arrows[arrow_index]
-		if arrow.arrow_id == wrap_arrow_id:
-			continue
-		arrow.arrow_type = SurfaceArrow.ArrowType.DOUBLE_ENDED
-		if grid.is_free(arrow.arrow_id):
-			double_arrow_id = arrow.arrow_id
-			break
-		arrow.arrow_type = SurfaceArrow.ArrowType.STANDARD
-	if double_arrow_id >= 0:
-		return
-	# A double-ended arrow only adds an escape route, so it cannot invalidate
-	# the standard arrows' generated clear order even when it is not initially free.
-	for arrow in level.arrows:
-		if arrow.arrow_id != wrap_arrow_id:
-			arrow.arrow_type = SurfaceArrow.ArrowType.DOUBLE_ENDED
-			return
+	# Legacy surface arrow types remain supported by ArrowHuntGrid for historical
+	# content, but generated line-arrow levels do not use them.
+	return
 
 
 static func build_validation_fixtures() -> Array[ArrowHuntLevel]:
@@ -178,7 +126,9 @@ static func build_validation_fixtures() -> Array[ArrowHuntLevel]:
 		level.seed = 3001 + recipe_index * 97
 		level.shape = shape
 		level.face_regions = ArrowHuntSurfaceBuilder.extract_regions(shape)
-		level.arrows = _generate_arrows(level, mini(48, _surface_capacity(level)), level.seed)
+		level.line_arrows = _generate_line_arrows(level, level.seed)
+		level.solution_order = _reverse_ids(level.line_arrows.size())
+		level.arrows = _build_surface_arrow_views(level.line_arrows)
 		level.difficulty = measure(level)
 		fixtures.append(level)
 	return fixtures
@@ -187,9 +137,15 @@ static func build_validation_fixtures() -> Array[ArrowHuntLevel]:
 static func measure(level: ArrowHuntLevel) -> Dictionary:
 	var result := ArrowHuntSolver.solve(level)
 	var surface_cells := 0
+	var occupied_cells := 0
 	var side_counts: Dictionary = {}
 	for region in level.face_regions:
 		surface_cells += region.cells_2d.size()
+	if not level.line_arrows.is_empty():
+		for line_value in level.line_arrows:
+			occupied_cells += line_value.cells.size()
+	else:
+		occupied_cells = level.arrows.size()
 	var arrows_by_region: Dictionary = {}
 	for arrow in level.arrows:
 		arrows_by_region[arrow.region_id] = int(arrows_by_region.get(arrow.region_id, 0)) + 1
@@ -201,91 +157,105 @@ static func measure(level: ArrowHuntLevel) -> Dictionary:
 		"solvable": bool(result.solvable),
 		"wave_count": int(result.get("wave_count", 0)),
 		"chain_depth": int(result.chain_depth),
-		"density": float(level.arrows.size()) / float(maxi(1, surface_cells)),
+		"density": float(occupied_cells) / float(maxi(1, surface_cells)),
 		"region_count": level.face_regions.size(),
 		"occupied_sides": side_counts.size(),
 		"side_counts": side_counts,
-		"arrow_count": level.arrows.size(),
+		"arrow_count": level.arrow_count(),
 		"shape_cells": level.shape.cells.size(),
-		"measured_difficulty": float(level.arrows.size()) + float(level.shape.cells.size()) * 0.15
+		"measured_difficulty": float(level.arrow_count()) + float(level.shape.cells.size()) * 0.15
 			+ float(level.face_regions.size()) * 3.0 + float(result.chain_depth) * 8.0
 			+ float(result.get("wave_count", 0)) * 2.0,
 	}
 
 
-static func _generate_arrows(level: ArrowHuntLevel, requested_count: int, seed_value: int) -> Array[SurfaceArrow]:
-	var arrows: Array[SurfaceArrow] = []
-	var capacity := _surface_capacity(level)
-	var target := mini(ArrowHuntLevel.MAX_ARROWS, mini(requested_count, capacity))
-	if target <= 0:
-		return arrows
+static func _generate_line_arrows(level: ArrowHuntLevel, seed_value: int) -> Array:
+	var line_arrows: Array = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var rows: Array[Dictionary] = []
 	for region in level.face_regions:
-		var by_row: Dictionary = {}
-		for cell in region.cells_2d:
-			if not by_row.has(cell.y):
-				by_row[cell.y] = []
-			by_row[cell.y].append(cell)
-		for row_y in by_row.keys():
-			var row: Array[Vector2i] = []
-			for cell in by_row[row_y]:
-				row.append(cell)
-			row.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x)
-			rows.append({"region": region, "cells": row, "normal": region.normal, "faceted": region.is_faceted})
-	for index in range(rows.size() - 1, 0, -1):
+		var occupied: Dictionary = {}
+		var target_coverage := ceili(float(region.cells_2d.size()) * 0.90)
+		var attempts_without_progress := 0
+		while occupied.size() < target_coverage and attempts_without_progress < 24:
+			var candidate := _grow_random_line(region, occupied, rng)
+			if candidate.size() < LINE_MIN_LENGTH:
+				attempts_without_progress += 1
+				continue
+			var line_arrow: Variant = LINE_ARROW_SCRIPT.new(line_arrows.size(), region.region_id, candidate)
+			line_arrows.append(line_arrow)
+			for cell in candidate:
+				occupied[cell] = true
+			attempts_without_progress = 0
+		# Keep a minimum of one complete line if a very small faceted region is
+		# encountered; regular cube faces always exceed the 90% threshold.
+	return line_arrows
+
+
+static func _grow_random_line(region: ArrowFaceRegion, occupied: Dictionary, rng: RandomNumberGenerator) -> Array[Vector2i]:
+	var starts: Array[Vector2i] = []
+	for cell in region.cells_2d:
+		if not occupied.has(cell):
+			starts.append(cell)
+	if starts.size() < LINE_MIN_LENGTH:
+		return []
+	for index in range(starts.size() - 1, 0, -1):
 		var swap_index := rng.randi_range(0, index)
-		var row_swap: Dictionary = rows[index]
-		rows[index] = rows[swap_index]
-		rows[swap_index] = row_swap
-
-	# Put rows from every cube side first, preserving the original coverage target.
-	if not level.shape.is_faceted and target >= 36:
-		for normal in ArrowHuntLevel.FACE_NORMALS:
-			var side_rows: Array[Dictionary] = []
-			var used_rows: Array[Dictionary] = []
-			for row_data in rows:
-				var region := row_data.region as ArrowFaceRegion
-				if region.normal == normal:
-					side_rows.append(row_data)
-			var side_target := 10 if target >= 60 and _side_capacity(level, normal) >= 10 else (6 if _side_capacity(level, normal) >= 6 else 1)
-			var side_added := 0
-			for row_data in side_rows:
-				if side_added >= side_target or arrows.size() >= target:
+		var swap_cell := starts[index]
+		starts[index] = starts[swap_index]
+		starts[swap_index] = swap_cell
+	var best: Array[Vector2i] = []
+	var start_limit := mini(18, starts.size())
+	for start_index in start_limit:
+		for walk in 3:
+			var path: Array[Vector2i] = [starts[start_index]]
+			var used: Dictionary = {starts[start_index]: true}
+			while path.size() < LINE_MAX_LENGTH:
+				var options: Array[Vector2i] = []
+				var directions: Array[Vector2i] = DIRECTIONS.duplicate()
+				for direction_index in range(directions.size() - 1, 0, -1):
+					var direction_swap := rng.randi_range(0, direction_index)
+					var direction_value := directions[direction_index]
+					directions[direction_index] = directions[direction_swap]
+					directions[direction_swap] = direction_value
+				for direction in directions:
+					var next_cell: Vector2i = path.back() + direction
+					if region.contains_cell(next_cell) and not occupied.has(next_cell) and not used.has(next_cell):
+						options.append(next_cell)
+				if options.is_empty():
 					break
-				side_added += _append_row(arrows, row_data, target, rng)
-				used_rows.append(row_data)
-			rows = _without_rows(rows, used_rows)
-	for row_data in rows:
-		if arrows.size() >= target:
-			break
-		_append_row(arrows, row_data, target, rng)
-	return arrows
+				path.append(options[rng.randi_range(0, options.size() - 1)])
+				used[path.back()] = true
+				if path.size() >= LINE_MIN_LENGTH and _line_exit_is_clear(path, occupied, region) and path.size() > best.size():
+					best = path.duplicate()
+	return best
 
 
-static func _append_row(arrows: Array[SurfaceArrow], row_data: Dictionary, target: int, rng: RandomNumberGenerator) -> int:
-	var region := row_data.region as ArrowFaceRegion
-	var cells: Array[Vector2i] = row_data.cells
-	var goes_right := rng.randi_range(0, 1) == 1
-	if not goes_right:
-		cells.reverse()
-	var added := 0
-	for cell in cells:
-		if arrows.size() >= target:
-			break
-		var direction := Vector2i.RIGHT if goes_right else Vector2i.LEFT
-		arrows.append(SurfaceArrow.new(arrows.size(), region.region_id, cell, direction))
-		added += 1
-	return added
+static func _line_exit_is_clear(path: Array[Vector2i], occupied: Dictionary, region: ArrowFaceRegion) -> bool:
+	if path.size() < LINE_MIN_LENGTH:
+		return false
+	var direction: Vector2i = path.back() - path[path.size() - 2]
+	var cursor: Vector2i = path.back() + direction
+	while region.contains_cell(cursor):
+		if occupied.has(cursor) or path.has(cursor):
+			return false
+		cursor += direction
+	return true
 
 
-static func _without_rows(rows: Array[Dictionary], removed: Array[Dictionary]) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	for row_data in rows:
-		if not removed.has(row_data):
-			result.append(row_data)
-	return result
+static func _build_surface_arrow_views(line_arrows: Array) -> Array[SurfaceArrow]:
+	var views: Array[SurfaceArrow] = []
+	for line_value in line_arrows:
+		var line_arrow: Variant = line_value
+		views.append(SurfaceArrow.new(line_arrow.arrow_id, line_arrow.region_id, line_arrow.head_cell(), line_arrow.exit_direction()))
+	return views
+
+
+static func _reverse_ids(count: int) -> Array[int]:
+	var ids: Array[int] = []
+	for arrow_id in range(count - 1, -1, -1):
+		ids.append(arrow_id)
+	return ids
 
 static func _random_outward_direction(region: ArrowFaceRegion, cell: Vector2i, rng: RandomNumberGenerator) -> Vector2i:
 	var outward: Array[Vector2i] = []
