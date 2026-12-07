@@ -1,21 +1,24 @@
 class_name ArrowHuntRenderer
 extends Node3D
-## Builds the single-material shape, arrow batches, and per-arrow pick areas.
+## Builds the beveled cube, face-aligned line meshes, and temporary head pickers.
 
 const PALETTE := preload("res://ui/theme/palette.gd")
 const BLOCK_MESH_BUILDER := preload("res://scripts/visuals/rounded_arrow_block_mesh.gd")
 const GLYPH_MESH_BUILDER := preload("res://scripts/visuals/arrow_glyph_mesh.gd")
+const LINE_ARROW_MESH_BUILDER := preload("res://scripts/visuals/line_arrow_mesh.gd")
 const ARROW_HUNT_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
-const BODY_COLOR := PALETTE.SURFACE
+const BODY_COLOR := Color.WHITE
+const LINE_COLOR := Color("#1F1F24")
 const ARROW_COLOR := PALETTE.CORAL
 const REMOVED_TRACE_COLOR := PALETTE.SKY
 const ARROW_PICK_LAYER := 2
 const ARROW_TILE_SIZE_SCALE := 1.12
+const LINE_SURFACE_OFFSET := 0.01
+const CUBE_BEVEL_RADIUS := 0.055
 
 var level: ArrowHuntLevel
 var grid: ArrowHuntGrid
 var _body_material: StandardMaterial3D
-var _arrow_material: StandardMaterial3D
 var _glyph_material: StandardMaterial3D
 var _block_mesh: ArrayMesh
 var _arrow_mesh: ArrayMesh
@@ -23,12 +26,9 @@ var _arrow_meshes: Dictionary = {}
 var _material_cache: Dictionary = {}
 var _region_by_id: Dictionary = {}
 var _arrow_pick_areas: Dictionary = {}
+var _line_views_by_id: Dictionary = {}
 var _blocked_arrow_ids: Dictionary = {}
 var _animation_hidden_arrow_ids: Dictionary = {}
-var _multimesh_by_key: Dictionary = {}
-var _instance_ids_by_key: Dictionary = {}
-var _glyph_multimesh_by_key: Dictionary = {}
-var _glyph_instance_ids_by_key: Dictionary = {}
 var _skin_index := 0
 
 
@@ -42,16 +42,12 @@ func setup(p_level: ArrowHuntLevel, p_grid: ArrowHuntGrid) -> void:
 		child.queue_free()
 	_region_by_id.clear()
 	_arrow_pick_areas.clear()
+	_line_views_by_id.clear()
 	_blocked_arrow_ids.clear()
 	_animation_hidden_arrow_ids.clear()
-	_multimesh_by_key.clear()
-	_instance_ids_by_key.clear()
-	_glyph_multimesh_by_key.clear()
-	_glyph_instance_ids_by_key.clear()
 	var center: Vector3 = ARROW_HUNT_FRAMING.shape_bounds_center(level.shape)
 	position = Vector3(-center.x, 5.5 - center.y, -center.z)
 	_body_material = _material(BODY_COLOR, false)
-	_arrow_material = _material(Color.WHITE, false)
 	_glyph_material = _material(Color.WHITE, true)
 	_block_mesh = BLOCK_MESH_BUILDER.build()
 	_arrow_mesh = _build_arrow_mesh()
@@ -63,7 +59,7 @@ func setup(p_level: ArrowHuntLevel, p_grid: ArrowHuntGrid) -> void:
 	for region in level.face_regions:
 		_region_by_id[region.region_id] = region
 	_build_body()
-	_build_arrow_groups()
+	_build_line_views()
 	_build_arrow_pick_areas()
 	refresh_arrows()
 
@@ -91,10 +87,9 @@ func set_arrow_hidden_for_animation(arrow_id: int, hidden: bool) -> void:
 
 func arrow_color(arrow_id: int) -> Color:
 	if _blocked_arrow_ids.has(arrow_id):
-		return PALETTE.CORAL_EDGE
+		return Color("#E5484D")
 	if _skin_index == 0:
-		var arrow := grid.arrow_for_id(arrow_id) if grid != null else null
-		return PALETTE.PALETTE[arrow.region_id % PALETTE.PALETTE.size()] if arrow != null else PALETTE.CORAL
+		return LINE_COLOR
 	return _skin_color(_skin_index)
 
 
@@ -130,38 +125,23 @@ func arrow_local_transform(arrow: SurfaceArrow) -> Transform3D:
 	return Transform3D(basis, arrow_local_position(arrow))
 
 
+func line_arrow_local_transform(arrow: LineArrow) -> Transform3D:
+	var face_region := region(arrow.region_id)
+	var u := face_region.local_u_3d if face_region.is_faceted else Vector3(face_region.local_u)
+	var v := face_region.local_v_3d if face_region.is_faceted else Vector3(face_region.local_v)
+	var normal := face_region.normal_3d if face_region.is_faceted else Vector3(face_region.normal)
+	var spacing := face_region.cell_spacing if face_region.is_faceted else 1.0
+	var origin := face_region.origin_3d if face_region.is_faceted else face_region._plane_origin()
+	var basis := Basis(u * spacing, v * spacing, normal)
+	return Transform3D(basis, origin + normal * LINE_SURFACE_OFFSET)
+
+
 func refresh_arrows() -> void:
-	for key in _multimesh_by_key.keys():
-		var multimesh := _multimesh_by_key[key] as MultiMesh
-		multimesh.visible_instance_count = 0
-		_instance_ids_by_key[key] = 0
-	for key in _glyph_multimesh_by_key.keys():
-		var glyph_multimesh := _glyph_multimesh_by_key[key] as MultiMesh
-		glyph_multimesh.visible_instance_count = 0
-		_glyph_instance_ids_by_key[key] = 0
-	for arrow_id in grid.active_ids_sorted():
-		var arrow := grid.arrow_for_id(arrow_id)
-		if _animation_hidden_arrow_ids.has(arrow_id):
-			continue
-		var key := _group_key(arrow)
-		var multimesh := _multimesh_by_key[key] as MultiMesh
-		var instance_index := int(_instance_ids_by_key[key])
-		multimesh.set_instance_transform(instance_index, arrow_local_transform(arrow))
-		multimesh.set_instance_color(instance_index, arrow_color(arrow_id))
-		_instance_ids_by_key[key] = instance_index + 1
-		var glyph_multimesh := _glyph_multimesh_by_key[key] as MultiMesh
-		var glyph_index := int(_glyph_instance_ids_by_key[key])
-		var glyph_transform := arrow_local_transform(arrow)
-		var face_region := region(arrow.region_id)
-		glyph_transform.origin += (face_region.normal_3d if face_region.is_faceted else Vector3(face_region.normal)) * 0.095
-		glyph_multimesh.set_instance_transform(glyph_index, glyph_transform)
-		glyph_multimesh.set_instance_color(glyph_index, Color.WHITE)
-		_glyph_instance_ids_by_key[key] = glyph_index + 1
-	for key in _multimesh_by_key.keys():
-		var multimesh := _multimesh_by_key[key] as MultiMesh
-		multimesh.visible_instance_count = int(_instance_ids_by_key[key])
-		var glyph_multimesh := _glyph_multimesh_by_key[key] as MultiMesh
-		glyph_multimesh.visible_instance_count = int(_glyph_instance_ids_by_key[key])
+	for arrow_id in _line_views_by_id.keys():
+		var line_view := _line_views_by_id[arrow_id] as MeshInstance3D
+		var arrow_is_active := grid != null and grid.is_active(int(arrow_id))
+		line_view.visible = arrow_is_active and not _animation_hidden_arrow_ids.has(arrow_id)
+		line_view.material_override = _material(arrow_color(int(arrow_id)), true)
 	for arrow_id in _arrow_pick_areas.keys():
 		var area := _arrow_pick_areas[arrow_id] as Area3D
 		area.collision_layer = ARROW_PICK_LAYER if grid.is_active(int(arrow_id)) and not _animation_hidden_arrow_ids.has(arrow_id) else 0
@@ -243,7 +223,11 @@ func show_removed_trace(arrow: SurfaceArrow) -> void:
 
 
 func _build_body() -> void:
-	# Build the shape from flat exterior faces only.
+	if _is_full_cube():
+		_build_rounded_cube_body()
+		return
+	# Keep the old exterior-face builder for compatibility fixtures outside the
+	# current cube-only Arrow Hunt catalog.
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var collision_faces := PackedVector3Array()
@@ -302,43 +286,116 @@ func _build_body() -> void:
 	add_child(static_body)
 
 
-func _build_arrow_groups() -> void:
-	for arrow in level.arrows:
-		var key := _group_key(arrow)
-		if _multimesh_by_key.has(key):
+func _build_line_views() -> void:
+	for line_value in level.line_arrows:
+		var line_arrow := line_value as LineArrow
+		if line_arrow == null:
 			continue
-		var multimesh := MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.mesh = _block_mesh
-		multimesh.use_colors = true
-		multimesh.instance_count = level.arrows.size()
-		multimesh.custom_aabb = _instance_bounds()
-		var instance := MultiMeshInstance3D.new()
-		instance.name = "ArrowGroup_%s" % key
-		instance.multimesh = multimesh
-		instance.material_override = _arrow_material
-		add_child(instance)
-		_multimesh_by_key[key] = multimesh
-		_instance_ids_by_key[key] = 0
-		multimesh.visible_instance_count = 0
-		var glyph_multimesh := MultiMesh.new()
-		glyph_multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		glyph_multimesh.mesh = arrow_mesh(arrow.arrow_type)
-		glyph_multimesh.use_colors = true
-		glyph_multimesh.instance_count = level.arrows.size()
-		glyph_multimesh.custom_aabb = _instance_bounds()
-		var glyph_instance := MultiMeshInstance3D.new()
-		glyph_instance.name = "ArrowGlyphGroup_%s" % key
-		glyph_instance.multimesh = glyph_multimesh
-		glyph_instance.material_override = _glyph_material
-		add_child(glyph_instance)
-		_glyph_multimesh_by_key[key] = glyph_multimesh
-		_glyph_instance_ids_by_key[key] = 0
-		glyph_multimesh.visible_instance_count = 0
+		var line_view := MeshInstance3D.new()
+		line_view.name = "LineArrow_%d" % line_arrow.arrow_id
+		line_view.mesh = LINE_ARROW_MESH_BUILDER.build(line_arrow.cells)
+		line_view.material_override = _material(LINE_COLOR, true)
+		line_view.transform = line_arrow_local_transform(line_arrow)
+		line_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(line_view)
+		_line_views_by_id[line_arrow.arrow_id] = line_view
 
 
-func _group_key(arrow: SurfaceArrow) -> String:
-	return "%d:%d:%d:%d" % [arrow.region_id, arrow.direction_2d.x, arrow.direction_2d.y, arrow.arrow_type]
+func _is_full_cube() -> bool:
+	if level.shape.is_faceted:
+		return false
+	var dimensions := level.shape.dimensions()
+	if dimensions.x <= 0 or dimensions.x != dimensions.y or dimensions.y != dimensions.z:
+		return false
+	if level.shape.cells.size() != dimensions.x * dimensions.y * dimensions.z:
+		return false
+	var occupied: Dictionary = {}
+	for cell in level.shape.cells:
+		occupied[cell] = true
+	for x in range(level.shape.bounds_min.x, level.shape.bounds_max.x + 1):
+		for y in range(level.shape.bounds_min.y, level.shape.bounds_max.y + 1):
+			for z in range(level.shape.bounds_min.z, level.shape.bounds_max.z + 1):
+				if not occupied.has(Vector3i(x, y, z)):
+					return false
+	return true
+
+
+func _build_rounded_cube_body() -> void:
+	var geometry := _rounded_cube_geometry()
+	var body := MeshInstance3D.new()
+	body.name = "SolidArrowHuntCube"
+	body.mesh = geometry.mesh as ArrayMesh
+	body.material_override = _body_material
+	add_child(body)
+	var collision_shape := ConcavePolygonShape3D.new()
+	collision_shape.set_faces(geometry.collision_faces as PackedVector3Array)
+	var collider := CollisionShape3D.new()
+	collider.name = "VisibleSurfacePicker"
+	collider.shape = collision_shape
+	var static_body := StaticBody3D.new()
+	static_body.name = "ArrowHuntSurface"
+	static_body.collision_layer = 1
+	static_body.collision_mask = 0
+	static_body.add_child(collider)
+	add_child(static_body)
+
+
+func _rounded_cube_geometry() -> Dictionary:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var collision_faces := PackedVector3Array()
+	var bounds_center := Vector3(level.shape.bounds_min) + Vector3(level.shape.dimensions()) * 0.5
+	var half_size := Vector3(level.shape.dimensions()) * 0.5
+	var bevel_radius := minf(CUBE_BEVEL_RADIUS, minf(half_size.x, minf(half_size.y, half_size.z)) * 0.2)
+	for normal_i in ArrowHuntSurfaceBuilder.FACE_NORMALS:
+		var axes := ArrowHuntSurfaceBuilder.tangent_axes(normal_i)
+		var normal := Vector3(normal_i)
+		var u := Vector3(axes.u)
+		var v := Vector3(axes.v)
+		var plane_extent := half_size.dot(normal.abs())
+		var u_extent := half_size.dot(u.abs())
+		var v_extent := half_size.dot(v.abs())
+		var u_samples := _bevel_axis_samples(u_extent, bevel_radius)
+		var v_samples := _bevel_axis_samples(v_extent, bevel_radius)
+		for u_index in range(u_samples.size() - 1):
+			for v_index in range(v_samples.size() - 1):
+				var a := normal * plane_extent + u * u_samples[u_index] + v * v_samples[v_index]
+				var b := normal * plane_extent + u * u_samples[u_index + 1] + v * v_samples[v_index]
+				var c := normal * plane_extent + u * u_samples[u_index + 1] + v * v_samples[v_index + 1]
+				var d := normal * plane_extent + u * u_samples[u_index] + v * v_samples[v_index + 1]
+				for point in [a, b, c, a, c, d]:
+					var rounded := _rounded_cube_point(point, half_size, bevel_radius)
+					var vertex: Vector3 = rounded.position + bounds_center
+					surface.set_normal(rounded.normal)
+					surface.add_vertex(vertex)
+					collision_faces.append(vertex)
+	var mesh := surface.commit()
+	return {"mesh": mesh, "collision_faces": collision_faces}
+
+
+func _bevel_axis_samples(half_extent: float, radius: float) -> PackedFloat32Array:
+	var samples := PackedFloat32Array()
+	for step in range(5):
+		samples.append(-half_extent + radius * float(step) / 4.0)
+	samples.append(half_extent - radius)
+	for step in range(1, 5):
+		samples.append(half_extent - radius * float(step) / 4.0)
+	samples.sort()
+	var unique := PackedFloat32Array()
+	for value in samples:
+		if unique.is_empty() or not is_equal_approx(unique[unique.size() - 1], value):
+			unique.append(value)
+	return unique
+
+
+func _rounded_cube_point(point: Vector3, half_size: Vector3, radius: float) -> Dictionary:
+	var inner := Vector3(
+		clampf(point.x, -half_size.x + radius, half_size.x - radius),
+		clampf(point.y, -half_size.y + radius, half_size.y - radius),
+		clampf(point.z, -half_size.z + radius, half_size.z - radius)
+	)
+	var normal := (point - inner).normalized()
+	return {"position": inner + normal * radius, "normal": normal}
 
 
 func _build_arrow_mesh(arrow_type: int = SurfaceArrow.ArrowType.STANDARD) -> ArrayMesh:
@@ -351,11 +408,6 @@ func _skin_color(skin_index: int) -> Color:
 		2: return PALETTE.CORAL
 		3: return PALETTE.BUTTER
 		_: return PALETTE.INK
-
-
-func _instance_bounds() -> AABB:
-	var dimensions := Vector3(level.shape.dimensions())
-	return AABB(Vector3.ONE * -1.0, dimensions + Vector3.ONE * 2.0)
 
 
 func _material(color: Color, unshaded: bool = false) -> StandardMaterial3D:

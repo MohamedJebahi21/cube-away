@@ -1,6 +1,6 @@
 # Implementation Status
 
-Status reflects source inspection and checks run through 2026-12-07. Earlier export and device notes are historical; the line-arrow renderer and Android interaction still need their own runtime verification. Viewport checks do not replace physical-device evidence. “Verified” applies only to the specific behavior and check stated here.
+Status reflects source inspection and checks run through 2026-12-07. Earlier export and device notes are historical; the line-arrow renderer has desktop runtime/capture checks, while Android interaction still needs device verification. Viewport checks do not replace physical-device evidence. “Verified” applies only to the specific behavior and check stated here.
 
 | Feature | Status | Evidence and limit |
 |---|---|---|
@@ -10,13 +10,13 @@ Status reflects source inspection and checks run through 2026-12-07. Earlier exp
 | Idle camera processing | **Implemented in source; profiling pending** | Campaign and Arrow Hunt camera smoothing stop processing after settling and wake on relevant input. Android frame time, memory and thermals are unmeasured. |
 | Android identity and debug export | **Verified by debug export** | Both Android presets use title `Exit Vector` and ID `com.mohamedjebahi.exitvector`. Godot exported `build/exit-vector-debug.apk`; `aapt2` confirmed ID, label, min API 24, target API 36, and vibration permission. No signed AAB was created. |
 | Arrow Hunt run resume | **Implemented and tested** | Active level, removed IDs, move count, mode, and daily date persist; wrong-date daily runs do not resume. Save and grid restoration tests pass. Physical pause/kill testing remains open. |
-| Arrow Hunt line data, rules, and cube generation | **Implemented in source; view migration in progress** | `LineArrow` validates tail-to-head orthogonal paths, `ArrowHuntGrid` indexes every body cell, and seeded 4×4–10×10 cube face paths are replayed by the solver. The current renderer still draws head-only adapters; line meshes, animation, body picking, and run-version invalidation are pending. |
+| Arrow Hunt line data, rules, cube generation, and static rendering | **Implemented in source; animation and body picking pending** | `LineArrow` validates tail-to-head orthogonal paths, `ArrowHuntGrid` indexes every body cell, and seeded 4×4–10×10 cube face paths are replayed by the solver. `ArrowHuntRenderer` now draws near-black bent path meshes over an opaque white, lightly beveled cube with a pale-blue background. The 39-screen desktop capture set and scene-integrity check pass; move feedback still uses the transitional head-only view, and body-wide picking is pending. |
 | Stable user-data directory | **Implemented and tested** | `exit_vector` is configured as the custom user directory; a save from the prior project-name directory is imported if present. The migration helper test preserves unlock data. |
 | Portrait overlay layout | **Passed viewport checks** | Level selector and player journal remain in the viewport at 720×1280, 1080×2400, and 1440×3200. Device-specific safe-area insets still need physical-device validation. |
 | Release exporter | **Prepared; signed artifact not created** | `scripts/release/export_release.py` stages signing values in a temporary project copy. Release fields are blank; a private upload key and signed AAB are not available in this checkout. |
 | Policy link | **UI implemented; release data missing** | Home menu reads `application/config/privacy_policy_url` and enables the link only for HTTPS. The setting remains blank pending a finalized public policy. |
 
-**Current verification note:** Godot 4.7.2 passed `tests/run_tests.gd` and `tests/test_scene_integrity.gd` on 2026-12-06. It exported the Android debug APK and its manifest identity was inspected with `aapt2`. This does not replace physical Android device verification or a signed release AAB.
+**Current verification note:** Godot 4.7.2 passed `tests/run_tests.gd` and `tests/test_scene_integrity.gd` on 2026-12-07 after the static line-arrow render change. The capture harness rendered all 39 screens at 720×1280, 1080×2400, and 1440×3200; it exits 0 but emits pre-existing daily-preview SubViewport resize warnings and shutdown resource-leak diagnostics. The projected grid-cell diagnostic bottoms at 37.9 px at 720×1280 on 10×10 boards and is not a touch-target result. The earlier Android debug APK export is historical and is not this renderer's device verification; no signed AAB was created.
 | Cardinal direction data and exit-ray rule | **Fully implemented** | `PuzzleGrid` tests cover directions, first blocker, fixed bounds, off-axis cells, empty cells, and removal result. Campaign gameplay only allows X/Z exits. |
 | Successful cube removal | **Fully implemented** | Grid commit, board signal, count update, fly-out; smoke and 300-tap stress tests verify accounting. |
 | Blocked movement response | **Fully implemented** | Safe distance to first blocker, 0.22 s slide, 0.22 s red arrow hold, 0.24 s return, exact-position and arrow-material tests; physically exercised on Samsung with unchanged count. |
@@ -81,3 +81,15 @@ below has been re-verified on a physical Android device.
 | CI | **Added** | `.github/workflows/godot-tests.yml` runs the unit, smoke, gesture, tap-stress and scene-integrity checks on push and pull request. It has not been executed on GitHub yet. |
 | Release preflight | **Added** | `python scripts/release/preflight.py` reports repository-side blockers. It currently fails only on the missing public privacy policy URL. |
 | Localization | **Foundation only** | `scripts/release/ui_strings_report.py` inventories 124 UI strings into `build/ui_strings.csv`; see `docs/LOCALIZATION.md`. No locale is translated. |
+
+## Arrow Hunt line-arrow rendering (2026-12-07)
+
+The fifth line-arrow migration step adds `scripts/visuals/line_arrow_mesh.gd` and
+updates `ArrowHuntRenderer`/`scenes/arrow_hunt.tscn`: 0.30-cell near-black
+strokes, rounded bends, square tails, triangular heads, a small-bevel white
+cube, neutral lighting with AgX tonemapping, and a `#DCEBF8` background. The
+full suite and scene-integrity check passed. The 39 updated desktop captures
+were rendered and inspected; the harness logs existing daily-preview resize
+warnings and shutdown resource diagnostics but exits successfully. Android
+rendering remains unverified; animation and whole-body picking are later steps.
+Classic source was not changed.

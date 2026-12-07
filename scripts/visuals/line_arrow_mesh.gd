@@ -1,0 +1,72 @@
+extends RefCounted
+## Builds one flat, rounded line arrow in face-local cell coordinates.
+
+const STROKE_WIDTH := 0.30
+const HEAD_WIDTH := 0.62
+const HEAD_LENGTH := 0.45
+const ROUND_SEGMENTS := 10
+
+
+static func build(cells: Array[Vector2i]) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	if cells.size() < 2:
+		return mesh
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var points: Array[Vector2] = []
+	for cell in cells:
+		points.append(Vector2(cell) + Vector2.ONE * 0.5)
+	var exit_direction := (points[points.size() - 1] - points[points.size() - 2]).normalized()
+	for index in range(points.size() - 1):
+		var start := points[index]
+		var finish := points[index + 1]
+		if index == 0:
+			start -= (finish - start).normalized() * 0.5
+		if index == points.size() - 2:
+			finish -= exit_direction * (HEAD_LENGTH * 0.5)
+		_add_strip(surface, start, finish, STROKE_WIDTH)
+	for index in range(1, points.size() - 1):
+		_add_round_join(surface, points[index], STROKE_WIDTH * 0.5)
+	_add_head(surface, points.back(), exit_direction)
+	return surface.commit(mesh)
+
+
+static func _add_strip(surface: SurfaceTool, start: Vector2, finish: Vector2, width: float) -> void:
+	var direction := (finish - start).normalized()
+	if direction.is_zero_approx():
+		return
+	var side := Vector2(-direction.y, direction.x) * (width * 0.5)
+	_add_quad(surface, start - side, finish - side, finish + side, start + side)
+
+
+static func _add_round_join(surface: SurfaceTool, center: Vector2, radius: float) -> void:
+	for segment in ROUND_SEGMENTS:
+		var angle_a := TAU * float(segment) / float(ROUND_SEGMENTS)
+		var angle_b := TAU * float(segment + 1) / float(ROUND_SEGMENTS)
+		_add_triangle(
+			surface,
+			center,
+			center + Vector2(cos(angle_a), sin(angle_a)) * radius,
+			center + Vector2(cos(angle_b), sin(angle_b)) * radius
+		)
+
+
+static func _add_head(surface: SurfaceTool, center: Vector2, direction: Vector2) -> void:
+	var side := Vector2(-direction.y, direction.x) * (HEAD_WIDTH * 0.5)
+	var point := center + direction * (HEAD_LENGTH * 0.5)
+	var base := center - direction * (HEAD_LENGTH * 0.5)
+	_add_triangle(surface, point, base + side, base - side)
+
+
+static func _add_quad(surface: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> void:
+	_add_triangle(surface, a, b, c)
+	_add_triangle(surface, a, c, d)
+
+
+static func _add_triangle(surface: SurfaceTool, a: Vector2, b: Vector2, c: Vector2) -> void:
+	surface.set_normal(Vector3.BACK)
+	surface.add_vertex(Vector3(a.x, a.y, 0.0))
+	surface.set_normal(Vector3.BACK)
+	surface.add_vertex(Vector3(b.x, b.y, 0.0))
+	surface.set_normal(Vector3.BACK)
+	surface.add_vertex(Vector3(c.x, c.y, 0.0))

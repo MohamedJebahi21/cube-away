@@ -40,7 +40,7 @@ func _run() -> void:
 
 
 func _report_projected_tile_sizes() -> void:
-	print("PROJECTED TILE SIZE (canonical default camera; 96 px minimum at 720x1280)")
+	print("PROJECTED GRID-CELL SIZE (canonical default camera; diagnostic after line-arrow grid migration)")
 	for level_index in SaveManager.ARROW_HUNT_LEVEL_COUNT + 264:
 		var level := ArrowHuntGenerator.build_level(level_index)
 		var size_720 := ARROW_FRAMING.projected_tile_size_px(level, Vector2(720, 1280), ARROW_FRAMING.default_orientation(), ARROW_FRAMING.FOV_DEGREES, true, ARROW_FRAMING.FIT_FRACTION)

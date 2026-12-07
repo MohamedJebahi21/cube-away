@@ -22,6 +22,8 @@
 
 > **Cube level bands (2026-12-07):** Generated campaign, daily, and endless content now uses cubes only. Face grids are 4×4 at levels 1–5, 5×5–6×6 at 6–15, 6×6–8×8 at 16–30, then 8×8 through 10×10 with a hard 10-cell side cap. Seeded paired-row or paired-column paths cover each rectangular cube face and are placed in a clear reverse order. Faceted geometry tools remain in source for future work, but are not selected by generated play.
 
+> **Line rendering pass (2026-12-07):** `ArrowHuntRenderer` now draws each path as a face-aligned mesh with a 0.30-cell stroke, rounded bends, square tail, and 0.62×0.45-cell triangular head. Default lines use `#1F1F24`; the body is an opaque white rounded cube with a 0.055-cell bevel; Arrow Hunt uses the `#DCEBF8` background and neutral key/fill lighting with AgX tonemapping. This updates static rendering only: line movement animation and whole-body line picking are still pending. Godot 4.7.2 passed the full suite and scene-integrity checks. The 39 desktop captures were refreshed at all three reference sizes and visually inspected; they are not Android-device evidence.
+
 ---
 
 ## Vue d'ensemble et Objectif

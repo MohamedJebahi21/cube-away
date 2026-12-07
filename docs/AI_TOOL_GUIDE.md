@@ -1,6 +1,6 @@
 # Exit Vector AI Tool and Architecture Guide
 
-**Last checked against source:** 2026-12-06
+**Last checked against source:** 2026-12-07
 **Engine/project:** Godot 4.7.2, GDScript, Mobile renderer, portrait-first 720 × 1280 design viewport with adaptive layout. Product title: Exit Vector; Android application ID: `com.mohamedjebahi.exitvector`.
 **Audience:** AI coding tools and human contributors working in this repository.
 
@@ -84,14 +84,14 @@ HomeMenu → ArrowHuntMode
               ├── ArrowHuntGenerator → ArrowHuntLevel / ArrowHuntShape
               ├── ArrowHuntGrid → logical free-path checks and removals
               ├── ArrowHuntPicking + ArrowHuntTrackball
-              ├── ArrowHuntRenderer → instanced board/arrows
+              ├── ArrowHuntRenderer → beveled cube and face-aligned line meshes
               ├── ArrowHuntHUD
               └── SaveManager / AudioManager / pooled removal views
 ```
 
 Arrow Hunt's arrows are not `GridCube`s. Keep its model and solver (`ArrowHuntGrid`, `ArrowHuntSolver`) separate from campaign `PuzzleGrid`; only share neutral utilities such as `TouchMetrics` or persistence APIs. `LineArrow` models a tail-to-head orthogonal path on one face grid; `SurfaceArrow` remains for historical callers. The grid indexes every line body cell and checks the head's straight exit ray. The renderer builds from model data and must not become a second rules engine. A clear move is selected from `ArrowHuntGrid.free_arrows_sorted()`.
 
-Generated Arrow Hunt layouts use cubes only. Face grids are 4×4 on levels 1–5, 5×5–6×6 on levels 6–15, 6×6–8×8 on levels 16–30, and grow from 8×8 to a 10×10 cap after level 30. Daily and endless call the same seeded generator. The generator pairs rows or columns into self-avoiding bent paths, places each path with an unobstructed head ray, and stores a reverse removal order that `ArrowHuntSolver` verifies. `ArrowHuntGrid` owns body-cell occupancy and head-ray legality; UI and renderer are not rule authorities. The renderer and motion are still being migrated from the old head-only view. `ArrowHuntLevel.arrows` contains head-only presentation adapters during this view migration; do not use them as occupancy or scoring data.
+Generated Arrow Hunt layouts use cubes only. Face grids are 4×4 on levels 1–5, 5×5–6×6 on levels 6–15, 6×6–8×8 on levels 16–30, and grow from 8×8 to a 10×10 cap after level 30. Daily and endless call the same seeded generator. The generator pairs rows or columns into self-avoiding bent paths, places each path with an unobstructed head ray, and stores a reverse removal order that `ArrowHuntSolver` verifies. `ArrowHuntGrid` owns body-cell occupancy and head-ray legality; UI and renderer are not rule authorities. Static presentation now draws the full path as near-black line geometry on a small-bevel white cube against a pale-blue scene background. Transitional move effects and selection still use the head-only `SurfaceArrow` adapters until their later migration steps; never use those adapters as occupancy or scoring data.
 
 The daily puzzle uses this same Arrow Hunt scene and model. `PlayerRecords.current_date_key()` reads the UTC system date; `PlayerRecords.daily_seed()` derives a deterministic `YYYYMMDD` seed, and `ArrowHuntGenerator.build_daily_level()` builds a fixed medium template independently of campaign progress. Daily completion and the consecutive UTC-day streak are stored locally, and the completion HUD can copy spoiler-free text with the streak.
 
@@ -144,7 +144,7 @@ godot --headless --path . --script res://tests/test_gestures.gd
 godot --headless --path . --script res://tests/test_arrow_hunt_generation.gd
 ```
 
-**Latest desktop verification:** On 2026-12-07 with Godot 4.7.2, `tests/test_scene_integrity.gd` and `tests/run_tests.gd` passed for the current UI polish. `tests/capture_layouts.gd` rendered all 13 target screens at 720×1280, 1080×2400, and 1440×3200, and reported projected tile sizes for 300 levels; the minimum was 101.8 px at 720×1280. These are desktop Vulkan checks only; they do not replace Android export, physical-device, accessibility, or release verification.
+**Latest desktop verification:** On 2026-12-07 with Godot 4.7.2, `tests/run_tests.gd` and `tests/test_scene_integrity.gd` passed after the static line-arrow render change. `tests/capture_layouts.gd` rendered all 13 screens at 720×1280, 1080×2400, and 1440×3200. Its 300-level projected grid-cell diagnostic measured a 37.9 px minimum at 720×1280 for 10×10 line grids (56.9 px at 1080 wide and 75.9 px at 1440 wide); this is not a hit-target measurement. The captures were inspected on desktop Vulkan. The harness exits successfully but logs existing daily-preview SubViewport resize warnings and renderer/text-resource shutdown leak diagnostics. These desktop checks do not replace Android export, physical-device, accessibility, or release verification.
 
 **Previous runtime check:** On 2026-12-06, `scenes/main.tscn` and `scenes/arrow_hunt.tscn` each launched for 120 frames without script errors. This predates the 2026-12-07 polish pass.
 
