@@ -34,6 +34,8 @@
 
 > **Line-arrow regression pass (2026-12-07):** The full suite validates and solver-checks 300 seeded levels in each of four progression bands (1,200 samples total). The line-picking regression verifies that every body-cell hit box matches its path cell and touch-box dimensions.
 
+> **Capture refresh (2026-12-07):** The desktop harness regenerated 39 full-screen captures at 720×1280, 1080×2400, and 1440×3200, plus 720×720 board crops for levels 1, 12, 27, and 36. Crops are compared beside the supplied Game mockup in the capture README; the repository does not include a separate white-cube/black-line art reference frame.
+
 ---
 
 ## Vue d'ensemble et Objectif
