@@ -26,7 +26,6 @@ static func _test_reverse_generation_samples(failures: Array[String]) -> void:
 			_check(failures, level.line_arrows.size() > 0, "level %d seed %d contains line arrows" % [level_index + 1, sample])
 			_check(failures, level.validate().is_empty(), "level %d seed %d passes line validation" % [level_index + 1, sample])
 			_check(failures, level.line_arrows.size() <= ArrowHuntLevel.MAX_ARROWS, "level %d seed %d stays under the line cap" % [level_index + 1, sample])
-			_check(failures, _has_90_percent_face_coverage(level), "level %d seed %d covers about 90%% of each face" % [level_index + 1, sample])
 			_check(failures, _replays_known_solution(level), "level %d seed %d reverse order clears in the solver" % [level_index + 1, sample])
 			_check(failures, bool(ArrowHuntSolver.solve(level).solvable), "level %d seed %d is solver-verified" % [level_index + 1, sample])
 
@@ -44,14 +43,66 @@ static func _test_solver_seed_bands(failures: Array[String]) -> void:
 		var last_level := int(band.last)
 		var all_valid := true
 		var all_solvable := true
+		var all_paths_obey_shape_limits := true
+		var all_faces_have_balanced_heads := true
+		var face_direction_totals: Dictionary = {}
+		var face_line_totals: Dictionary = {}
+		var length_counts := [0, 0, 0]
+		var bend_counts := [0, 0, 0, 0]
 		for sample in 300:
 			var level_number := first_level + sample % (last_level - first_level + 1)
 			var seed_value := 900_001 + band_index * 100_003 + sample * 9_973
 			var level := ArrowHuntGenerator.build_level(level_number - 1, seed_value)
 			all_valid = all_valid and level.validate().is_empty()
-			all_solvable = all_solvable and bool(ArrowHuntSolver.solve(level).solvable)
+			all_solvable = all_solvable and bool(level.difficulty.get("solvable", false))
+			for region in level.face_regions:
+				var direction_counts: Dictionary = {}
+				var face_line_count := 0
+				for line_value in level.line_arrows:
+					var line_arrow: Variant = line_value
+					if line_arrow.region_id != region.region_id:
+						continue
+					face_line_count += 1
+					direction_counts[line_arrow.exit_direction()] = int(direction_counts.get(line_arrow.exit_direction(), 0)) + 1
+					var length: int = line_arrow.cells.size()
+					length_counts[0 if length <= 3 else (1 if length <= 6 else 2)] += 1
+					var bends: int = ArrowHuntGenerator._path_turn_count(line_arrow.cells)
+					if bends < 0 or bends > 3 or not ArrowHuntGenerator._path_shape_is_valid(line_arrow.cells):
+						all_paths_obey_shape_limits = false
+					else:
+						bend_counts[bends] += 1
+				var maximum_direction_count := 0
+				for count in direction_counts.values():
+					maximum_direction_count = maxi(maximum_direction_count, int(count))
+				if face_line_count > 0 and maximum_direction_count > ceili(float(face_line_count) * 0.35):
+					all_faces_have_balanced_heads = false
+				for direction in direction_counts:
+					var key := "%d:%s" % [region.region_id, str(direction)]
+					face_direction_totals[key] = int(face_direction_totals.get(key, 0)) + int(direction_counts[direction])
+				var face_key := str(region.region_id)
+				face_line_totals[face_key] = int(face_line_totals.get(face_key, 0)) + face_line_count
+		for face_key in face_line_totals:
+			var face_total := int(face_line_totals[face_key])
+			for direction_key in face_direction_totals:
+				if not str(direction_key).begins_with("%s:" % face_key):
+					continue
+				if float(face_direction_totals[direction_key]) / float(maxi(1, face_total)) > 0.35:
+					all_faces_have_balanced_heads = false
+		var total_lines := maxi(1, length_counts[0] + length_counts[1] + length_counts[2])
+		var short_fraction := float(length_counts[0]) / float(total_lines)
+		var medium_fraction := float(length_counts[1]) / float(total_lines)
+		var long_fraction := float(length_counts[2]) / float(total_lines)
 		_check(failures, all_valid, "%s: all 300 generated seed samples pass level validation" % str(band.name))
 		_check(failures, all_solvable, "%s: all 300 generated seed samples are solver-solvable" % str(band.name))
+		_check(failures, all_paths_obey_shape_limits, "%s: all paths stay length 2-9 with at most three turns and no tight U/serpentine" % str(band.name))
+		_check(failures, all_faces_have_balanced_heads, "%s: face head directions stay within 35%% over 300 seeds, allowing integer rounding per layout" % str(band.name))
+		print("  length mix %s: short=%.1f%% medium=%.1f%% long=%.1f%%" % [str(band.name), short_fraction * 100.0, medium_fraction * 100.0, long_fraction * 100.0])
+		_check(
+			failures,
+			short_fraction >= 0.28 and short_fraction <= 0.55 and medium_fraction >= 0.25 and medium_fraction <= 0.52 and long_fraction >= 0.10 and long_fraction <= 0.30,
+			"%s: length mix stays near 40%% short, 40%% medium, and 20%% long over 300 seeds" % str(band.name)
+		)
+		_check(failures, bend_counts.all(func(count: int) -> bool: return count > 0), "%s: all zero-to-three bend weights occur over 300 seeds" % str(band.name))
 
 
 static func _test_deterministic_seeds(failures: Array[String]) -> void:

@@ -8,7 +8,11 @@ const SOLVER_SCRIPT := preload("res://scripts/core/arrow_hunt_solver.gd")
 const PLAYER_RECORDS := preload("res://scripts/core/player_records.gd")
 const LINE_ARROW_SCRIPT := preload("res://scripts/core/line_arrow.gd")
 const LINE_MIN_LENGTH := 2
-const LINE_MAX_LENGTH := 10
+const LINE_MAX_LENGTH := 9
+const FACE_COVERAGE_TARGET := 0.90
+const FACE_LAYOUT_RESTARTS := 4
+const MAX_PATH_HEAD_CANDIDATES := 8
+const MAX_PATH_SEARCH_NODES := 256
 const RECIPE_NAMES: Array[String] = [
 	"cube", "elbow", "staircase", "cross", "bridge", "towers",
 	"heart", "duck", "cup",
@@ -180,55 +184,394 @@ static func _generate_line_arrows(level: ArrowHuntLevel, seed_value: int) -> Arr
 		regions[index] = regions[swap_index]
 		regions[swap_index] = swap_region
 	for region in regions:
-		var face_cells := _region_rectangle_cells(region)
-		if face_cells.is_empty():
-			continue
-		var bounds: Rect2i = face_cells.bounds
-		var pair_rows := rng.randi_range(0, 1) == 0
-		var pair_count := bounds.size.y if pair_rows else bounds.size.x
-		var run_count := bounds.size.x if pair_rows else bounds.size.y
-		var pair_cursor := 0
-		while pair_cursor + 1 < pair_count:
-			var run_widths := _random_run_widths(run_count, rng)
-			var run_starts: Array[int] = []
-			var width_by_start: Dictionary = {}
-			var cursor := 0
-			for run_width in run_widths:
-				run_starts.append(cursor)
-				width_by_start[cursor] = run_width
-				cursor += run_width
-			var head_left := rng.randi_range(0, 1) == 0
-			var run_order := run_starts.duplicate()
-			if head_left:
-				run_order.reverse()
-			for run_start in run_order:
-				var run_width := int(width_by_start[run_start])
-				var path := _make_u_path(bounds, pair_cursor, run_start, run_width, pair_rows, head_left)
-				line_arrows.append(LINE_ARROW_SCRIPT.new(line_arrows.size(), region.region_id, path))
-			pair_cursor += 2
-		if pair_cursor < pair_count:
-			var single_paths := _random_run_widths(run_count, rng)
-			var starts: Array[int] = []
-			var width_by_start: Dictionary = {}
-			var cursor := 0
-			for run_width in single_paths:
-				starts.append(cursor)
-				width_by_start[cursor] = run_width
-				cursor += run_width
-			var reverse := rng.randi_range(0, 1) == 0
-			if reverse:
-				starts.reverse()
-			for run_start in starts:
-				var run_width := int(width_by_start[run_start])
-				var path: Array[Vector2i] = []
-				var cross := pair_cursor
-				for step in run_width:
-					var along := run_start + step
-					if reverse:
-						along = run_start + run_width - 1 - step
-					path.append(Vector2i(bounds.position.x + along, bounds.position.y + cross) if pair_rows else Vector2i(bounds.position.x + cross, bounds.position.y + along))
-				line_arrows.append(LINE_ARROW_SCRIPT.new(line_arrows.size(), region.region_id, path))
+		if line_arrows.size() >= ArrowHuntLevel.MAX_ARROWS:
+			break
+		var face_lines := _generate_face_line_arrows(region, rng, line_arrows.size(), ArrowHuntLevel.MAX_ARROWS - line_arrows.size())
+		line_arrows.append_array(face_lines)
 	return line_arrows
+
+
+static func _generate_face_line_arrows(
+	region: ArrowFaceRegion,
+	rng: RandomNumberGenerator,
+	first_arrow_id: int,
+	arrow_limit: int
+) -> Array:
+	var best: Array = []
+	var best_score := -INF
+	for _attempt in FACE_LAYOUT_RESTARTS:
+		var candidate := _generate_face_layout_once(region, rng, first_arrow_id, arrow_limit)
+		var candidate_score := _face_layout_score(candidate, region)
+		if candidate_score > best_score:
+			best = candidate
+			best_score = candidate_score
+		if _face_layout_is_good_enough(candidate, region):
+			return candidate
+	return best
+
+
+static func _generate_face_layout_once(
+	region: ArrowFaceRegion,
+	rng: RandomNumberGenerator,
+	first_arrow_id: int,
+	arrow_limit: int
+) -> Array:
+	var generated: Array = []
+	var occupied: Dictionary = {}
+	var direction_counts: Dictionary = {}
+	var length_counts: Array[int] = [0, 0, 0]
+	for direction in DIRECTIONS:
+		direction_counts[direction] = 0
+	var target_occupied := ceili(float(region.cells_2d.size()) * FACE_COVERAGE_TARGET)
+	var occupied_count := 0
+	while occupied_count < target_occupied and generated.size() < arrow_limit:
+		var path := _try_weighted_face_path(region, occupied, direction_counts, length_counts, rng)
+		if path.is_empty():
+			break
+		var line_arrow: LineArrow = LINE_ARROW_SCRIPT.new(first_arrow_id + generated.size(), region.region_id, path)
+		generated.append(line_arrow)
+		occupied_count += _occupy_path(path, occupied)
+		direction_counts[line_arrow.exit_direction()] = int(direction_counts.get(line_arrow.exit_direction(), 0)) + 1
+		length_counts[_line_length_category(line_arrow.cells.size())] += 1
+	# Keep an explicit short-line fill pass for residual gaps when the weighted
+	# main pass cannot place its requested length and turn combination.
+	while occupied_count < target_occupied and generated.size() < arrow_limit:
+		var path := _try_short_face_path(region, occupied, direction_counts, rng)
+		if path.is_empty():
+			break
+		var line_arrow: LineArrow = LINE_ARROW_SCRIPT.new(first_arrow_id + generated.size(), region.region_id, path)
+		generated.append(line_arrow)
+		occupied_count += _occupy_path(path, occupied)
+		direction_counts[line_arrow.exit_direction()] = int(direction_counts.get(line_arrow.exit_direction(), 0)) + 1
+		length_counts[_line_length_category(line_arrow.cells.size())] += 1
+	return generated
+
+
+static func _face_layout_score(lines: Array, region: ArrowFaceRegion) -> float:
+	var occupied_cells := 0
+	var direction_counts: Dictionary = {}
+	var length_counts := [0, 0, 0]
+	for line_value in lines:
+		var line_arrow: Variant = line_value
+		occupied_cells += line_arrow.cells.size()
+		direction_counts[line_arrow.exit_direction()] = int(direction_counts.get(line_arrow.exit_direction(), 0)) + 1
+		var length: int = line_arrow.cells.size()
+		length_counts[0 if length <= 3 else (1 if length <= 6 else 2)] += 1
+	var line_count := lines.size()
+	var score := float(occupied_cells) * 10.0
+	var meets_coverage := occupied_cells >= ceili(float(region.cells_2d.size()) * FACE_COVERAGE_TARGET)
+	var direction_balanced := line_count != 5
+	if line_count > 0:
+		var maximum_direction_count := 0
+		for count in direction_counts.values():
+			maximum_direction_count = maxi(maximum_direction_count, int(count))
+		direction_balanced = direction_balanced and float(maximum_direction_count) / float(line_count) <= 0.35
+		var expected := [0.4, 0.4, 0.2]
+		for category in 3:
+			var fraction := float(length_counts[category]) / float(line_count)
+			score -= absf(fraction - expected[category]) * 30.0
+	if meets_coverage and direction_balanced:
+		score += 10000.0
+	elif direction_balanced:
+		score += 5000.0
+	elif meets_coverage:
+		score += 2500.0
+	return score
+
+
+static func _face_layout_is_good_enough(lines: Array, region: ArrowFaceRegion) -> bool:
+	var occupied_cells := 0
+	var direction_counts: Dictionary = {}
+	var length_counts := [0, 0, 0]
+	for line_value in lines:
+		var line_arrow: Variant = line_value
+		occupied_cells += line_arrow.cells.size()
+		direction_counts[line_arrow.exit_direction()] = int(direction_counts.get(line_arrow.exit_direction(), 0)) + 1
+		var length: int = line_arrow.cells.size()
+		length_counts[0 if length <= 3 else (1 if length <= 6 else 2)] += 1
+	if occupied_cells < ceili(float(region.cells_2d.size()) * FACE_COVERAGE_TARGET) or lines.size() == 5:
+		return false
+	var maximum_direction_count := 0
+	for count in direction_counts.values():
+		maximum_direction_count = maxi(maximum_direction_count, int(count))
+	if float(maximum_direction_count) / float(lines.size()) > 0.35:
+		return false
+	var total := float(maxi(1, lines.size()))
+	var short_fraction := float(length_counts[0]) / total
+	var medium_fraction := float(length_counts[1]) / total
+	var long_fraction := float(length_counts[2]) / total
+	return short_fraction >= 0.20 and short_fraction <= 0.60 \
+		and medium_fraction >= 0.20 and medium_fraction <= 0.60 \
+		and long_fraction >= 0.10 and long_fraction <= 0.35
+
+
+static func _try_weighted_face_path(
+	region: ArrowFaceRegion,
+	occupied: Dictionary,
+	direction_counts: Dictionary,
+	length_counts: Array[int],
+	rng: RandomNumberGenerator
+) -> Array[Vector2i]:
+	for category in _length_category_priority(length_counts, rng):
+		var lengths := _lengths_for_category(category)
+		_shuffle_ints(lengths, rng)
+		if lengths.size() > 2:
+			lengths.resize(2)
+		for path_length in lengths:
+			var turn_options: Array[int] = []
+			for turn_count in mini(3, path_length - 2) + 1:
+				turn_options.append(turn_count)
+			var preferred_turns := _weighted_turn_count(path_length, rng)
+			turn_options.erase(preferred_turns)
+			_shuffle_ints(turn_options, rng)
+			turn_options.push_front(preferred_turns)
+			for target_turns in turn_options:
+				for exit_direction in _balanced_exit_directions(direction_counts, rng):
+					var path := _try_path_for_exit(region, occupied, exit_direction, path_length, target_turns, rng)
+					if not path.is_empty():
+						return path
+	return []
+
+
+static func _length_category_priority(length_counts: Array[int], rng: RandomNumberGenerator) -> Array[int]:
+	var categories: Array[int] = [0, 1, 2]
+	_shuffle_ints(categories, rng)
+	var expected := [0.4, 0.4, 0.2]
+	var total := float(length_counts[0] + length_counts[1] + length_counts[2])
+	categories.sort_custom(func(a: int, b: int) -> bool:
+		var deficit_a: float = total * expected[a] - float(length_counts[a])
+		var deficit_b: float = total * expected[b] - float(length_counts[b])
+		return deficit_a > deficit_b
+	)
+	return categories
+
+
+static func _lengths_for_category(category: int) -> Array[int]:
+	match category:
+		0:
+			return [2, 3]
+		1:
+			return [4, 5, 6]
+		_:
+			return [7, 8, 9]
+
+
+static func _line_length_category(length: int) -> int:
+	return 0 if length <= 3 else (1 if length <= 6 else 2)
+
+
+static func _shuffle_ints(values: Array[int], rng: RandomNumberGenerator) -> void:
+	for index in range(values.size() - 1, 0, -1):
+		var swap_index := rng.randi_range(0, index)
+		var swap_value := values[index]
+		values[index] = values[swap_index]
+		values[swap_index] = swap_value
+
+
+static func _try_short_face_path(region: ArrowFaceRegion, occupied: Dictionary, direction_counts: Dictionary, rng: RandomNumberGenerator) -> Array[Vector2i]:
+	var short_lengths: Array[int] = [3, 2]
+	if rng.randi_range(0, 1) == 0:
+		short_lengths.reverse()
+	for path_length in short_lengths:
+		for target_turns in range(mini(1, path_length - 2) + 1):
+			for exit_direction in _balanced_exit_directions(direction_counts, rng):
+				var path := _try_path_for_exit(region, occupied, exit_direction, path_length, target_turns, rng)
+				if not path.is_empty():
+					return path
+	return []
+
+
+static func _try_path_for_exit(
+	region: ArrowFaceRegion,
+	occupied: Dictionary,
+	exit_direction: Vector2i,
+	path_length: int,
+	target_turns: int,
+	rng: RandomNumberGenerator
+) -> Array[Vector2i]:
+	var heads: Array[Vector2i] = []
+	var ray_by_head: Dictionary = {}
+	for head in region.cells_2d:
+		if occupied.has(head):
+			continue
+		var clear_ray: Dictionary = {}
+		var ray_cell := head + exit_direction
+		var ray_is_clear := true
+		while region.contains_cell(ray_cell):
+			if occupied.has(ray_cell):
+				ray_is_clear = false
+				break
+			clear_ray[ray_cell] = true
+			ray_cell += exit_direction
+		if not ray_is_clear:
+			continue
+		var predecessor := head - exit_direction
+		if not region.contains_cell(predecessor) or occupied.has(predecessor) or clear_ray.has(predecessor):
+			continue
+		heads.append(head)
+		ray_by_head[head] = clear_ray
+	_shuffle_cells(heads, rng)
+	if heads.size() > MAX_PATH_HEAD_CANDIDATES:
+		heads.resize(MAX_PATH_HEAD_CANDIDATES)
+	for head in heads:
+		var clear_ray: Dictionary = ray_by_head[head]
+		var predecessor := head - exit_direction
+		var path_reverse: Array[Vector2i] = [head, predecessor]
+		var search_budget: Array[int] = [MAX_PATH_SEARCH_NODES]
+		if not _grow_path_reverse(region, occupied, clear_ray, path_reverse, -exit_direction, 0, target_turns, path_length, rng, search_budget):
+			continue
+		path_reverse.reverse()
+		if _path_shape_is_valid(path_reverse):
+			return path_reverse
+	return []
+
+
+static func _grow_path_reverse(
+	region: ArrowFaceRegion,
+	occupied: Dictionary,
+	clear_ray: Dictionary,
+	path_reverse: Array[Vector2i],
+	previous_step: Vector2i,
+	turns_used: int,
+	target_turns: int,
+	path_length: int,
+	rng: RandomNumberGenerator,
+	search_budget: Array[int]
+) -> bool:
+	if path_reverse.size() == path_length:
+		if turns_used != target_turns:
+			return false
+		var candidate := path_reverse.duplicate()
+		candidate.reverse()
+		return _path_shape_is_valid(candidate)
+	if search_budget[0] <= 0:
+		return false
+	search_budget[0] -= 1
+	var next_steps: Array[Vector2i] = DIRECTIONS.duplicate()
+	_shuffle_cells(next_steps, rng)
+	for step in next_steps:
+		var next_turns := turns_used + (1 if step != previous_step else 0)
+		var next_cell: Vector2i = path_reverse.back() + step
+		var remaining_edges := path_length - (path_reverse.size() + 1)
+		if next_turns > target_turns or target_turns - next_turns > remaining_edges:
+			continue
+		if not region.contains_cell(next_cell) or occupied.has(next_cell) or clear_ray.has(next_cell) or path_reverse.has(next_cell):
+			continue
+		path_reverse.append(next_cell)
+		if _grow_path_reverse(region, occupied, clear_ray, path_reverse, step, next_turns, target_turns, path_length, rng, search_budget):
+			return true
+		path_reverse.pop_back()
+	return false
+
+
+static func _weighted_turn_count(path_length: int, rng: RandomNumberGenerator) -> int:
+	var roll := rng.randi_range(0, 99)
+	var requested := 0 if roll < 20 else (1 if roll < 60 else (2 if roll < 90 else 3))
+	return mini(requested, maxi(0, path_length - 2))
+
+
+static func _balanced_exit_directions(direction_counts: Dictionary, rng: RandomNumberGenerator) -> Array[Vector2i]:
+	var minimum_count := 2147483647
+	for direction in DIRECTIONS:
+		minimum_count = mini(minimum_count, int(direction_counts.get(direction, 0)))
+	var least_used: Array[Vector2i] = []
+	for direction in DIRECTIONS:
+		if int(direction_counts.get(direction, 0)) == minimum_count:
+			least_used.append(direction)
+	_shuffle_cells(least_used, rng)
+	return least_used
+
+
+static func _shuffle_cells(cells: Array[Vector2i], rng: RandomNumberGenerator) -> void:
+	for index in range(cells.size() - 1, 0, -1):
+		var swap_index := rng.randi_range(0, index)
+		var swap_cell := cells[index]
+		cells[index] = cells[swap_index]
+		cells[swap_index] = swap_cell
+
+
+static func _occupy_path(path: Array[Vector2i], occupied: Dictionary) -> int:
+	var added := 0
+	for cell in path:
+		if not occupied.has(cell):
+			occupied[cell] = true
+			added += 1
+	return added
+
+
+static func _path_shape_is_valid(path: Array[Vector2i]) -> bool:
+	if path.size() < LINE_MIN_LENGTH or path.size() > LINE_MAX_LENGTH:
+		return false
+	if _path_turn_count(path) > 3 or _has_tight_u_turn(path) or _has_serpentine_parallel_legs(path):
+		return false
+	return true
+
+
+static func _path_turn_count(path: Array[Vector2i]) -> int:
+	var turns := 0
+	if path.size() < 3:
+		return turns
+	var previous_step := path[1] - path[0]
+	for index in range(2, path.size()):
+		var step := path[index] - path[index - 1]
+		if step != previous_step:
+			turns += 1
+		previous_step = step
+	return turns
+
+
+static func _path_runs(path: Array[Vector2i]) -> Array[Dictionary]:
+	var runs: Array[Dictionary] = []
+	if path.size() < 2:
+		return runs
+	var run_start := Vector2(path[0])
+	var previous_step := path[1] - path[0]
+	for index in range(2, path.size()):
+		var step := path[index] - path[index - 1]
+		if step != previous_step:
+			runs.append({"start": run_start, "end": Vector2(path[index - 1]), "direction": previous_step})
+			run_start = Vector2(path[index - 1])
+			previous_step = step
+	runs.append({"start": run_start, "end": Vector2(path.back()), "direction": previous_step})
+	return runs
+
+
+static func _has_tight_u_turn(path: Array[Vector2i]) -> bool:
+	var runs := _path_runs(path)
+	for first_index in runs.size():
+		var first: Dictionary = runs[first_index]
+		for second_index in range(first_index + 2, runs.size()):
+			var second: Dictionary = runs[second_index]
+			var first_direction: Vector2i = first.direction
+			if second.direction != -first_direction:
+				continue
+			var first_start: Vector2 = first.start
+			var first_end: Vector2 = first.end
+			var second_start: Vector2 = second.start
+			var second_end: Vector2 = second.end
+			if first_direction.x != 0:
+				var separation := absf(first_start.y - second_start.y)
+				var overlap := minf(maxf(first_start.x, first_end.x), maxf(second_start.x, second_end.x)) - maxf(minf(first_start.x, first_end.x), minf(second_start.x, second_end.x))
+				if separation < 2.0 and overlap > 0.0:
+					return true
+			else:
+				var separation := absf(first_start.x - second_start.x)
+				var overlap := minf(maxf(first_start.y, first_end.y), maxf(second_start.y, second_end.y)) - maxf(minf(first_start.y, first_end.y), minf(second_start.y, second_end.y))
+				if separation < 2.0 and overlap > 0.0:
+					return true
+	return false
+
+
+static func _has_serpentine_parallel_legs(path: Array[Vector2i]) -> bool:
+	var horizontal_legs := 0
+	var vertical_legs := 0
+	for run in _path_runs(path):
+		var direction: Vector2i = run.direction
+		if direction.x != 0:
+			horizontal_legs += 1
+		else:
+			vertical_legs += 1
+	return horizontal_legs > 2 or vertical_legs > 2
 
 
 static func _region_rectangle_cells(region: ArrowFaceRegion) -> Dictionary:
@@ -243,49 +586,6 @@ static func _region_rectangle_cells(region: ArrowFaceRegion) -> Dictionary:
 	if bounds.get_area() != region.cells_2d.size():
 		return {}
 	return {"bounds": bounds}
-
-
-static func _random_run_widths(length: int, rng: RandomNumberGenerator) -> Array[int]:
-	var remaining := length
-	var widths: Array[int] = []
-	while remaining > LINE_MAX_LENGTH / 2:
-		var width := rng.randi_range(2, mini(5, remaining - 2))
-		widths.append(width)
-		remaining -= width
-	if remaining == 1 and not widths.is_empty():
-		widths[widths.size() - 1] += 1
-	elif remaining > 0:
-		widths.append(remaining)
-	return widths
-
-
-static func _make_u_path(bounds: Rect2i, pair_offset: int, run_start: int, run_width: int, pair_rows: bool, head_left: bool) -> Array[Vector2i]:
-	var path: Array[Vector2i] = []
-	if pair_rows:
-		if head_left:
-			for step in run_width:
-				path.append(Vector2i(bounds.position.x + run_start + step, bounds.position.y + pair_offset))
-			for step in run_width:
-				path.append(Vector2i(bounds.position.x + run_start + run_width - 1 - step, bounds.position.y + pair_offset + 1))
-		else:
-			for step in run_width:
-				path.append(Vector2i(bounds.position.x + run_start + run_width - 1 - step, bounds.position.y + pair_offset))
-			for step in run_width:
-				path.append(Vector2i(bounds.position.x + run_start + step, bounds.position.y + pair_offset + 1))
-	else:
-		if head_left:
-			for step in run_width:
-				path.append(Vector2i(bounds.position.x + pair_offset, bounds.position.y + run_start + step))
-			for step in run_width:
-				path.append(Vector2i(bounds.position.x + pair_offset + 1, bounds.position.y + run_start + run_width - 1 - step))
-		else:
-			for step in run_width:
-				path.append(Vector2i(bounds.position.x + pair_offset, bounds.position.y + run_start + run_width - 1 - step))
-			for step in run_width:
-				path.append(Vector2i(bounds.position.x + pair_offset + 1, bounds.position.y + run_start + step))
-	return path
-
-
 static func _build_surface_arrow_views(line_arrows: Array) -> Array[SurfaceArrow]:
 	var views: Array[SurfaceArrow] = []
 	for line_value in line_arrows:

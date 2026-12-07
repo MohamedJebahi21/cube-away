@@ -183,6 +183,11 @@ static func _test_line_arrow_model(failures: Array[String]) -> void:
 	_check(failures, arrow.cell_2d == arrow.head_cell() and arrow.direction_2d == arrow.exit_direction(), "legacy presentation views point to the line head")
 	var short_arrow: Variant = LINE_ARROW_SCRIPT.new(32, chosen_region.region_id, [path[0]])
 	_check(failures, _has_problem(short_arrow.validation_problems(chosen_region), "length"), "line arrows shorter than two cells are rejected")
+	var overlong_path: Array[Vector2i] = []
+	for index in 10:
+		overlong_path.append(Vector2i(index, 0))
+	var overlong_arrow: Variant = LINE_ARROW_SCRIPT.new(36, chosen_region.region_id, overlong_path)
+	_check(failures, _has_problem(overlong_arrow.validation_problems(chosen_region), "length"), "line arrows longer than nine cells are rejected")
 	var repeated: Variant = LINE_ARROW_SCRIPT.new(33, chosen_region.region_id, [path[0], path[1], path[0]])
 	_check(failures, _has_problem(repeated.validation_problems(chosen_region), "repeats"), "self-crossing paths are rejected")
 	var diagonal: Variant = LINE_ARROW_SCRIPT.new(34, chosen_region.region_id, [path[0], path[0] + Vector2i.ONE])
