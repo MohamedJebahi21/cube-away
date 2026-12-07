@@ -33,13 +33,11 @@ static func build_daily_level(utc_date_key: String) -> ArrowHuntLevel:
 	return _build_level_with_seed(8, PLAYER_RECORDS.daily_seed(utc_date_key))
 
 
-static func _build_level_with_seed(safe_index: int, seed_value: int, apply_special_types: bool = true) -> ArrowHuntLevel:
-	var recipe_index := _recipe_for_level(safe_index)
-	var recipe_size := 3 if safe_index < 3 else mini(6, 3 + int((safe_index - 3) / 3))
-	if safe_index >= 36:
-		recipe_size = 12 + mini(6, int((safe_index - 36) / 50))
+static func _build_level_with_seed(safe_index: int, seed_value: int, _apply_special_types: bool = true) -> ArrowHuntLevel:
+	var level_number := safe_index + 1
+	var cube_grid_size := _cube_grid_size(level_number)
 	var level_seed := seed_value
-	var shape := _build_phone_friendly_shape(recipe_index, recipe_size)
+	var shape := _build_shape(0, cube_grid_size)
 	var level := ArrowHuntLevel.new()
 	level.level_index = safe_index
 	level.seed = level_seed
@@ -119,11 +117,13 @@ static func _apply_arrow_types(level: ArrowHuntLevel) -> void:
 
 static func build_validation_fixtures() -> Array[ArrowHuntLevel]:
 	var fixtures: Array[ArrowHuntLevel] = []
-	for recipe_index in 5:
-		var shape := _build_shape(recipe_index, 3)
+	var fixture_sizes: Array[int] = [4, 5, 6, 8, 10]
+	for fixture_index in fixture_sizes.size():
+		var size := fixture_sizes[fixture_index]
+		var shape := _build_shape(0, size)
 		var level := ArrowHuntLevel.new()
-		level.level_index = -1 - recipe_index
-		level.seed = 3001 + recipe_index * 97
+		level.level_index = fixture_index
+		level.seed = 3001 + fixture_index * 97
 		level.shape = shape
 		level.face_regions = ArrowHuntSurfaceBuilder.extract_regions(shape)
 		level.line_arrows = _generate_line_arrows(level, level.seed)
@@ -173,74 +173,117 @@ static func _generate_line_arrows(level: ArrowHuntLevel, seed_value: int) -> Arr
 	var line_arrows: Array = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	for region in level.face_regions:
-		var occupied: Dictionary = {}
-		var target_coverage := ceili(float(region.cells_2d.size()) * 0.90)
-		var attempts_without_progress := 0
-		while occupied.size() < target_coverage and attempts_without_progress < 24:
-			var candidate := _grow_random_line(region, occupied, rng)
-			if candidate.size() < LINE_MIN_LENGTH:
-				attempts_without_progress += 1
-				continue
-			var line_arrow: Variant = LINE_ARROW_SCRIPT.new(line_arrows.size(), region.region_id, candidate)
-			line_arrows.append(line_arrow)
-			for cell in candidate:
-				occupied[cell] = true
-			attempts_without_progress = 0
-		# Keep a minimum of one complete line if a very small faceted region is
-		# encountered; regular cube faces always exceed the 90% threshold.
+	var regions := level.face_regions.duplicate()
+	for index in range(regions.size() - 1, 0, -1):
+		var swap_index := rng.randi_range(0, index)
+		var swap_region: ArrowFaceRegion = regions[index]
+		regions[index] = regions[swap_index]
+		regions[swap_index] = swap_region
+	for region in regions:
+		var face_cells := _region_rectangle_cells(region)
+		if face_cells.is_empty():
+			continue
+		var bounds: Rect2i = face_cells.bounds
+		var pair_rows := rng.randi_range(0, 1) == 0
+		var pair_count := bounds.size.y if pair_rows else bounds.size.x
+		var run_count := bounds.size.x if pair_rows else bounds.size.y
+		var pair_cursor := 0
+		while pair_cursor + 1 < pair_count:
+			var run_widths := _random_run_widths(run_count, rng)
+			var run_starts: Array[int] = []
+			var width_by_start: Dictionary = {}
+			var cursor := 0
+			for run_width in run_widths:
+				run_starts.append(cursor)
+				width_by_start[cursor] = run_width
+				cursor += run_width
+			var head_left := rng.randi_range(0, 1) == 0
+			var run_order := run_starts.duplicate()
+			if head_left:
+				run_order.reverse()
+			for run_start in run_order:
+				var run_width := int(width_by_start[run_start])
+				var path := _make_u_path(bounds, pair_cursor, run_start, run_width, pair_rows, head_left)
+				line_arrows.append(LINE_ARROW_SCRIPT.new(line_arrows.size(), region.region_id, path))
+			pair_cursor += 2
+		if pair_cursor < pair_count:
+			var single_paths := _random_run_widths(run_count, rng)
+			var starts: Array[int] = []
+			var width_by_start: Dictionary = {}
+			var cursor := 0
+			for run_width in single_paths:
+				starts.append(cursor)
+				width_by_start[cursor] = run_width
+				cursor += run_width
+			var reverse := rng.randi_range(0, 1) == 0
+			if reverse:
+				starts.reverse()
+			for run_start in starts:
+				var run_width := int(width_by_start[run_start])
+				var path: Array[Vector2i] = []
+				var cross := pair_cursor
+				for step in run_width:
+					var along := run_start + step
+					if reverse:
+						along = run_start + run_width - 1 - step
+					path.append(Vector2i(bounds.position.x + along, bounds.position.y + cross) if pair_rows else Vector2i(bounds.position.x + cross, bounds.position.y + along))
+				line_arrows.append(LINE_ARROW_SCRIPT.new(line_arrows.size(), region.region_id, path))
 	return line_arrows
 
 
-static func _grow_random_line(region: ArrowFaceRegion, occupied: Dictionary, rng: RandomNumberGenerator) -> Array[Vector2i]:
-	var starts: Array[Vector2i] = []
+static func _region_rectangle_cells(region: ArrowFaceRegion) -> Dictionary:
+	if region.cells_2d.is_empty():
+		return {}
+	var minimum := region.cells_2d[0]
+	var maximum := region.cells_2d[0]
 	for cell in region.cells_2d:
-		if not occupied.has(cell):
-			starts.append(cell)
-	if starts.size() < LINE_MIN_LENGTH:
-		return []
-	for index in range(starts.size() - 1, 0, -1):
-		var swap_index := rng.randi_range(0, index)
-		var swap_cell := starts[index]
-		starts[index] = starts[swap_index]
-		starts[swap_index] = swap_cell
-	var best: Array[Vector2i] = []
-	var start_limit := mini(18, starts.size())
-	for start_index in start_limit:
-		for walk in 3:
-			var path: Array[Vector2i] = [starts[start_index]]
-			var used: Dictionary = {starts[start_index]: true}
-			while path.size() < LINE_MAX_LENGTH:
-				var options: Array[Vector2i] = []
-				var directions: Array[Vector2i] = DIRECTIONS.duplicate()
-				for direction_index in range(directions.size() - 1, 0, -1):
-					var direction_swap := rng.randi_range(0, direction_index)
-					var direction_value := directions[direction_index]
-					directions[direction_index] = directions[direction_swap]
-					directions[direction_swap] = direction_value
-				for direction in directions:
-					var next_cell: Vector2i = path.back() + direction
-					if region.contains_cell(next_cell) and not occupied.has(next_cell) and not used.has(next_cell):
-						options.append(next_cell)
-				if options.is_empty():
-					break
-				path.append(options[rng.randi_range(0, options.size() - 1)])
-				used[path.back()] = true
-				if path.size() >= LINE_MIN_LENGTH and _line_exit_is_clear(path, occupied, region) and path.size() > best.size():
-					best = path.duplicate()
-	return best
+		minimum = Vector2i(mini(minimum.x, cell.x), mini(minimum.y, cell.y))
+		maximum = Vector2i(maxi(maximum.x, cell.x), maxi(maximum.y, cell.y))
+	var bounds := Rect2i(minimum, maximum - minimum + Vector2i.ONE)
+	if bounds.get_area() != region.cells_2d.size():
+		return {}
+	return {"bounds": bounds}
 
 
-static func _line_exit_is_clear(path: Array[Vector2i], occupied: Dictionary, region: ArrowFaceRegion) -> bool:
-	if path.size() < LINE_MIN_LENGTH:
-		return false
-	var direction: Vector2i = path.back() - path[path.size() - 2]
-	var cursor: Vector2i = path.back() + direction
-	while region.contains_cell(cursor):
-		if occupied.has(cursor) or path.has(cursor):
-			return false
-		cursor += direction
-	return true
+static func _random_run_widths(length: int, rng: RandomNumberGenerator) -> Array[int]:
+	var remaining := length
+	var widths: Array[int] = []
+	while remaining > LINE_MAX_LENGTH / 2:
+		var width := rng.randi_range(2, mini(5, remaining - 2))
+		widths.append(width)
+		remaining -= width
+	if remaining == 1 and not widths.is_empty():
+		widths[widths.size() - 1] += 1
+	elif remaining > 0:
+		widths.append(remaining)
+	return widths
+
+
+static func _make_u_path(bounds: Rect2i, pair_offset: int, run_start: int, run_width: int, pair_rows: bool, head_left: bool) -> Array[Vector2i]:
+	var path: Array[Vector2i] = []
+	if pair_rows:
+		if head_left:
+			for step in run_width:
+				path.append(Vector2i(bounds.position.x + run_start + step, bounds.position.y + pair_offset))
+			for step in run_width:
+				path.append(Vector2i(bounds.position.x + run_start + run_width - 1 - step, bounds.position.y + pair_offset + 1))
+		else:
+			for step in run_width:
+				path.append(Vector2i(bounds.position.x + run_start + run_width - 1 - step, bounds.position.y + pair_offset))
+			for step in run_width:
+				path.append(Vector2i(bounds.position.x + run_start + step, bounds.position.y + pair_offset + 1))
+	else:
+		if head_left:
+			for step in run_width:
+				path.append(Vector2i(bounds.position.x + pair_offset, bounds.position.y + run_start + step))
+			for step in run_width:
+				path.append(Vector2i(bounds.position.x + pair_offset + 1, bounds.position.y + run_start + run_width - 1 - step))
+		else:
+			for step in run_width:
+				path.append(Vector2i(bounds.position.x + pair_offset, bounds.position.y + run_start + run_width - 1 - step))
+			for step in run_width:
+				path.append(Vector2i(bounds.position.x + pair_offset + 1, bounds.position.y + run_start + step))
+	return path
 
 
 static func _build_surface_arrow_views(line_arrows: Array) -> Array[SurfaceArrow]:
@@ -280,22 +323,26 @@ static func _target_count(level_index: int) -> int:
 
 
 static func _recipe_for_level(level_index: int) -> int:
-	if level_index < 3:
-		return 0
-	if level_index < 20:
-		return mini(5, int((level_index - 3) / 3))
-	if level_index < 26:
-		return 6 + ((level_index - 20) % 3)
-	if level_index < 36:
-		return 9 + mini(4, int((level_index - 26) / 2))
-	return 9
+	# Generated campaign, daily, and endless levels use cubes only.
+	return 0
+
+
+static func _cube_grid_size(level_number: int) -> int:
+	var safe_level := maxi(1, level_number)
+	if safe_level <= 5:
+		return 4
+	if safe_level <= 15:
+		return roundi(lerpf(5.0, 6.0, float(safe_level - 6) / 9.0))
+	if safe_level <= 30:
+		return roundi(lerpf(6.0, 8.0, float(safe_level - 16) / 14.0))
+	return mini(10, 8 + int((safe_level - 31) / 15))
 
 
 static func _build_shape(recipe_index: int, size: int) -> ArrowHuntShape:
 	if recipe_index >= 9:
 		return FACETED_BUILDER.build_faceted_shape(recipe_index, size)
 	var cells: Array[Vector3i] = []
-	var n := clampi(size, 2, 6)
+	var n := clampi(size, 2, ArrowHuntShape.MAX_DIMENSION)
 	match recipe_index:
 		0:
 			for x in n:
