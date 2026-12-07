@@ -171,7 +171,7 @@ static func _test_cube_grid_bands(failures: Array[String]) -> void:
 
 static func _test_camera_framing(failures: Array[String]) -> void:
 	var level := ArrowHuntGenerator.build_level(0)
-	_check(failures, is_equal_approx(ARROW_FRAMING.FIT_FRACTION, 0.90), "Arrow Hunt camera retains 90%% play-area framing")
+	_check(failures, is_equal_approx(ARROW_FRAMING.FIT_FRACTION, 0.88), "Arrow Hunt camera fits 88%% of the play area")
 	var orientation: Quaternion = ARROW_FRAMING.default_orientation()
 	var portrait := ARROW_FRAMING.fit_distance(level, Vector2(720, 1280), orientation, 42.0, true, ARROW_FRAMING.FIT_FRACTION)
 	var keep_height := ARROW_FRAMING.fit_distance(level, Vector2(720, 1280), orientation, 42.0, false, ARROW_FRAMING.FIT_FRACTION)
