@@ -18,6 +18,7 @@ static func run() -> Array[String]:
 	_test_local_coordinates(failures)
 	_test_level_validation(failures)
 	_test_line_arrow_model(failures)
+	_test_line_arrowhead_geometry(failures)
 	_test_rule_code_is_scene_independent(failures)
 	_test_arrow_hunt_grid_and_solver(failures)
 	_test_line_arrow_rules_and_snake_path(failures)
@@ -188,6 +189,20 @@ static func _test_line_arrow_model(failures: Array[String]) -> void:
 	_check(failures, _has_problem(diagonal.validation_problems(chosen_region), "orthogonal"), "diagonal path steps are rejected")
 	var outside: Variant = LINE_ARROW_SCRIPT.new(35, chosen_region.region_id, [Vector2i(50, 50), Vector2i(51, 50)])
 	_check(failures, _has_problem(outside.validation_problems(chosen_region), "outside"), "line cells outside their face are rejected")
+
+
+static func _test_line_arrowhead_geometry(failures: Array[String]) -> void:
+	_check(failures, is_equal_approx(LINE_ARROW_MESH_BUILDER.STROKE_WIDTH, 0.30), "line stroke remains 0.30 cell wide")
+	_check(failures, is_equal_approx(LINE_ARROW_MESH_BUILDER.HEAD_WIDTH, 0.90), "line head is 0.90 cell wide")
+	_check(failures, is_equal_approx(LINE_ARROW_MESH_BUILDER.HEAD_LENGTH, 0.55), "line head is 0.55 cell long")
+	_check(failures, is_equal_approx(LINE_ARROW_MESH_BUILDER.HEAD_TIP_INSET, 0.10), "line head tip sits 0.10 cell inside the head-cell edge")
+	_check(
+		failures,
+		LINE_ARROW_MESH_BUILDER.HEAD_WIDTH >= LINE_ARROW_MESH_BUILDER.STROKE_WIDTH * 3.0,
+		"line head is at least three times the stroke width"
+	)
+	var mesh := LINE_ARROW_MESH_BUILDER.build([Vector2i.ZERO, Vector2i.RIGHT])
+	_check(failures, is_equal_approx(mesh.get_aabb().end.x, 1.9), "right-facing head tip ends 0.10 cell before its cell edge")
 
 
 static func _test_rule_code_is_scene_independent(failures: Array[String]) -> void:

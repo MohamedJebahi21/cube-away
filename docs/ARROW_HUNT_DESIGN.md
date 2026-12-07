@@ -22,7 +22,7 @@
 
 > **Cube level bands (2026-12-07):** Generated campaign, daily, and endless content now uses cubes only. Face grids are 4×4 at levels 1–5, 5×5–6×6 at 6–15, 6×6–8×8 at 16–30, then 8×8 through 10×10 with a hard 10-cell side cap. Seeded paired-row or paired-column paths cover each rectangular cube face and are placed in a clear reverse order. Faceted geometry tools remain in source for future work, but are not selected by generated play.
 
-> **Line rendering pass (2026-12-07):** `ArrowHuntRenderer` now draws each path as a face-aligned mesh with a 0.30-cell stroke, rounded bends, square tail, and 0.62×0.45-cell triangular head. Default lines use `#1F1F24`; the body is an opaque white rounded cube with a 0.055-cell bevel; Arrow Hunt uses the `#DCEBF8` background and neutral key/fill lighting with AgX tonemapping. The 39 desktop captures were refreshed at all three reference sizes and visually inspected; they are not Android-device evidence.
+> **Line rendering pass (2026-12-07):** `ArrowHuntRenderer` now draws each path as a face-aligned mesh with a 0.30-cell stroke, rounded bends, square tail, and 0.90×0.55-cell triangular head. The head tip sits 0.10 cell inside the head cell's outer edge. Default lines use `#1F1F24`; the body is an opaque white rounded cube with a 0.055-cell bevel; Arrow Hunt uses the `#DCEBF8` background and neutral key/fill lighting with AgX tonemapping. The 39 desktop captures were refreshed at all three reference sizes and visually inspected; they are not Android-device evidence.
 
 > **Line movement and feedback pass (2026-12-07):** A clear tap moves the whole path as a snake along the head's exit ray at about 14 cells per second, then fades it as the tail leaves the face. A blocked line advances to its blocker, turns `#E5484D`, returns over 0.25 seconds, and stays red for 0.4 seconds. The existing light clear and heavier blocked haptics are retained. Grid state remains authoritative; tests cover fractional movement along a bend and rebuilding the moving mesh. Physical Android performance and haptic feel are not verified.
 
@@ -33,6 +33,8 @@
 > **Active-run version pass (2026-12-07):** Arrow Hunt run snapshots now store `run_version = 2`. Missing or older versions are discarded before attempting to restore removed IDs; saved stars, level unlocks, and progress schema version 1 are untouched. New snapshots continue to store the same level, removed IDs, move count, mode, and daily date fields.
 
 > **Line-arrow regression pass (2026-12-07):** The full suite validates and solver-checks 300 seeded levels in each of four progression bands (1,200 samples total). The line-picking regression verifies that every body-cell hit box matches its path cell and touch-box dimensions.
+
+> **Arrowhead size pass (2026-12-07):** Static line meshes keep a 0.30-cell stroke and use a 0.90×0.55-cell triangular head, with the tip 0.10 cell inside the head cell's edge. The capture harness checks every head on levels 1, 12, 27, and 36 against the 3× projected screen-width minimum at 720×1280.
 
 > **Capture refresh (2026-12-07):** The desktop harness regenerated 39 full-screen captures at 720×1280, 1080×2400, and 1440×3200, plus 720×720 board crops for levels 1, 12, 27, and 36. Crops are compared beside the supplied Game mockup in the capture README; the repository does not include a separate white-cube/black-line art reference frame.
 

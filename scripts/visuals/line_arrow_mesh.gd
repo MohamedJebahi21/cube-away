@@ -2,8 +2,10 @@ extends RefCounted
 ## Builds one flat, rounded line arrow in face-local cell coordinates.
 
 const STROKE_WIDTH := 0.30
-const HEAD_WIDTH := 0.62
-const HEAD_LENGTH := 0.45
+const HEAD_WIDTH := 0.90
+const HEAD_LENGTH := 0.55
+const HEAD_TIP_INSET := 0.10
+const HEAD_TIP_OFFSET := 0.5 - HEAD_TIP_INSET
 const ROUND_SEGMENTS := 10
 
 
@@ -30,7 +32,7 @@ static func build_from_centers(centers: Array[Vector2], exit_direction: Vector2)
 		if index == 0:
 			start -= (finish - start).normalized() * 0.5
 		if index == centers.size() - 2:
-			finish -= normalized_exit * (HEAD_LENGTH * 0.5)
+			finish = centers.back() + normalized_exit * (HEAD_TIP_OFFSET - HEAD_LENGTH)
 		_add_strip(surface, start, finish, STROKE_WIDTH)
 	for index in range(1, centers.size() - 1):
 		_add_round_join(surface, centers[index], STROKE_WIDTH * 0.5)
@@ -60,8 +62,8 @@ static func _add_round_join(surface: SurfaceTool, center: Vector2, radius: float
 
 static func _add_head(surface: SurfaceTool, center: Vector2, direction: Vector2) -> void:
 	var side := Vector2(-direction.y, direction.x) * (HEAD_WIDTH * 0.5)
-	var point := center + direction * (HEAD_LENGTH * 0.5)
-	var base := center - direction * (HEAD_LENGTH * 0.5)
+	var point := center + direction * HEAD_TIP_OFFSET
+	var base := center + direction * (HEAD_TIP_OFFSET - HEAD_LENGTH)
 	_add_triangle(surface, point, base + side, base - side)
 
 
