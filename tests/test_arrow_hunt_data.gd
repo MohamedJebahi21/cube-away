@@ -3,6 +3,9 @@ extends RefCounted
 
 const LINE_ARROW_SCRIPT := preload("res://scripts/core/line_arrow.gd")
 const LINE_ARROW_MESH_BUILDER := preload("res://scripts/visuals/line_arrow_mesh.gd")
+const ARROW_HUNT_RENDERER := preload("res://scripts/visuals/arrow_hunt_renderer.gd")
+const ARROW_HUNT_GRID := preload("res://scripts/core/arrow_hunt_grid.gd")
+const ARROW_HUNT_PICKING := preload("res://scripts/core/arrow_hunt_picking.gd")
 
 static func run() -> Array[String]:
 	var failures: Array[String] = []
@@ -292,9 +295,33 @@ static func _test_line_arrow_rules_and_snake_path(failures: Array[String]) -> vo
 	var moving_mesh := LINE_ARROW_MESH_BUILDER.build_from_centers([Vector2(0.5, 0.5), Vector2(1.5, 0.5), Vector2(1.5, 1.5)], Vector2.DOWN)
 	var advanced_mesh := LINE_ARROW_MESH_BUILDER.build_from_centers([Vector2(1.0, 0.5), Vector2(1.5, 1.0), Vector2(1.5, 2.0)], Vector2.DOWN)
 	_check(failures, moving_mesh.get_surface_count() == 1 and advanced_mesh.get_aabb().end.y > moving_mesh.get_aabb().end.y, "line-flight mesh rebuild follows the advancing snake path")
+	var pick_level := ArrowHuntLevel.new()
+	pick_level.shape = shape
+	pick_level.face_regions = [region]
+	pick_level.line_arrows = [bent]
+	var renderer := ARROW_HUNT_RENDERER.new() as ArrowHuntRenderer
+	renderer.setup(pick_level, ARROW_HUNT_GRID.new(pick_level))
+	var pick_area := renderer.get_node_or_null("LineArrowPickArea_30") as Area3D
+	var pick_cells := 0
+	if pick_area != null:
+		for child in pick_area.get_children():
+			if child is CollisionShape3D and child.shape is BoxShape3D:
+				pick_cells += 1
+	_check(failures, pick_area != null and pick_cells == bent.cells.size(), "line picking creates one body hit box per path cell")
+	renderer.free()
 
 
 static func _test_screen_space_picking(failures: Array[String]) -> void:
+	var nearest_ray := ARROW_HUNT_PICKING.nearest_ray_candidate([
+		{"arrow_id": 8, "distance": 3.0},
+		{"arrow_id": 3, "distance": 1.0},
+	])
+	var tied_ray := ARROW_HUNT_PICKING.nearest_ray_candidate([
+		{"arrow_id": 8, "distance": 1.0},
+		{"arrow_id": 3, "distance": 1.0},
+	])
+	var invalid_ray := ARROW_HUNT_PICKING.nearest_ray_candidate([{"arrow_id": 4}])
+	_check(failures, nearest_ray == 3 and tied_ray == 3 and invalid_ray == -1, "line ray picking prefers the nearest hit and uses a stable tie break")
 	var candidates: Array[Dictionary] = [
 		{"arrow_id": 8, "region_id": 4, "cell": Vector2i.ZERO, "screen_point": Vector2(0.0, 0.0)},
 		{"arrow_id": 3, "region_id": 4, "cell": Vector2i.RIGHT, "screen_point": Vector2(3.0, 0.0)},
