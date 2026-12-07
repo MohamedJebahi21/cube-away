@@ -4,6 +4,7 @@ extends RefCounted
 const LINE_ARROW_SCRIPT := preload("res://scripts/core/line_arrow.gd")
 const LINE_ARROW_MESH_BUILDER := preload("res://scripts/visuals/line_arrow_mesh.gd")
 const ARROW_HUNT_RENDERER := preload("res://scripts/visuals/arrow_hunt_renderer.gd")
+const ARROW_HUNT_SCENE := preload("res://scenes/arrow_hunt.tscn")
 const ARROW_HUNT_GRID := preload("res://scripts/core/arrow_hunt_grid.gd")
 const ARROW_HUNT_PICKING := preload("res://scripts/core/arrow_hunt_picking.gd")
 const ARROW_HUNT_HUD := preload("res://scripts/ui/arrow_hunt_hud.gd")
@@ -20,6 +21,7 @@ static func run() -> Array[String]:
 	_test_line_arrow_model(failures)
 	_test_line_arrowhead_geometry(failures)
 	_test_line_edge_inset(failures)
+	_test_neutral_cube_lighting(failures)
 	_test_rule_code_is_scene_independent(failures)
 	_test_arrow_hunt_grid_and_solver(failures)
 	_test_line_arrow_rules_and_snake_path(failures)
@@ -241,6 +243,16 @@ static func _test_line_edge_inset(failures: Array[String]) -> void:
 	_check(failures, has_bounds and is_equal_approx(combined_bounds.end.x, safe_end) and is_equal_approx(combined_bounds.end.y, safe_end), "static line meshes inset from right and top face seams")
 
 
+static func _test_neutral_cube_lighting(failures: Array[String]) -> void:
+	var scene := ARROW_HUNT_SCENE.instantiate() as Node3D
+	var world_environment := scene.get_node("WorldEnvironment") as WorldEnvironment
+	var key_light := scene.get_node("KeyLight") as DirectionalLight3D
+	var fill_light := scene.get_node("FillLight") as DirectionalLight3D
+	_check(failures, world_environment.environment.ambient_light_color.is_equal_approx(Color.WHITE), "Arrow Hunt ambient light is neutral white")
+	_check(failures, key_light.light_color.is_equal_approx(Color.WHITE) and fill_light.light_color.is_equal_approx(Color.WHITE), "Arrow Hunt key and fill lights are neutral white")
+	scene.free()
+
+
 static func _test_rule_code_is_scene_independent(failures: Array[String]) -> void:
 	var paths := [
 		"res://scripts/core/arrow_hunt_shape.gd",
@@ -353,6 +365,10 @@ static func _test_line_arrow_rules_and_snake_path(failures: Array[String]) -> vo
 	pick_level.line_arrows = [bent]
 	var renderer := ARROW_HUNT_RENDERER.new() as ArrowHuntRenderer
 	renderer.setup(pick_level, ARROW_HUNT_GRID.new(pick_level))
+	var cube_view := renderer.get_node_or_null("SolidArrowHuntCube") as MeshInstance3D
+	var cube_material: StandardMaterial3D = cube_view.material_override as StandardMaterial3D if cube_view != null else null
+	_check(failures, cube_material != null and cube_material.albedo_color.is_equal_approx(Color.WHITE), "Arrow Hunt cube material is opaque white")
+	_check(failures, cube_material != null and is_equal_approx(cube_material.roughness, 0.90) and cube_material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and is_zero_approx(cube_view.transparency), "Arrow Hunt cube material uses roughness 0.90 with no transparency")
 	var pick_area := renderer.get_node_or_null("LineArrowPickArea_30") as Area3D
 	var pick_cells := 0
 	var body_cells_match := true
