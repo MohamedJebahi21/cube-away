@@ -136,6 +136,28 @@ func line_arrow_local_transform(arrow: LineArrow) -> Transform3D:
 	return Transform3D(basis, origin + normal * LINE_SURFACE_OFFSET)
 
 
+func make_line_arrow_instance(parent: Node3D, arrow: LineArrow, tint: Color = LINE_COLOR) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	configure_line_arrow_instance(instance, arrow, tint)
+	parent.add_child(instance)
+	return instance
+
+
+func configure_line_arrow_instance(instance: MeshInstance3D, arrow: LineArrow, tint: Color = LINE_COLOR) -> void:
+	instance.mesh = LINE_ARROW_MESH_BUILDER.build(arrow.cells)
+	instance.material_override = _material(tint, true)
+	instance.transform = line_arrow_local_transform(arrow)
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.transparency = 0.0
+
+
+func update_line_arrow_instance(instance: MeshInstance3D, arrow: LineArrow, traveled_distance: float) -> void:
+	var centers := arrow.snake_positions_at(traveled_distance)
+	for index in centers.size():
+		centers[index] += Vector2.ONE * 0.5
+	instance.mesh = LINE_ARROW_MESH_BUILDER.build_from_centers(centers, Vector2(arrow.exit_direction()))
+
+
 func refresh_arrows() -> void:
 	for arrow_id in _line_views_by_id.keys():
 		var line_view := _line_views_by_id[arrow_id] as MeshInstance3D
@@ -293,10 +315,7 @@ func _build_line_views() -> void:
 			continue
 		var line_view := MeshInstance3D.new()
 		line_view.name = "LineArrow_%d" % line_arrow.arrow_id
-		line_view.mesh = LINE_ARROW_MESH_BUILDER.build(line_arrow.cells)
-		line_view.material_override = _material(LINE_COLOR, true)
-		line_view.transform = line_arrow_local_transform(line_arrow)
-		line_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		configure_line_arrow_instance(line_view, line_arrow)
 		add_child(line_view)
 		_line_views_by_id[line_arrow.arrow_id] = line_view
 

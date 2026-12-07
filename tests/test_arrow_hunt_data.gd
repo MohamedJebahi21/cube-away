@@ -2,6 +2,7 @@ class_name TestArrowHuntData
 extends RefCounted
 
 const LINE_ARROW_SCRIPT := preload("res://scripts/core/line_arrow.gd")
+const LINE_ARROW_MESH_BUILDER := preload("res://scripts/visuals/line_arrow_mesh.gd")
 
 static func run() -> Array[String]:
 	var failures: Array[String] = []
@@ -283,9 +284,14 @@ static func _test_line_arrow_rules_and_snake_path(failures: Array[String]) -> vo
 	_check(failures, bool(solution.solvable) and solution.waves == [[20], [10]], "line-arrow solver returns the dependency order")
 	var bent: Variant = LINE_ARROW_SCRIPT.new(30, 0, [Vector2i.ZERO, Vector2i.RIGHT, Vector2i(1, 1)])
 	var initial_positions: Array[Vector2] = bent.snake_positions_at(0.0)
+	var mid_positions: Array[Vector2] = bent.snake_positions_at(0.5)
 	var moved_positions: Array[Vector2] = bent.snake_positions_at(1.0)
 	_check(failures, initial_positions.size() == bent.cells.size() and initial_positions[0] == Vector2.ZERO and initial_positions[2] == Vector2(1.0, 1.0), "snake path starts in tail-to-head order")
+	_check(failures, mid_positions.size() == bent.cells.size() and mid_positions == [Vector2(0.5, 0), Vector2(1, 0.5), Vector2(1, 1.5)], "snake body follows its bent path during fractional movement")
 	_check(failures, moved_positions.size() == bent.cells.size() and moved_positions == [Vector2(1, 0), Vector2(1, 1), Vector2(1, 2)], "snake movement preserves line length and path order")
+	var moving_mesh := LINE_ARROW_MESH_BUILDER.build_from_centers([Vector2(0.5, 0.5), Vector2(1.5, 0.5), Vector2(1.5, 1.5)], Vector2.DOWN)
+	var advanced_mesh := LINE_ARROW_MESH_BUILDER.build_from_centers([Vector2(1.0, 0.5), Vector2(1.5, 1.0), Vector2(1.5, 2.0)], Vector2.DOWN)
+	_check(failures, moving_mesh.get_surface_count() == 1 and advanced_mesh.get_aabb().end.y > moving_mesh.get_aabb().end.y, "line-flight mesh rebuild follows the advancing snake path")
 
 
 static func _test_screen_space_picking(failures: Array[String]) -> void:

@@ -8,26 +8,33 @@ const ROUND_SEGMENTS := 10
 
 
 static func build(cells: Array[Vector2i]) -> ArrayMesh:
-	var mesh := ArrayMesh.new()
 	if cells.size() < 2:
+		return ArrayMesh.new()
+	var centers: Array[Vector2] = []
+	for cell in cells:
+		centers.append(Vector2(cell) + Vector2.ONE * 0.5)
+	var exit_direction := (centers[centers.size() - 1] - centers[centers.size() - 2]).normalized()
+	return build_from_centers(centers, exit_direction)
+
+
+static func build_from_centers(centers: Array[Vector2], exit_direction: Vector2) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	if centers.size() < 2 or exit_direction.is_zero_approx():
 		return mesh
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var points: Array[Vector2] = []
-	for cell in cells:
-		points.append(Vector2(cell) + Vector2.ONE * 0.5)
-	var exit_direction := (points[points.size() - 1] - points[points.size() - 2]).normalized()
-	for index in range(points.size() - 1):
-		var start := points[index]
-		var finish := points[index + 1]
+	var normalized_exit := exit_direction.normalized()
+	for index in range(centers.size() - 1):
+		var start := centers[index]
+		var finish := centers[index + 1]
 		if index == 0:
 			start -= (finish - start).normalized() * 0.5
-		if index == points.size() - 2:
-			finish -= exit_direction * (HEAD_LENGTH * 0.5)
+		if index == centers.size() - 2:
+			finish -= normalized_exit * (HEAD_LENGTH * 0.5)
 		_add_strip(surface, start, finish, STROKE_WIDTH)
-	for index in range(1, points.size() - 1):
-		_add_round_join(surface, points[index], STROKE_WIDTH * 0.5)
-	_add_head(surface, points.back(), exit_direction)
+	for index in range(1, centers.size() - 1):
+		_add_round_join(surface, centers[index], STROKE_WIDTH * 0.5)
+	_add_head(surface, centers.back(), normalized_exit)
 	return surface.commit(mesh)
 
 
