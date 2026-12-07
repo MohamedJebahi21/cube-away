@@ -30,6 +30,8 @@
 
 > **HUD and line hint pass (2026-12-07):** Challenge displays remaining moves as `↑ N`; Zen displays moves used. Accessible descriptions say the corresponding count explicitly. Hint now pulses a gold overlay built from the complete free line mesh, rotates that face toward the player, and clears the overlay after three pulses. Reduced motion holds the overlay briefly without pulsing. No scoring, rules, or saves changed in this pass.
 
+> **Active-run version pass (2026-12-07):** Arrow Hunt run snapshots now store `run_version = 2`. Missing or older versions are discarded before attempting to restore removed IDs; saved stars, level unlocks, and progress schema version 1 are untouched. New snapshots continue to store the same level, removed IDs, move count, mode, and daily date fields.
+
 ---
 
 ## Vue d'ensemble et Objectif
