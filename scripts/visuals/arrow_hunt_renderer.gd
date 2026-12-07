@@ -8,6 +8,7 @@ const GLYPH_MESH_BUILDER := preload("res://scripts/visuals/arrow_glyph_mesh.gd")
 const LINE_ARROW_MESH_BUILDER := preload("res://scripts/visuals/line_arrow_mesh.gd")
 const ARROW_HUNT_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
 const BODY_COLOR := Color.WHITE
+const CUBE_SIDE_COLOR := Color("#E9EDF2")
 const LINE_COLOR := Color("#1F1F24")
 const ARROW_COLOR := PALETTE.CORAL
 const REMOVED_TRACE_COLOR := PALETTE.SKY
@@ -47,7 +48,7 @@ func setup(p_level: ArrowHuntLevel, p_grid: ArrowHuntGrid) -> void:
 	_animation_hidden_arrow_ids.clear()
 	var center: Vector3 = ARROW_HUNT_FRAMING.shape_bounds_center(level.shape)
 	position = Vector3(-center.x, 5.5 - center.y, -center.z)
-	_body_material = _material(BODY_COLOR, false)
+	_body_material = _cube_material()
 	_glyph_material = _material(Color.WHITE, true)
 	_block_mesh = BLOCK_MESH_BUILDER.build()
 	_arrow_mesh = _build_arrow_mesh()
@@ -439,6 +440,7 @@ func _rounded_cube_geometry() -> Dictionary:
 					var rounded := _rounded_cube_point(point, half_size, bevel_radius)
 					var vertex: Vector3 = rounded.position + bounds_center
 					surface.set_normal(rounded.normal)
+					surface.set_color(_cube_vertex_color(rounded.normal))
 					surface.add_vertex(vertex)
 					collision_faces.append(vertex)
 	var mesh := surface.commit()
@@ -468,6 +470,26 @@ func _rounded_cube_point(point: Vector3, half_size: Vector3, radius: float) -> D
 	)
 	var normal := (point - inner).normalized()
 	return {"position": inner + normal * radius, "normal": normal}
+
+
+func _cube_vertex_color(normal: Vector3) -> Color:
+	# Keep the face separation readable against the pale-blue sky on mobile GPUs,
+	# where ambient light can otherwise make a white face match the background.
+	var top_weight := clampf(normal.y, 0.0, 1.0)
+	top_weight = top_weight * top_weight * (3.0 - 2.0 * top_weight)
+	return CUBE_SIDE_COLOR.lerp(Color.WHITE, top_weight)
+
+
+func _cube_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = BODY_COLOR
+	material.roughness = 0.90
+	material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	material.metallic = 0.0
+	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.vertex_color_use_as_albedo = true
+	return material
 
 
 func _build_arrow_mesh(arrow_type: int = SurfaceArrow.ArrowType.STANDARD) -> ArrayMesh:

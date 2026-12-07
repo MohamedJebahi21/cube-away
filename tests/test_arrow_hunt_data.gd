@@ -369,6 +369,18 @@ static func _test_line_arrow_rules_and_snake_path(failures: Array[String]) -> vo
 	var cube_material: StandardMaterial3D = cube_view.material_override as StandardMaterial3D if cube_view != null else null
 	_check(failures, cube_material != null and cube_material.albedo_color.is_equal_approx(Color.WHITE), "Arrow Hunt cube material is opaque white")
 	_check(failures, cube_material != null and is_equal_approx(cube_material.roughness, 0.90) and cube_material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and is_zero_approx(cube_view.transparency), "Arrow Hunt cube material uses roughness 0.90 with no transparency")
+	_check(failures, cube_material != null and cube_material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and cube_material.vertex_color_use_as_albedo, "Arrow Hunt cube uses stable face colors instead of ambient tint")
+	var cube_arrays: Array = cube_view.mesh.surface_get_arrays(0) if cube_view != null else []
+	var cube_normals: PackedVector3Array = cube_arrays[Mesh.ARRAY_NORMAL] if not cube_arrays.is_empty() else PackedVector3Array()
+	var cube_colors: PackedColorArray = cube_arrays[Mesh.ARRAY_COLOR] if not cube_arrays.is_empty() else PackedColorArray()
+	var has_white_top := false
+	var has_gray_sides := false
+	for vertex_index in mini(cube_normals.size(), cube_colors.size()):
+		var normal := cube_normals[vertex_index]
+		var color := cube_colors[vertex_index]
+		has_white_top = has_white_top or (normal.y > 0.99 and color.is_equal_approx(Color.WHITE))
+		has_gray_sides = has_gray_sides or ((absf(normal.x) > 0.99 or absf(normal.z) > 0.99) and color.is_equal_approx(Color("#E9EDF2")))
+	_check(failures, has_white_top and has_gray_sides, "Arrow Hunt cube encodes white top and soft-gray side faces")
 	var pick_area := renderer.get_node_or_null("LineArrowPickArea_30") as Area3D
 	var pick_cells := 0
 	var body_cells_match := true

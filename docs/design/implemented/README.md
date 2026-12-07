@@ -8,19 +8,31 @@ captures or release evidence.
 The current capture set contains 39 full-screen images and four 720 × 720
 line-arrow board crops.
 
-This pass refreshes all 39 captures after the Soft Toy polish and the Arrow Hunt
-line-arrow render migration. The game views show the new black path meshes on a
-white, lightly beveled cube with a pale-blue scene background. The daily preview
-sits in a rounded card, fills about 85% of its preview area, and shares a width
-with the elbow summary card; its played total is shown as a stat. The HUD omits
-the hidden Assist slot, keeps Reset on one line, and spaces the out-of-moves
+This pass refreshes all 39 captures after the line-arrow polish. The board crops
+show the 0.90-cell triangular heads, 0.30-cell strokes, and 0.12-cell face-edge
+inset. The cube uses an opaque white material at roughness 0.90 with stable white
+top and soft-gray side colors, and the default/reset view fits 88% of the safe play area. The daily
+preview sits in a rounded card, fills about 85% of its preview area, and shares a
+width with the elbow summary card; its played total is shown as a stat. The HUD
+omits the hidden Assist slot, keeps Reset on one line, and spaces the out-of-moves
 choices by 16 px with a centered caption. Home icon buttons and HUD round
 controls share the 104 px size, 34 px icons, and 22 px labels. The capture
 harness reports projected grid-cell size as a diagnostic; after line arrows
-introduced 8×8–10×10 faces, the smallest measured cell is 37.9 px at 720 × 1280
-(levels 61+), 56.9 px at 1080 × 2400, and 75.9 px at 1440 × 3200. These cell
-measurements do not establish finger-target size; body-wide picking and physical
-phone checks remain pending.
+introduced 8×8–10×10 faces, the smallest measured cell is 37.6 px at 720 × 1280
+(levels 61+), 56.4 px at 1080 × 2400, and 75.2 px at 1440 × 3200. Level 1's
+projected cell is 96.7 px at 720 × 1280. The high-level cell measurements do not
+establish finger-target size; body-wide picking and physical phone checks remain
+pending.
+
+Changes shown in this refresh:
+
+- Line-arrow heads are 0.90 cell wide, three times the 0.30-cell stroke; all four
+  crop levels pass the 3× capture check.
+- Static lines stay 0.12 cell inside face edges. From level 6 onward, generated
+  faces reach at least 95% coverage and remain reverse-order solvable.
+- The cube keeps an opaque white material and 0.90 roughness. Its top face is
+  white and its sides use `#E9EDF2` so they remain distinct from the pale-blue
+  sky across mobile rendering paths; framing is now 88% of the safe play area.
 
 The harness uses an isolated save fixture: Arrow Hunt level 27 and Classic
 level 58 are unlocked, while recorded stars and daily history remain at their
@@ -32,16 +44,16 @@ test to reach the out-of-moves condition.
 The same harness also captures 720 × 720 board crops for line-arrow levels 1,
 12, 27, and 36 after rendering the three full-screen sizes. These isolate the
 board between the HUD and bottom actions for path and grid inspection. The
-repository contains the supplied Soft Toy game screen reference, but no
-separate white-cube/black-line reference frame under `docs/design/reference`;
-the table links the available Game mockup beside each generated board crop.
+reference file was missing, so `docs/design/reference/cubeaway-frames.png` is a
+small reference study created from the requested white-cube, black-line, pale-sky
+description; it is a design target, not a supplied screenshot.
 
-| Level | Supplied Game reference | 720 × 720 line-arrow board crop |
+| Level | Cube-and-line reference study | 720 × 720 line-arrow board crop |
 |---:|---|---|
-| 1 | <a href="../screens/Exit%20Vector%20-%20Game%20%28game-toy%29%20screen.png"><img src="../screens/Exit%20Vector%20-%20Game%20%28game-toy%29%20screen.png" width="180" alt="Supplied Game screen reference"></a> | <a href="line-arrow-level-01-720-square.png"><img src="line-arrow-level-01-720-square.png" width="180" alt="Level 1 line-arrow board crop"></a> |
-| 12 | <a href="../screens/Exit%20Vector%20-%20Game%20%28game-toy%29%20screen.png"><img src="../screens/Exit%20Vector%20-%20Game%20%28game-toy%29%20screen.png" width="180" alt="Supplied Game screen reference"></a> | <a href="line-arrow-level-12-720-square.png"><img src="line-arrow-level-12-720-square.png" width="180" alt="Level 12 line-arrow board crop"></a> |
-| 27 | <a href="../screens/Exit%20Vector%20-%20Game%20%28game-toy%29%20screen.png"><img src="../screens/Exit%20Vector%20-%20Game%20%28game-toy%29%20screen.png" width="180" alt="Supplied Game screen reference"></a> | <a href="line-arrow-level-27-720-square.png"><img src="line-arrow-level-27-720-square.png" width="180" alt="Level 27 line-arrow board crop"></a> |
-| 36 | <a href="../screens/Exit%20Vector%20-%20Game%20%28game-toy%29%20screen.png"><img src="../screens/Exit%20Vector%20-%20Game%20%28game-toy%29%20screen.png" width="180" alt="Supplied Game screen reference"></a> | <a href="line-arrow-level-36-720-square.png"><img src="line-arrow-level-36-720-square.png" width="180" alt="Level 36 line-arrow board crop"></a> |
+| 1 | <a href="../reference/cubeaway-frames.png"><img src="../reference/cubeaway-frames.png" width="180" alt="White cube with black line arrows reference study"></a> | <a href="line-arrow-level-01-720-square.png"><img src="line-arrow-level-01-720-square.png" width="180" alt="Level 1 line-arrow board crop"></a> |
+| 12 | <a href="../reference/cubeaway-frames.png"><img src="../reference/cubeaway-frames.png" width="180" alt="White cube with black line arrows reference study"></a> | <a href="line-arrow-level-12-720-square.png"><img src="line-arrow-level-12-720-square.png" width="180" alt="Level 12 line-arrow board crop"></a> |
+| 27 | <a href="../reference/cubeaway-frames.png"><img src="../reference/cubeaway-frames.png" width="180" alt="White cube with black line arrows reference study"></a> | <a href="line-arrow-level-27-720-square.png"><img src="line-arrow-level-27-720-square.png" width="180" alt="Level 27 line-arrow board crop"></a> |
+| 36 | <a href="../reference/cubeaway-frames.png"><img src="../reference/cubeaway-frames.png" width="180" alt="White cube with black line arrows reference study"></a> | <a href="line-arrow-level-36-720-square.png"><img src="line-arrow-level-36-720-square.png" width="180" alt="Level 36 line-arrow board crop"></a> |
 
 | Screen | 720 × 1280 | 1080 × 2400 | 1440 × 3200 |
 |---|---|---|---|
