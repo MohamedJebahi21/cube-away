@@ -304,11 +304,16 @@ static func _test_line_arrow_rules_and_snake_path(failures: Array[String]) -> vo
 	renderer.setup(pick_level, ARROW_HUNT_GRID.new(pick_level))
 	var pick_area := renderer.get_node_or_null("LineArrowPickArea_30") as Area3D
 	var pick_cells := 0
+	var body_cells_match := true
 	if pick_area != null:
-		for child in pick_area.get_children():
+		for cell_index in bent.cells.size():
+			var child := pick_area.get_node_or_null("PickCell_%d" % cell_index) as CollisionShape3D
 			if child is CollisionShape3D and child.shape is BoxShape3D:
 				pick_cells += 1
-	_check(failures, pick_area != null and pick_cells == bent.cells.size(), "line picking creates one body hit box per path cell")
+				var expected_position := Vector3(float(bent.cells[cell_index].x) + 0.5, float(bent.cells[cell_index].y) + 0.5, 0.05)
+				body_cells_match = body_cells_match and child.position.is_equal_approx(expected_position)
+				body_cells_match = body_cells_match and (child.shape as BoxShape3D).size.is_equal_approx(Vector3(0.90, 0.90, 0.10))
+	_check(failures, pick_area != null and pick_cells == bent.cells.size() and body_cells_match, "picking hits every line body cell with a matching touch box")
 	var hint_view := renderer.make_line_arrow_hint_instance(bent)
 	_check(failures, hint_view != null and hint_view.mesh == renderer.get_node("LineArrow_30").mesh, "hint overlay follows the full bent line mesh")
 	renderer.free()

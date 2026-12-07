@@ -32,6 +32,8 @@
 
 > **Active-run version pass (2026-12-07):** Arrow Hunt run snapshots now store `run_version = 2`. Missing or older versions are discarded before attempting to restore removed IDs; saved stars, level unlocks, and progress schema version 1 are untouched. New snapshots continue to store the same level, removed IDs, move count, mode, and daily date fields.
 
+> **Line-arrow regression pass (2026-12-07):** The full suite validates and solver-checks 300 seeded levels in each of four progression bands (1,200 samples total). The line-picking regression verifies that every body-cell hit box matches its path cell and touch-box dimensions.
+
 ---
 
 ## Vue d'ensemble et Objectif

@@ -8,6 +8,7 @@ static func run() -> Array[String]:
 	var failures: Array[String] = []
 	print("[Arrow Hunt line generation]")
 	_test_reverse_generation_samples(failures)
+	_test_solver_seed_bands(failures)
 	_test_deterministic_seeds(failures)
 	_test_cube_grid_bands(failures)
 	_test_tutorials_and_fixtures(failures)
@@ -28,6 +29,29 @@ static func _test_reverse_generation_samples(failures: Array[String]) -> void:
 			_check(failures, _has_90_percent_face_coverage(level), "level %d seed %d covers about 90%% of each face" % [level_index + 1, sample])
 			_check(failures, _replays_known_solution(level), "level %d seed %d reverse order clears in the solver" % [level_index + 1, sample])
 			_check(failures, bool(ArrowHuntSolver.solve(level).solvable), "level %d seed %d is solver-verified" % [level_index + 1, sample])
+
+
+static func _test_solver_seed_bands(failures: Array[String]) -> void:
+	var bands: Array[Dictionary] = [
+		{"name": "levels 1-5", "first": 1, "last": 5},
+		{"name": "levels 6-15", "first": 6, "last": 15},
+		{"name": "levels 16-30", "first": 16, "last": 30},
+		{"name": "levels 31+", "first": 31, "last": 130},
+	]
+	for band_index in bands.size():
+		var band: Dictionary = bands[band_index]
+		var first_level := int(band.first)
+		var last_level := int(band.last)
+		var all_valid := true
+		var all_solvable := true
+		for sample in 300:
+			var level_number := first_level + sample % (last_level - first_level + 1)
+			var seed_value := 900_001 + band_index * 100_003 + sample * 9_973
+			var level := ArrowHuntGenerator.build_level(level_number - 1, seed_value)
+			all_valid = all_valid and level.validate().is_empty()
+			all_solvable = all_solvable and bool(ArrowHuntSolver.solve(level).solvable)
+		_check(failures, all_valid, "%s: all 300 generated seed samples pass level validation" % str(band.name))
+		_check(failures, all_solvable, "%s: all 300 generated seed samples are solver-solvable" % str(band.name))
 
 
 static func _test_deterministic_seeds(failures: Array[String]) -> void:
