@@ -5,16 +5,19 @@ Generated from the current Godot 4.7.2 source on 2026-12-07 with
 three portrait sizes. They are visual review artifacts, not Android device
 captures or release evidence.
 
-This pass refreshes all 39 captures after the Soft Toy redesign and polish
-changes. Arrow Hunt frames its shape to 90% of the play area while retaining the
-projected tile-size minimum: the 300-level report measured at least 101.8 px at
-720 × 1280 (152.7 px at 1080 wide and 203.6 px at 1440 wide). The daily preview
+This pass refreshes all 39 captures after the Soft Toy polish and the Arrow Hunt
+line-arrow render migration. The game views show the new black path meshes on a
+white, lightly beveled cube with a pale-blue scene background. The daily preview
 sits in a rounded card, fills about 85% of its preview area, and shares a width
 with the elbow summary card; its played total is shown as a stat. The HUD omits
 the hidden Assist slot, keeps Reset on one line, and spaces the out-of-moves
 choices by 16 px with a centered caption. Home icon buttons and HUD round
-controls share the 104 px size, 34 px icons, and 22 px labels. The full
-300-level tile-size report remains available from the capture harness.
+controls share the 104 px size, 34 px icons, and 22 px labels. The capture
+harness reports projected grid-cell size as a diagnostic; after line arrows
+introduced 8×8–10×10 faces, the smallest measured cell is 37.9 px at 720 × 1280
+(levels 61+), 56.9 px at 1080 × 2400, and 75.9 px at 1440 × 3200. These cell
+measurements do not establish finger-target size; body-wide picking and physical
+phone checks remain pending.
 
 The harness uses an isolated save fixture: Arrow Hunt level 27 and Classic
 level 58 are unlocked, while recorded stars and daily history remain at their
