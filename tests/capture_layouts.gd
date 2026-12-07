@@ -12,6 +12,9 @@ const SCREENS: Array[String] = [
 	"level-map", "daily", "classic", "journal", "skins", "settings",
 ]
 const SIZES: Array[Vector2i] = [Vector2i(720, 1280), Vector2i(1080, 2400), Vector2i(1440, 3200)]
+const LINE_BOARD_CROP_LEVELS: Array[int] = [1, 12, 27, 36]
+const LINE_BOARD_CROP_SIZE := 720
+const LINE_BOARD_CROP_TOP := 280
 const OUTPUT_DIRECTORY := "res://docs/design/implemented"
 const SAVE_FIXTURE := preload("res://tests/test_support.gd")
 const ARROW_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
@@ -34,6 +37,8 @@ func _run() -> void:
 	for screen in SCREENS:
 		for size in SIZES:
 			await _capture(screen, size)
+	for level_number in LINE_BOARD_CROP_LEVELS:
+		await _capture_line_board_crop(level_number)
 	_report_projected_tile_sizes()
 	SAVE_FIXTURE.cleanup()
 	quit()
@@ -106,5 +111,36 @@ func _capture(screen: String, size: Vector2i) -> void:
 		print("SAVED %s (%dx%d)" % [path, image.get_width(), image.get_height()])
 	else:
 		push_error("Failed to save %s: %s" % [path, error_string(error)])
+	viewport.queue_free()
+	await process_frame
+
+
+func _capture_line_board_crop(level_number: int) -> void:
+	SaveManager.save_arrow_hunt_progress(level_number - 1)
+	SaveManager.pending_arrow_hunt_level = level_number - 1
+	var packed := load("res://scenes/arrow_hunt.tscn") as PackedScene
+	if packed == null:
+		push_error("Could not load Arrow Hunt for level %d board crop" % level_number)
+		return
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(720, 1280)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+	viewport.add_child(packed.instantiate())
+	for frame in 8:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := viewport.get_texture().get_image()
+	var crop_rect := Rect2i(0, LINE_BOARD_CROP_TOP, LINE_BOARD_CROP_SIZE, LINE_BOARD_CROP_SIZE)
+	if image.get_width() < crop_rect.end.x or image.get_height() < crop_rect.end.y:
+		push_error("Viewport is too small for level %d square crop" % level_number)
+	else:
+		var crop := image.get_region(crop_rect)
+		var path := "%s/line-arrow-level-%02d-720-square.png" % [OUTPUT_DIRECTORY, level_number]
+		var error := crop.save_png(path)
+		if error == OK:
+			print("SAVED %s (%dx%d board crop)" % [path, crop.get_width(), crop.get_height()])
+		else:
+			push_error("Failed to save %s: %s" % [path, error_string(error)])
 	viewport.queue_free()
 	await process_frame
