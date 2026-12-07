@@ -143,6 +143,23 @@ func make_line_arrow_instance(parent: Node3D, arrow: LineArrow, tint: Color = LI
 	return instance
 
 
+func make_line_arrow_hint_instance(arrow: LineArrow) -> MeshInstance3D:
+	var source := _line_views_by_id.get(arrow.arrow_id, null) as MeshInstance3D
+	if source == null:
+		return null
+	var hint := MeshInstance3D.new()
+	hint.name = "HintLineArrow_%d" % arrow.arrow_id
+	hint.mesh = source.mesh
+	hint.material_override = _material(Color("#F2B93B"), true)
+	hint.transform = source.transform
+	var face_region := region(arrow.region_id)
+	var normal := face_region.normal_3d if face_region.is_faceted else Vector3(face_region.normal)
+	hint.position += normal * 0.004
+	hint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(hint)
+	return hint
+
+
 func configure_line_arrow_instance(instance: MeshInstance3D, arrow: LineArrow, tint: Color = LINE_COLOR) -> void:
 	instance.mesh = LINE_ARROW_MESH_BUILDER.build(arrow.cells)
 	instance.material_override = _material(tint, true)

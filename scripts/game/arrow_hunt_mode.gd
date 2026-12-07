@@ -13,17 +13,14 @@ const TOUCH_METRICS := preload("res://scripts/input/touch_metrics.gd")
 const PLAYER_RECORDS := preload("res://scripts/core/player_records.gd")
 const HOME_MENU_SCRIPT := preload("res://scripts/ui/home_menu.gd")
 const ARROW_HUNT_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
-const P := preload("res://ui/theme/palette.gd")
 const CAMERA_CENTER_Y := 5.5
 const CAMERA_SPEED := 0.34
 const TOUCH_TAP_FALLBACK_PX := 12.0
 const ARROW_PICK_COLLISION_LAYER := 2
 const SURFACE_PICK_COLLISION_LAYER := 1
 const MAX_TAP_DURATION_MSEC := 450
-const INITIAL_FLYING_VIEWS := 5
 const LINE_ARROW_SPEED_CELLS_PER_SEC := 14.0
 const BLOCKED_LINE_COLOR := Color("#E5484D")
-const MOVING_ARROW_COLOR := P.CORAL
 
 @onready var _renderer: ArrowHuntRenderer = $ArrowHuntRenderer
 @onready var _camera_rig: Node3D = $CameraRig
@@ -50,7 +47,6 @@ var _starting_camera_center := Vector3(0.0, CAMERA_CENTER_Y, 0.0)
 var _combo: RemovalComboTracker
 var _audio: AudioManager
 var _effect_pool: Node
-var _flying_views: Array[MeshInstance3D] = []
 var _line_flights_by_arrow: Dictionary = {}
 var _view_tweens: Dictionary = {}
 var _hint_tween: Tween
@@ -135,7 +131,6 @@ func _ready() -> void:
 	_hud.set_style_progress(_total_stars, _selected_skin)
 	_load_level(_resume_run)
 	_resume_run = {}
-	_build_flying_view_pool()
 	if not bool(progress.get("arrow_hunt_tutorial_completed", false)):
 		_hud.show_first_run_tutorial()
 
@@ -363,6 +358,7 @@ func _select_arrow(screen_position: Vector2) -> void:
 func _try_remove(arrow_id: int) -> void:
 	if _grid == null or _out_of_moves_pending or _out_of_moves_shown or not _grid.is_active(arrow_id) or _animating_arrow_ids.has(arrow_id):
 		return
+	_clear_hint_presentation()
 	var free_now := _grid.is_free(arrow_id)
 	var assisted_removal := _assist_removal_in_progress
 	_assist_removal_in_progress = false
@@ -505,32 +501,49 @@ func _finish_blocked_bounce(arrow_id: int, view: MeshInstance3D) -> void:
 
 
 func _on_hint_requested() -> void:
+	_clear_hint_presentation()
 	if _grid == null:
 		return
 	var free_ids := _grid.free_arrows_sorted()
 	if free_ids.is_empty():
 		return
-	var arrow := _grid.arrow_for_id(free_ids[0])
+	var arrow := _grid.line_arrow_for_id(free_ids[0]) as LineArrow
+	if arrow == null:
+		return
 	var region := _renderer.region(arrow.region_id)
 	var face_normal := region.normal_3d if region.is_faceted else Vector3(region.normal)
 	var up := Vector3.UP if absf(face_normal.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
 	_orientation_target = Basis.looking_at(-face_normal, up).get_rotation_quaternion()
 	set_process(true)
 	_audio.play_hint()
-	if _hint_view != null:
-		_hint_view.visible = false
-	_hint_view = _acquire_flying_view(arrow, Color("#E6C47E"))
-	_hint_view.scale = Vector3.ONE * 1.35
+	_hint_view = _renderer.make_line_arrow_hint_instance(arrow)
+	if _hint_view == null:
+		return
+	_hint_view.transparency = 0.05
+	_hint_tween = create_tween()
+	if _reduced_motion:
+		_hint_tween.tween_interval(0.9)
+	else:
+		for pulse in 3:
+			_hint_tween.tween_property(_hint_view, "transparency", 0.68, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_hint_tween.tween_property(_hint_view, "transparency", 0.05, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_hint_tween.tween_callback(_finish_hint_presentation)
+
+
+func _finish_hint_presentation() -> void:
+	if is_instance_valid(_hint_view):
+		_hint_view.queue_free()
+	_hint_view = null
+	_hint_tween = null
+
+
+func _clear_hint_presentation() -> void:
 	if _hint_tween != null and _hint_tween.is_valid():
 		_hint_tween.kill()
-	_hint_tween = create_tween()
-	_hint_tween.tween_property(_hint_view, "scale", Vector3.ONE * 1.55, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_hint_tween.tween_property(_hint_view, "scale", Vector3.ONE * 1.2, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_hint_tween.tween_property(_hint_view, "scale", Vector3.ONE * 1.55, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_hint_tween.tween_property(_hint_view, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_hint_tween.tween_callback(func() -> void:
-		if is_instance_valid(_hint_view): _hint_view.visible = false
-	)
+	_hint_tween = null
+	if is_instance_valid(_hint_view):
+		_hint_view.queue_free()
+	_hint_view = null
 
 
 func _on_accessible_clear_move_requested() -> void:
@@ -682,43 +695,6 @@ func _on_daily_share_requested() -> void:
 	_hud.show_daily_share_feedback()
 
 
-func _build_flying_view_pool() -> void:
-	if _level == null or _level.arrows.is_empty():
-		return
-	for index in INITIAL_FLYING_VIEWS:
-		var view := _renderer.make_arrow_instance(_renderer, _level.arrows[0], MOVING_ARROW_COLOR)
-		view.name = "FlyingArrowView%d" % index
-		view.visible = false
-		_flying_views.append(view)
-
-
-func _acquire_flying_view(arrow: SurfaceArrow, tint: Color) -> MeshInstance3D:
-	var view: MeshInstance3D
-	for candidate in _flying_views:
-		if not candidate.visible:
-			view = candidate
-			break
-	if view == null:
-		view = MeshInstance3D.new()
-		view.name = "FlyingArrowView%d" % _flying_views.size()
-		_renderer.add_child(view)
-		_flying_views.append(view)
-	_renderer.configure_arrow_instance(view, arrow, tint)
-	view.scale = Vector3.ONE
-	view.transparency = 0.0
-	view.visible = true
-	return view
-
-
-func _finish_flying_view(view: MeshInstance3D) -> void:
-	if not is_instance_valid(view):
-		return
-	view.visible = false
-	view.scale = Vector3.ONE
-	view.transparency = 0.0
-	_view_tweens.erase(view.get_instance_id())
-
-
 func _clear_transient_views() -> void:
 	for tween_value in _view_tweens.values():
 		var tween := tween_value as Tween
@@ -730,13 +706,6 @@ func _clear_transient_views() -> void:
 		if is_instance_valid(flight):
 			flight.queue_free()
 	_line_flights_by_arrow.clear()
-	for view in _flying_views:
-		if is_instance_valid(view):
-			view.visible = false
-			view.scale = Vector3.ONE
-			view.transparency = 0.0
-	if _hint_tween != null and _hint_tween.is_valid():
-		_hint_tween.kill()
-	_hint_view = null
+	_clear_hint_presentation()
 func _default_orientation() -> Quaternion:
 	return ARROW_HUNT_FRAMING.default_orientation()

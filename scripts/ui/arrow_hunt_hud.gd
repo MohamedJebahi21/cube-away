@@ -134,6 +134,14 @@ var _move_limit := 0
 var _shape_name := ""
 
 
+static func move_counter_text(zen_mode: bool, move_count: int, move_limit: int) -> String:
+	return "%d moves" % maxi(0, move_count) if zen_mode else "↑ %d" % maxi(0, move_limit - move_count)
+
+
+static func move_counter_accessibility_description(zen_mode: bool, move_count: int, move_limit: int) -> String:
+	return "Moves used: %d" % maxi(0, move_count) if zen_mode else "Moves left: %d" % maxi(0, move_limit - move_count)
+
+
 func _ready() -> void:
 	var progress := SaveManager.load_progress()
 	_large_text = bool(progress.get("large_text_enabled", false))
@@ -178,8 +186,9 @@ func set_mode_state(zen_mode: bool, move_count: int, move_limit: int) -> void:
 	_zen_mode = zen_mode
 	_move_limit = move_limit
 	if _move_label != null:
-		_move_label.text = "%d moves" % move_count if zen_mode else "%d / %d" % [move_count, move_limit]
-		_move_label.accessibility_description = "Moves used" if zen_mode else "Moves used out of %d" % move_limit
+		_move_label.text = move_counter_text(zen_mode, move_count, move_limit)
+		_move_label.tooltip_text = "Moves used" if zen_mode else "Moves left"
+		_move_label.accessibility_description = move_counter_accessibility_description(zen_mode, move_count, move_limit)
 
 
 func set_failed(move_count: int, move_limit: int, remaining: int = -1) -> void:
@@ -414,7 +423,8 @@ func _build() -> void:
 	_move_label.name = "MoveCounter"
 	_move_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_move_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_move_label.tooltip_text = "Challenge moves used"
+	_move_label.accessibility_name = "Move counter"
+	_move_label.tooltip_text = "Moves used"
 	move_pill.add_child(_move_label)
 	root.add_child(move_pill)
 	var progress_row := HBoxContainer.new()

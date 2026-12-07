@@ -6,6 +6,7 @@ const LINE_ARROW_MESH_BUILDER := preload("res://scripts/visuals/line_arrow_mesh.
 const ARROW_HUNT_RENDERER := preload("res://scripts/visuals/arrow_hunt_renderer.gd")
 const ARROW_HUNT_GRID := preload("res://scripts/core/arrow_hunt_grid.gd")
 const ARROW_HUNT_PICKING := preload("res://scripts/core/arrow_hunt_picking.gd")
+const ARROW_HUNT_HUD := preload("res://scripts/ui/arrow_hunt_hud.gd")
 
 static func run() -> Array[String]:
 	var failures: Array[String] = []
@@ -308,10 +309,15 @@ static func _test_line_arrow_rules_and_snake_path(failures: Array[String]) -> vo
 			if child is CollisionShape3D and child.shape is BoxShape3D:
 				pick_cells += 1
 	_check(failures, pick_area != null and pick_cells == bent.cells.size(), "line picking creates one body hit box per path cell")
+	var hint_view := renderer.make_line_arrow_hint_instance(bent)
+	_check(failures, hint_view != null and hint_view.mesh == renderer.get_node("LineArrow_30").mesh, "hint overlay follows the full bent line mesh")
 	renderer.free()
 
 
 static func _test_screen_space_picking(failures: Array[String]) -> void:
+	_check(failures, ARROW_HUNT_HUD.move_counter_text(false, 4, 20) == "↑ 16", "Challenge counter shows moves left with an up arrow")
+	_check(failures, ARROW_HUNT_HUD.move_counter_accessibility_description(false, 4, 20) == "Moves left: 16", "Challenge counter exposes the remaining move count")
+	_check(failures, ARROW_HUNT_HUD.move_counter_text(true, 4, 20) == "4 moves" and ARROW_HUNT_HUD.move_counter_accessibility_description(true, 4, 20) == "Moves used: 4", "Zen counter shows moves used")
 	var nearest_ray := ARROW_HUNT_PICKING.nearest_ray_candidate([
 		{"arrow_id": 8, "distance": 3.0},
 		{"arrow_id": 3, "distance": 1.0},

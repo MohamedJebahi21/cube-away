@@ -28,6 +28,8 @@
 
 > **Line body picking pass (2026-12-07):** Each active `LineArrow` has one ray-pick area containing one enlarged collision box per path cell, all mapped to that line ID. The ray query considers line areas from nearest to farthest and stops at the visible cube surface, so a line on a hidden face cannot be selected through the cube. A pure helper test checks nearest-hit selection and deterministic ties; a renderer test checks that each path cell receives a box. Physical touch-size and device validation remain open.
 
+> **HUD and line hint pass (2026-12-07):** Challenge displays remaining moves as `↑ N`; Zen displays moves used. Accessible descriptions say the corresponding count explicitly. Hint now pulses a gold overlay built from the complete free line mesh, rotates that face toward the player, and clears the overlay after three pulses. Reduced motion holds the overlay briefly without pulsing. No scoring, rules, or saves changed in this pass.
+
 ---
 
 ## Vue d'ensemble et Objectif
