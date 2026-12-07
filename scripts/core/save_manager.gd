@@ -46,6 +46,7 @@ const KEY_DAILY_STREAK := "daily_streak"
 const KEY_DAILY_STREAK_DATE := "daily_streak_date"
 const KEY_DAILY_ARROWS_REMOVED := "daily_arrows_removed"
 const ARROW_HUNT_LEVEL_COUNT := 36
+const ARROW_HUNT_RUN_VERSION := 2
 const ARROW_HUNT_SKIN_UNLOCKS: Array[int] = [0, 5, 20, 45]
 
 
@@ -138,6 +139,7 @@ static func save_arrow_hunt_progress(unlocked_level: int) -> void:
 ## Persists the deterministic level identity and removed IDs for an active run.
 static func save_arrow_hunt_run(level_index: int, removed_ids: Array[int], move_count: int, zen_mode: bool, is_daily: bool = false, daily_date: String = "") -> void:
 	var config := _load_config()
+	config.set_value(SECTION_ARROW_HUNT_RUN, "run_version", ARROW_HUNT_RUN_VERSION)
 	config.set_value(SECTION_ARROW_HUNT_RUN, "level_index", maxi(0, level_index))
 	config.set_value(SECTION_ARROW_HUNT_RUN, "removed_ids", removed_ids.duplicate())
 	config.set_value(SECTION_ARROW_HUNT_RUN, "move_count", maxi(0, move_count))
@@ -150,6 +152,10 @@ static func save_arrow_hunt_run(level_index: int, removed_ids: Array[int], move_
 static func load_arrow_hunt_run() -> Dictionary:
 	var config := _load_config()
 	if not config.has_section(SECTION_ARROW_HUNT_RUN):
+		return {}
+	var version_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "run_version", 0)
+	if typeof(version_value) != TYPE_INT or int(version_value) != ARROW_HUNT_RUN_VERSION:
+		clear_arrow_hunt_run()
 		return {}
 	var level_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "level_index", -1)
 	var removed_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "removed_ids", [])
@@ -166,7 +172,7 @@ static func load_arrow_hunt_run() -> Dictionary:
 			clear_arrow_hunt_run()
 			return {}
 		removed_ids.append(value)
-	return {"level_index": maxi(0, level_value), "removed_ids": removed_ids, "move_count": maxi(0, moves_value), "zen_mode": zen_value, "is_daily": daily_value, "daily_date": date_value}
+	return {"run_version": ARROW_HUNT_RUN_VERSION, "level_index": maxi(0, level_value), "removed_ids": removed_ids, "move_count": maxi(0, moves_value), "zen_mode": zen_value, "is_daily": daily_value, "daily_date": date_value}
 
 
 static func clear_arrow_hunt_run() -> void:

@@ -120,6 +120,7 @@ static func _test_arrow_hunt_run_round_trip(failures: Array[String], path: Strin
 	var removed: Array[int] = [2, 7]
 	SaveManager.save_arrow_hunt_run(4, removed, 2, false)
 	var run := SaveManager.load_arrow_hunt_run()
+	_check(failures, int(run.get("run_version", -1)) == SaveManager.ARROW_HUNT_RUN_VERSION, "new Arrow Hunt runs carry their in-progress version")
 	_check(failures, int(run.get("level_index", -1)) == 4, "an in-progress run keeps its campaign level")
 	_check(failures, run.get("removed_ids", []) == removed and int(run.get("move_count", -1)) == 2, "an in-progress run restores removed arrows and move count")
 	_check(failures, not bool(run.get("zen_mode", true)) and not bool(run.get("is_daily", true)), "an in-progress run restores its mode")
@@ -128,8 +129,25 @@ static func _test_arrow_hunt_run_round_trip(failures: Array[String], path: Strin
 	_check(failures, bool(run.get("is_daily", false)) and str(run.get("daily_date", "")) == "20261206", "a daily run retains its date identity")
 	SaveManager.clear_arrow_hunt_run()
 	_check(failures, SaveManager.load_arrow_hunt_run().is_empty(), "completed or discarded run state can be cleared")
+	SaveManager.save_arrow_hunt_progress(7)
+	SaveManager.record_arrow_hunt_result(3, 2)
+	SaveManager.save_arrow_hunt_run(3, [2], 1, false)
+	var legacy_run_config := ConfigFile.new()
+	_check(failures, legacy_run_config.load(path) == OK, "an old single-tile run fixture can be loaded")
+	legacy_run_config.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "run_version", SaveManager.ARROW_HUNT_RUN_VERSION - 1)
+	_check(failures, legacy_run_config.save(path) == OK, "an old run version fixture can be written")
+	_check(failures, SaveManager.load_arrow_hunt_run().is_empty(), "an old single-tile Arrow Hunt run is discarded safely")
+	var progress_after_discard := SaveManager.load_progress()
+	var preserved_stars: Array = progress_after_discard.get("arrow_hunt_stars", [])
+	_check(
+		failures,
+		int(progress_after_discard.get("arrow_hunt_unlocked_level", -1)) == 7 and preserved_stars.size() > 3 and int(preserved_stars[3]) == 2,
+		"discarding an old run preserves Arrow Hunt unlocks and stars"
+	)
+	_check(failures, SaveManager.SCHEMA_VERSION == 1, "the progress schema version stays unchanged")
 	var malformed := ConfigFile.new()
 	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "level_index", 0)
+	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "run_version", SaveManager.ARROW_HUNT_RUN_VERSION)
 	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "removed_ids", ["not-an-arrow-id"])
 	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "move_count", 1)
 	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "zen_mode", true)
