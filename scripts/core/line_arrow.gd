@@ -3,7 +3,7 @@ extends RefCounted
 ## Ordered, self-avoiding path painted on one planar face grid.
 
 const MIN_LENGTH := 2
-const MAX_LENGTH := 10
+const MAX_LENGTH := 9
 
 var arrow_id := 0
 var region_id := 0

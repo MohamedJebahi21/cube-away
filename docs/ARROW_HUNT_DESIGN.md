@@ -14,7 +14,7 @@
 
 > **Source implementation update (2026-12-06, tile-size pass):** The shared portrait framing helper measures the smallest camera-facing tile edge against a 96 px floor at 720×1280. Voxel recipes step down in size and faceted recipes coarsen their face-cell spacing until that edge clears the floor. The requested count curve remains the target; generation lowers actual counts only when the larger face cells leave less surface capacity. Every level remains validated and solver-checked. Capture diagnostics report the projected edge at all three reference sizes for levels 1–300.
 
-> **Line-arrow migration (2026-12-07):** The `LineArrow` data type is now defined as an ordered tail-to-head list of 2–10 orthogonal cells on one face region. Validation rejects repeated cells, diagonal steps, and cells outside the face. `SurfaceArrow` and the existing runtime remain temporarily available while the rules, generator, renderer, and save compatibility move to the new model in subsequent commits.
+> **Line-arrow migration (2026-12-07):** The `LineArrow` data type is now defined as an ordered tail-to-head list of 2–9 orthogonal cells on one face region. Validation rejects repeated cells, diagonal steps, and cells outside the face. `SurfaceArrow` and the existing runtime remain temporarily available while the rules, generator, renderer, and save compatibility move to the new model in subsequent commits.
 
 > **Rules migration (2026-12-07):** `ArrowHuntGrid` now indexes every body cell of each line and checks the straight exit ray from its head. Blocked attempts leave the logical state unchanged. `LineArrow.snake_positions_at()` supplies a deterministic tail-to-head polyline for continuous view animation; the old `SurfaceArrow` sweep remains available for compatibility.
 
@@ -35,6 +35,8 @@
 > **Line-arrow regression pass (2026-12-07):** The full suite validates and solver-checks 300 seeded levels in each of four progression bands (1,200 samples total). The line-picking regression verifies that every body-cell hit box matches its path cell and touch-box dimensions.
 
 > **Arrowhead size pass (2026-12-07):** Static line meshes keep a 0.30-cell stroke and use a 0.90×0.55-cell triangular head, with the tip 0.10 cell inside the head cell's edge. The capture harness checks every head on levels 1, 12, 27, and 36 against the 3× projected screen-width minimum at 720×1280.
+
+> **Path variety pass (2026-12-07):** Seeded reverse-order generation targets a 40/40/20 short/medium/long length mix, 0–3 turns, no tight U-turns, and no more than two parallel legs in one path. Exit directions are balanced per face, and every placement keeps its head ray clear of lines placed earlier.
 
 > **Capture refresh (2026-12-07):** The desktop harness regenerated 39 full-screen captures at 720×1280, 1080×2400, and 1440×3200, plus 720×720 board crops for levels 1, 12, 27, and 36. Crops are compared beside the supplied Game mockup in the capture README; the repository does not include a separate white-cube/black-line art reference frame.
 
