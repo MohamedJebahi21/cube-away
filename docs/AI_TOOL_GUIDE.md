@@ -89,7 +89,7 @@ HomeMenu → ArrowHuntMode
               └── SaveManager / AudioManager / pooled removal views
 ```
 
-Arrow Hunt's surface arrows are not `GridCube`s. Keep its model and solver (`ArrowHuntGrid`, `ArrowHuntSolver`) separate from campaign `PuzzleGrid`; only share neutral utilities such as `TouchMetrics` or persistence APIs. The renderer builds batches from the model and must not become a second rules engine. A clear move is selected from `ArrowHuntGrid.free_arrows_sorted()`.
+Arrow Hunt's arrows are not `GridCube`s. Keep its model and solver (`ArrowHuntGrid`, `ArrowHuntSolver`) separate from campaign `PuzzleGrid`; only share neutral utilities such as `TouchMetrics` or persistence APIs. `LineArrow` models a tail-to-head orthogonal path on one face grid; `SurfaceArrow` remains for historical callers while the runtime migrates. The renderer builds from model data and must not become a second rules engine. A clear move is selected from `ArrowHuntGrid.free_arrows_sorted()`.
 
 `SurfaceArrow` has standard, wrap, and double-ended types. Their movement and blockers belong to `ArrowHuntGrid`; `ArrowHuntGenerator` introduces the new types around levels 40 and 80 and only emits a wrap arrow after finding a solver-safe edge transition. Keep the one-time type explanations and saved seen flags aligned with the generator thresholds.
 

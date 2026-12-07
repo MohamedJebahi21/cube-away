@@ -2,6 +2,8 @@ class_name ArrowHuntLevel
 extends RefCounted
 ## Immutable Arrow Hunt level data, with no camera or scene state.
 
+const LINE_ARROW_SCRIPT := preload("res://scripts/core/line_arrow.gd")
+
 enum RuleMode { LEGACY, ARROW_HUNT }
 
 const MAX_ARROWS := 120
@@ -15,7 +17,10 @@ var level_index := 0
 var seed := 0
 var shape: ArrowHuntShape
 var face_regions: Array[ArrowFaceRegion] = []
+# `arrows` remains for old callers and historical saved-run fixtures. New Arrow
+# Hunt levels populate `line_arrows` exclusively.
 var arrows: Array[SurfaceArrow] = []
+var line_arrows: Array = []
 var difficulty: Dictionary = {}
 
 
@@ -27,9 +32,12 @@ func validate() -> Array[String]:
 		problems.append("level does not reference a shape")
 		return problems
 	problems.append_array(shape.validate())
-	if arrows.is_empty():
+	if arrows.is_empty() and line_arrows.is_empty():
 		problems.append("level contains no arrows")
-	if arrows.size() > MAX_ARROWS:
+	if not arrows.is_empty() and not line_arrows.is_empty():
+		problems.append("level mixes legacy surface arrows and line arrows")
+	var arrow_count := line_arrows.size() if not line_arrows.is_empty() else arrows.size()
+	if arrow_count > MAX_ARROWS:
 		problems.append("level exceeds the limit of %d arrows" % MAX_ARROWS)
 
 	var regions_by_id: Dictionary = {}
@@ -57,6 +65,24 @@ func validate() -> Array[String]:
 
 	var arrow_ids: Dictionary = {}
 	var arrow_cells: Dictionary = {}
+	for line_arrow_value in line_arrows:
+		var line_arrow: Variant = line_arrow_value
+		if line_arrow == null:
+			problems.append("level contains a null line arrow")
+			continue
+		if arrow_ids.has(line_arrow.arrow_id):
+			problems.append("duplicate arrow ID %d" % line_arrow.arrow_id)
+		arrow_ids[line_arrow.arrow_id] = true
+		var region := regions_by_id.get(line_arrow.region_id) as ArrowFaceRegion
+		if region == null:
+			problems.append("line arrow %d references an unknown region" % line_arrow.arrow_id)
+		else:
+			problems.append_array(line_arrow.validation_problems(region))
+		for cell in line_arrow.cells:
+			var placement_key := "%d:%d:%d" % [line_arrow.region_id, cell.x, cell.y]
+			if arrow_cells.has(placement_key):
+				problems.append("multiple arrows occupy cell %s" % str(cell))
+			arrow_cells[placement_key] = true
 	for arrow in arrows:
 		if arrow == null:
 			problems.append("level contains a null arrow")

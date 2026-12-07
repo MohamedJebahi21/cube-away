@@ -1,6 +1,7 @@
 class_name TestArrowHuntData
 extends RefCounted
 
+const LINE_ARROW_SCRIPT := preload("res://scripts/core/line_arrow.gd")
 
 static func run() -> Array[String]:
 	var failures: Array[String] = []
@@ -11,6 +12,7 @@ static func run() -> Array[String]:
 	_test_coplanar_merging_and_holes(failures)
 	_test_local_coordinates(failures)
 	_test_level_validation(failures)
+	_test_line_arrow_model(failures)
 	_test_rule_code_is_scene_independent(failures)
 	_test_arrow_hunt_grid_and_solver(failures)
 	_test_shape_immutability_on_removal(failures)
@@ -131,6 +133,55 @@ static func _test_level_validation(failures: Array[String]) -> void:
 	level.arrows[1].cell_2d = region.cells_2d[0]
 	level.arrows[1].direction_2d = Vector2i.ONE
 	_check(failures, _has_problem(level.validate(), "cardinal"), "diagonal local directions are rejected")
+
+
+static func _test_line_arrow_model(failures: Array[String]) -> void:
+	var shape := ArrowHuntShape.new([
+		Vector3i.ZERO, Vector3i.RIGHT, Vector3i.UP, Vector3i(1, 1, 0),
+		Vector3i.FORWARD, Vector3i(1, 0, 1), Vector3i(0, 1, 1), Vector3i.ONE,
+	], "line_arrow_cube")
+	var regions := ArrowHuntSurfaceBuilder.extract_regions(shape)
+	var level := ArrowHuntLevel.new()
+	level.shape = shape
+	level.face_regions = regions
+	var chosen_region: ArrowFaceRegion
+	var path: Array[Vector2i] = []
+	var steps: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
+	for region in regions:
+		for cell in region.cells_2d:
+			for first_step in steps:
+				var middle := cell + first_step
+				if not region.contains_cell(middle):
+					continue
+				for second_step in steps:
+					var head := middle + second_step
+					if second_step != -first_step and region.contains_cell(head):
+						chosen_region = region
+						path = [cell, middle, head]
+						break
+				if chosen_region != null:
+					break
+			if chosen_region != null:
+				break
+		if chosen_region != null:
+			break
+	if chosen_region == null:
+		_check(failures, false, "cube face provides an orthogonal three-cell path")
+		return
+	var arrow: Variant = LINE_ARROW_SCRIPT.new(31, chosen_region.region_id, path)
+	level.line_arrows = [arrow]
+	_check(failures, level.validate().is_empty(), "a valid tail-to-head line arrow validates")
+	_check(failures, arrow.tail_cell() == path[0] and arrow.head_cell() == path[2], "line arrow exposes its tail and head cells")
+	_check(failures, arrow.exit_direction() == path[2] - path[1], "exit direction is the final path step")
+	_check(failures, arrow.cell_2d == arrow.head_cell() and arrow.direction_2d == arrow.exit_direction(), "legacy presentation views point to the line head")
+	var short_arrow: Variant = LINE_ARROW_SCRIPT.new(32, chosen_region.region_id, [path[0]])
+	_check(failures, _has_problem(short_arrow.validation_problems(chosen_region), "length"), "line arrows shorter than two cells are rejected")
+	var repeated: Variant = LINE_ARROW_SCRIPT.new(33, chosen_region.region_id, [path[0], path[1], path[0]])
+	_check(failures, _has_problem(repeated.validation_problems(chosen_region), "repeats"), "self-crossing paths are rejected")
+	var diagonal: Variant = LINE_ARROW_SCRIPT.new(34, chosen_region.region_id, [path[0], path[0] + Vector2i.ONE])
+	_check(failures, _has_problem(diagonal.validation_problems(chosen_region), "orthogonal"), "diagonal path steps are rejected")
+	var outside: Variant = LINE_ARROW_SCRIPT.new(35, chosen_region.region_id, [Vector2i(50, 50), Vector2i(51, 50)])
+	_check(failures, _has_problem(outside.validation_problems(chosen_region), "outside"), "line cells outside their face are rejected")
 
 
 static func _test_rule_code_is_scene_independent(failures: Array[String]) -> void:

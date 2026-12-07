@@ -14,6 +14,8 @@
 
 > **Source implementation update (2026-12-06, tile-size pass):** The shared portrait framing helper measures the smallest camera-facing tile edge against a 96 px floor at 720×1280. Voxel recipes step down in size and faceted recipes coarsen their face-cell spacing until that edge clears the floor. The requested count curve remains the target; generation lowers actual counts only when the larger face cells leave less surface capacity. Every level remains validated and solver-checked. Capture diagnostics report the projected edge at all three reference sizes for levels 1–300.
 
+> **Line-arrow migration (2026-12-07):** The `LineArrow` data type is now defined as an ordered tail-to-head list of 2–10 orthogonal cells on one face region. Validation rejects repeated cells, diagonal steps, and cells outside the face. `SurfaceArrow` and the existing runtime remain temporarily available while the rules, generator, renderer, and save compatibility move to the new model in subsequent commits.
+
 ---
 
 ## Vue d'ensemble et Objectif
@@ -38,6 +40,7 @@ Le mode Arrow Hunt introduit ses propres structures de données totalement indé
 - `ArrowHuntShape` (définition de la géométrie du solide voxel)
 - `ArrowFaceRegion` (région plane coplanaire sur une face du solide)
 - `SurfaceArrow` (donnée immuable d'une flèche sur sa face)
+- `LineArrow` (chemin ordonné de cellules, queue vers tête, sur une seule face)
 - `ArrowHuntLevel` (ressource de niveau complète)
 - `ArrowHuntGrid` (état logique dynamique en cours de partie)
 
