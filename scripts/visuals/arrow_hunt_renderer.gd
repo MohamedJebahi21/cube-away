@@ -397,6 +397,7 @@ func _build_rounded_cube_body() -> void:
 	body.name = "SolidArrowHuntCube"
 	body.mesh = geometry.mesh as ArrayMesh
 	body.material_override = _body_material
+	body.transparency = 0.0
 	add_child(body)
 	var collision_shape := ConcavePolygonShape3D.new()
 	collision_shape.set_faces(geometry.collision_faces as PackedVector3Array)
@@ -487,7 +488,8 @@ func _material(color: Color, unshaded: bool = false) -> StandardMaterial3D:
 		return _material_cache[cache_key] as StandardMaterial3D
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.85 if not unshaded else 1.0
+	material.roughness = 0.90 if not unshaded else 1.0
+	material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	material.metallic = 0.0
 	material.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX if not unshaded else BaseMaterial3D.SPECULAR_DISABLED
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if unshaded else BaseMaterial3D.SHADING_MODE_PER_PIXEL
