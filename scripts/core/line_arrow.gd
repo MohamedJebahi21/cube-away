@@ -44,6 +44,37 @@ func has_valid_exit_direction() -> bool:
 	return absi(direction.x) + absi(direction.y) == 1
 
 
+## Returns tail-to-head positions while the head advances along its exit ray.
+## Distance is measured in face-cell units and may be fractional for animation.
+func snake_positions_at(distance: float) -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	if cells.is_empty():
+		return result
+	var polyline: Array[Vector2] = []
+	for cell in cells:
+		polyline.append(Vector2(cell))
+	var head := head_cell()
+	var exit := exit_direction()
+	var safe_distance := maxf(0.0, distance)
+	polyline.append(Vector2(head + exit * (ceili(safe_distance) + cells.size() + 1)))
+	var head_distance := float(cells.size() - 1) + safe_distance
+	for tail_offset in range(cells.size() - 1, -1, -1):
+		result.append(_sample_polyline(polyline, head_distance - float(tail_offset)))
+	return result
+
+
+func _sample_polyline(polyline: Array[Vector2], distance: float) -> Vector2:
+	var remaining := maxf(0.0, distance)
+	for index in range(1, polyline.size()):
+		var start := polyline[index - 1]
+		var segment := polyline[index] - start
+		var segment_length := segment.length()
+		if remaining <= segment_length:
+			return start + segment.normalized() * remaining
+		remaining -= segment_length
+	return polyline.back()
+
+
 func validation_problems(region: ArrowFaceRegion = null) -> Array[String]:
 	var problems: Array[String] = []
 	if cells.size() < MIN_LENGTH or cells.size() > MAX_LENGTH:

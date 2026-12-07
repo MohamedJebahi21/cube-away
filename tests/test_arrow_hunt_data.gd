@@ -15,6 +15,7 @@ static func run() -> Array[String]:
 	_test_line_arrow_model(failures)
 	_test_rule_code_is_scene_independent(failures)
 	_test_arrow_hunt_grid_and_solver(failures)
+	_test_line_arrow_rules_and_snake_path(failures)
 	_test_shape_immutability_on_removal(failures)
 	_test_sweep_edge_cases(failures)
 	_test_special_arrow_types(failures)
@@ -189,6 +190,7 @@ static func _test_rule_code_is_scene_independent(failures: Array[String]) -> voi
 		"res://scripts/core/arrow_hunt_shape.gd",
 		"res://scripts/core/arrow_face_region.gd",
 		"res://scripts/core/surface_arrow.gd",
+		"res://scripts/core/line_arrow.gd",
 		"res://scripts/core/arrow_hunt_level.gd",
 		"res://scripts/core/arrow_hunt_surface_builder.gd",
 	]
@@ -255,6 +257,35 @@ static func _test_arrow_hunt_grid_and_solver(failures: Array[String]) -> void:
 	split_level.face_regions = [region, independent_region]
 	split_level.arrows = [SurfaceArrow.new(1, 0, Vector2i.ZERO, Vector2i.RIGHT), SurfaceArrow.new(2, 2, Vector2i.RIGHT, Vector2i.LEFT)]
 	_check(failures, ArrowHuntGrid.new(split_level).is_free(1), "arrow in distinct region does not block")
+
+
+static func _test_line_arrow_rules_and_snake_path(failures: Array[String]) -> void:
+	var shape := ArrowHuntShape.new([Vector3i.ZERO], "line_rules")
+	var cells: Array[Vector2i] = []
+	for y in 4:
+		for x in 4:
+			cells.append(Vector2i(x, y))
+	var region := ArrowFaceRegion.new(0, Vector3i.UP, 1, Vector3i.RIGHT, Vector3i(0, 0, -1), cells)
+	var level := ArrowHuntLevel.new()
+	level.shape = shape
+	level.face_regions = [region]
+	var rear: Variant = LINE_ARROW_SCRIPT.new(10, 0, [Vector2i.ZERO, Vector2i.RIGHT])
+	var blocker: Variant = LINE_ARROW_SCRIPT.new(20, 0, [Vector2i(2, 1), Vector2i(2, 0)])
+	level.line_arrows = [rear, blocker]
+	var grid := ArrowHuntGrid.new(level)
+	var blocked_sweep := grid.sweep(10)
+	_check(failures, int(blocked_sweep.blocker_id) == 20 and int(blocked_sweep.steps) == 1, "line sweep checks every ray cell from the head")
+	_check(failures, int(grid.try_remove(10).result) == ArrowHuntGrid.RemovalResult.BLOCKED and grid.is_active(10), "blocked line tap leaves its state unchanged")
+	_check(failures, grid.is_free(20), "line whose head ray reaches the edge is free")
+	var removed_blocker := grid.try_remove(20)
+	_check(failures, int(removed_blocker.result) == ArrowHuntGrid.RemovalResult.REMOVED and grid.is_free(10), "removing a line blocker opens the ray")
+	var solution := ArrowHuntSolver.solve(level)
+	_check(failures, bool(solution.solvable) and solution.waves == [[20], [10]], "line-arrow solver returns the dependency order")
+	var bent: Variant = LINE_ARROW_SCRIPT.new(30, 0, [Vector2i.ZERO, Vector2i.RIGHT, Vector2i(1, 1)])
+	var initial_positions: Array[Vector2] = bent.snake_positions_at(0.0)
+	var moved_positions: Array[Vector2] = bent.snake_positions_at(1.0)
+	_check(failures, initial_positions.size() == bent.cells.size() and initial_positions[0] == Vector2.ZERO and initial_positions[2] == Vector2(1.0, 1.0), "snake path starts in tail-to-head order")
+	_check(failures, moved_positions.size() == bent.cells.size() and moved_positions == [Vector2(1, 0), Vector2(1, 1), Vector2(1, 2)], "snake movement preserves line length and path order")
 
 
 static func _test_screen_space_picking(failures: Array[String]) -> void:
