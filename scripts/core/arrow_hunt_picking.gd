@@ -3,6 +3,20 @@ extends RefCounted
 ## Picking helpers that can be tested without a camera or scene.
 
 
+static func nearest_ray_candidate(candidates: Array[Dictionary]) -> int:
+	var selected_id := -1
+	var best_distance := INF
+	for candidate in candidates:
+		var arrow_id := int(candidate.get("arrow_id", -1))
+		var distance := float(candidate.get("distance", INF))
+		if arrow_id < 0 or distance < 0.0 or is_nan(distance) or distance == INF:
+			continue
+		if distance < best_distance or (is_equal_approx(distance, best_distance) and (selected_id < 0 or arrow_id < selected_id)):
+			best_distance = distance
+			selected_id = arrow_id
+	return selected_id
+
+
 static func nearest_screen_candidate(candidates: Array[Dictionary], region_id: int, pointer: Vector2, radius: float) -> int:
 	var selected_id := -1
 	var best_distance := radius

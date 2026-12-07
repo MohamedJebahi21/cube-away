@@ -3,6 +3,7 @@ extends Node3D
 
 const GRID_SCRIPT := preload("res://scripts/core/arrow_hunt_grid.gd")
 const GENERATOR_SCRIPT := preload("res://scripts/core/arrow_hunt_generator.gd")
+const PICKING_SCRIPT := preload("res://scripts/core/arrow_hunt_picking.gd")
 const TRACKBALL_SCRIPT := preload("res://scripts/camera/arrow_hunt_trackball.gd")
 const COMBO_SCRIPT := preload("res://scripts/game/removal_combo_tracker.gd")
 const EFFECT_POOL_SCRIPT := preload("res://scripts/game/removal_effect_pool.gd")
@@ -17,6 +18,7 @@ const CAMERA_CENTER_Y := 5.5
 const CAMERA_SPEED := 0.34
 const TOUCH_TAP_FALLBACK_PX := 12.0
 const ARROW_PICK_COLLISION_LAYER := 2
+const SURFACE_PICK_COLLISION_LAYER := 1
 const MAX_TAP_DURATION_MSEC := 450
 const INITIAL_FLYING_VIEWS := 5
 const LINE_ARROW_SPEED_CELLS_PER_SEC := 14.0
@@ -335,17 +337,26 @@ func _select_arrow(screen_position: Vector2) -> void:
 		return
 	var from := _camera.project_ray_origin(screen_position)
 	var to := from + _camera.project_ray_normal(screen_position) * 100.0
-	var query := PhysicsRayQueryParameters3D.create(from, to, ARROW_PICK_COLLISION_LAYER)
+	var query := PhysicsRayQueryParameters3D.create(from, to, ARROW_PICK_COLLISION_LAYER | SURFACE_PICK_COLLISION_LAYER)
 	query.collide_with_areas = true
-	query.collide_with_bodies = false
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return
-	var area := hit.get("collider") as Area3D
-	if area == null:
-		return
-	var arrow_id := int(area.get_meta("arrow_id", -1))
-	if arrow_id >= 0 and not _animating_arrow_ids.has(arrow_id):
+	query.collide_with_bodies = true
+	var exclusions: Array[RID] = []
+	var candidates: Array[Dictionary] = []
+	var space := get_world_3d().direct_space_state
+	while true:
+		query.exclude = exclusions
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			break
+		var area := hit.get("collider") as Area3D
+		if area == null:
+			break # The cube surface occludes lines on faces behind it.
+		var arrow_id := int(area.get_meta("arrow_id", -1))
+		if arrow_id >= 0 and _grid.is_active(arrow_id) and not _animating_arrow_ids.has(arrow_id):
+			candidates.append({"arrow_id": arrow_id, "distance": from.distance_to(hit.position)})
+		exclusions.append(area.get_rid())
+	var arrow_id := PICKING_SCRIPT.nearest_ray_candidate(candidates)
+	if arrow_id >= 0:
 		_try_remove(arrow_id)
 
 

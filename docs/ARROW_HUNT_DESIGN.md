@@ -26,6 +26,8 @@
 
 > **Line movement and feedback pass (2026-12-07):** A clear tap moves the whole path as a snake along the head's exit ray at about 14 cells per second, then fades it as the tail leaves the face. A blocked line advances to its blocker, turns `#E5484D`, returns over 0.25 seconds, and stays red for 0.4 seconds. The existing light clear and heavier blocked haptics are retained. Grid state remains authoritative; tests cover fractional movement along a bend and rebuilding the moving mesh. Physical Android performance and haptic feel are not verified.
 
+> **Line body picking pass (2026-12-07):** Each active `LineArrow` has one ray-pick area containing one enlarged collision box per path cell, all mapped to that line ID. The ray query considers line areas from nearest to farthest and stops at the visible cube surface, so a line on a hidden face cannot be selected through the cube. A pure helper test checks nearest-hit selection and deterministic ties; a renderer test checks that each path cell receives a box. Physical touch-size and device validation remain open.
+
 ---
 
 ## Vue d'ensemble et Objectif

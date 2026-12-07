@@ -1,6 +1,6 @@
 class_name ArrowHuntRenderer
 extends Node3D
-## Builds the beveled cube, face-aligned line meshes, and temporary head pickers.
+## Builds the beveled cube, face-aligned line meshes, and body-wide pick areas.
 
 const PALETTE := preload("res://ui/theme/palette.gd")
 const BLOCK_MESH_BUILDER := preload("res://scripts/visuals/rounded_arrow_block_mesh.gd")
@@ -60,7 +60,7 @@ func setup(p_level: ArrowHuntLevel, p_grid: ArrowHuntGrid) -> void:
 		_region_by_id[region.region_id] = region
 	_build_body()
 	_build_line_views()
-	_build_arrow_pick_areas()
+	_build_pick_areas()
 	refresh_arrows()
 
 
@@ -169,7 +169,41 @@ func refresh_arrows() -> void:
 		area.collision_layer = ARROW_PICK_LAYER if grid.is_active(int(arrow_id)) and not _animation_hidden_arrow_ids.has(arrow_id) else 0
 
 
-func _build_arrow_pick_areas() -> void:
+func _build_pick_areas() -> void:
+	if not level.line_arrows.is_empty():
+		_build_line_pick_areas()
+	else:
+		_build_surface_arrow_pick_areas()
+
+
+func _build_line_pick_areas() -> void:
+	for line_value in level.line_arrows:
+		var line_arrow := line_value as LineArrow
+		if line_arrow == null:
+			continue
+		var area := Area3D.new()
+		area.name = "LineArrowPickArea_%d" % line_arrow.arrow_id
+		area.set_meta("arrow_id", line_arrow.arrow_id)
+		area.collision_layer = ARROW_PICK_LAYER
+		area.collision_mask = 0
+		area.monitoring = false
+		area.monitorable = true
+		area.input_ray_pickable = false
+		area.transform = line_arrow_local_transform(line_arrow)
+		for cell_index in line_arrow.cells.size():
+			var cell := line_arrow.cells[cell_index]
+			var hit_shape := BoxShape3D.new()
+			hit_shape.size = Vector3(0.90, 0.90, 0.10)
+			var collision := CollisionShape3D.new()
+			collision.name = "PickCell_%d" % cell_index
+			collision.shape = hit_shape
+			collision.position = Vector3(float(cell.x) + 0.5, float(cell.y) + 0.5, 0.05)
+			area.add_child(collision)
+		add_child(area)
+		_arrow_pick_areas[line_arrow.arrow_id] = area
+
+
+func _build_surface_arrow_pick_areas() -> void:
 	for arrow in level.arrows:
 		var region_data := region(arrow.region_id)
 		var spacing := region_data.cell_spacing if region_data.is_faceted else 1.0
