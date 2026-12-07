@@ -16,6 +16,8 @@
 
 > **Line-arrow migration (2026-12-07):** The `LineArrow` data type is now defined as an ordered tail-to-head list of 2–10 orthogonal cells on one face region. Validation rejects repeated cells, diagonal steps, and cells outside the face. `SurfaceArrow` and the existing runtime remain temporarily available while the rules, generator, renderer, and save compatibility move to the new model in subsequent commits.
 
+> **Rules migration (2026-12-07):** `ArrowHuntGrid` now indexes every body cell of each line and checks the straight exit ray from its head. Blocked attempts leave the logical state unchanged. `LineArrow.snake_positions_at()` supplies a deterministic tail-to-head polyline for continuous view animation; the old `SurfaceArrow` sweep remains available for compatibility.
+
 ---
 
 ## Vue d'ensemble et Objectif

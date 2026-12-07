@@ -27,14 +27,14 @@ static func solve(level: ArrowHuntLevel) -> Dictionary:
 static func _longest_dependency_chain(level: ArrowHuntLevel) -> int:
 	var grid := ArrowHuntGrid.new(level)
 	var dependencies: Dictionary = {}
-	for arrow in level.arrows:
-		var path := grid.sweep(arrow.arrow_id)
+	for arrow_id in grid.active_ids_sorted():
+		var path := grid.sweep(arrow_id)
 		if int(path.blocker_id) >= 0:
-			dependencies[arrow.arrow_id] = int(path.blocker_id)
+			dependencies[arrow_id] = int(path.blocker_id)
 	var memo: Dictionary = {}
 	var longest := 0
-	for arrow in level.arrows:
-		longest = maxi(longest, _chain_length(arrow.arrow_id, dependencies, memo, {}))
+	for arrow_id in grid.active_ids_sorted():
+		longest = maxi(longest, _chain_length(arrow_id, dependencies, memo, {}))
 	return longest
 
 
