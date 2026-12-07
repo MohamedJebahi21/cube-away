@@ -38,6 +38,8 @@
 
 > **Path variety pass (2026-12-07):** Seeded reverse-order generation targets a 40/40/20 short/medium/long length mix, 0–3 turns, no tight U-turns, and no more than two parallel legs in one path. Exit directions are balanced per face, and every placement keeps its head ray clear of lines placed earlier.
 
+> **Coverage fill pass (2026-12-07):** Random growth targets 90% face occupancy, then tries short 2–3 cell lines for gaps. If that stalls below the required coverage, a deterministic tiling fallback fills rectangular cube faces. A dependency sort orders fallback paths so their stored reverse-ID solution stays clear. From level 6 on, generation regression checks every face across 300 seeds per level band and requires at least 95% occupied cells; smaller tutorial faces may remain sparser. The fallback also uses seeded path templates so 0–3-turn paths and mixed line lengths remain represented. The full Godot suite passes, including solver verification and reverse-order replay checks.
+
 > **Capture refresh (2026-12-07):** The desktop harness regenerated 39 full-screen captures at 720×1280, 1080×2400, and 1440×3200, plus 720×720 board crops for levels 1, 12, 27, and 36. Crops are compared beside the supplied Game mockup in the capture README; the repository does not include a separate white-cube/black-line art reference frame.
 
 ---
