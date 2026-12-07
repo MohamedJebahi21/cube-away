@@ -161,7 +161,8 @@ func make_line_arrow_hint_instance(arrow: LineArrow) -> MeshInstance3D:
 
 
 func configure_line_arrow_instance(instance: MeshInstance3D, arrow: LineArrow, tint: Color = LINE_COLOR) -> void:
-	instance.mesh = LINE_ARROW_MESH_BUILDER.build(arrow.cells)
+	var face_region := region(arrow.region_id)
+	instance.mesh = LINE_ARROW_MESH_BUILDER.build_inset(arrow.cells, face_region.cells_2d)
 	instance.material_override = _material(tint, true)
 	instance.transform = line_arrow_local_transform(arrow)
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
