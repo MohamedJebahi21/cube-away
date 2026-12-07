@@ -19,6 +19,8 @@ const TOUCH_TAP_FALLBACK_PX := 12.0
 const ARROW_PICK_COLLISION_LAYER := 2
 const MAX_TAP_DURATION_MSEC := 450
 const INITIAL_FLYING_VIEWS := 5
+const LINE_ARROW_SPEED_CELLS_PER_SEC := 14.0
+const BLOCKED_LINE_COLOR := Color("#E5484D")
 const MOVING_ARROW_COLOR := P.CORAL
 
 @onready var _renderer: ArrowHuntRenderer = $ArrowHuntRenderer
@@ -47,11 +49,11 @@ var _combo: RemovalComboTracker
 var _audio: AudioManager
 var _effect_pool: Node
 var _flying_views: Array[MeshInstance3D] = []
+var _line_flights_by_arrow: Dictionary = {}
 var _view_tweens: Dictionary = {}
 var _hint_tween: Tween
 var _touch_positions: Dictionary = {}
 var _animating_arrow_ids: Dictionary = {}
-var _trail_views_by_arrow: Dictionary = {}
 var _mouse_down := false
 var _press_position := Vector2.ZERO
 var _last_position := Vector2.ZERO
@@ -362,82 +364,60 @@ func _try_remove(arrow_id: int) -> void:
 	elif free_now and not assisted_removal:
 		_move_count += 1
 	var outcome := _grid.try_remove(arrow_id)
-	var arrow := outcome.arrow as SurfaceArrow
+	var line_arrow := outcome.get("line_arrow") as LineArrow
 	if int(outcome.result) == ArrowHuntGrid.RemovalResult.BLOCKED:
+		if line_arrow == null:
+			return
 		_animating_arrow_ids[arrow_id] = true
-		_play_blocked_bounce(arrow, outcome.sweep)
+		_play_blocked_bounce(line_arrow, outcome.sweep)
 		_audio.play_blocked()
 		if not _zen_mode:
 			_persist_current_run()
-		if SCORING_SCRIPT.is_out_of_moves(_move_count, _move_limit, _grid.remaining_count(), _zen_mode):
-			_show_out_of_moves()
-		else:
-			_hud.set_remaining(_grid.remaining_count(), _level.arrows.size(), _move_count, _move_limit)
+		_out_of_moves_pending = SCORING_SCRIPT.is_out_of_moves(_move_count, _move_limit, _grid.remaining_count(), _zen_mode)
+		_hud.set_remaining(_grid.remaining_count(), _level.arrow_count(), _move_count, _move_limit)
 		return
 	if int(outcome.result) != ArrowHuntGrid.RemovalResult.REMOVED:
+		return
+	if line_arrow == null:
+		push_error("Removed Arrow Hunt line %d has no line data" % arrow_id)
 		return
 	if assisted_removal:
 		_assist_used = true
 		_hud.set_assist_clear_enabled(false)
 	_persist_current_run()
 	_out_of_moves_pending = SCORING_SCRIPT.is_out_of_moves(_move_count, _move_limit, _grid.remaining_count(), _zen_mode)
-	var flight := _acquire_flying_view(arrow, MOVING_ARROW_COLOR)
-	_renderer.show_removed_trace(arrow)
 	_renderer.refresh_arrows()
-	var region := _renderer.region(arrow.region_id)
-	var u_vec := region.local_u_3d if region.is_faceted else Vector3(region.local_u)
-	var v_vec := region.local_v_3d if region.is_faceted else Vector3(region.local_v)
-	var exit_direction_2d: Vector2i = outcome.sweep.get("direction_2d", arrow.direction_2d)
-	var direction := u_vec * float(exit_direction_2d.x) + v_vec * float(exit_direction_2d.y)
-	var spacing := region.cell_spacing if region.is_faceted else 1.0
-	var path_steps := int(outcome.sweep.steps)
-	var tween := create_tween()
-	var final_position := flight.position + direction * (float(path_steps) * spacing + spacing * 0.55)
-	var trail_path: Array[Vector3] = [flight.position]
-	var exit_overshoot := direction * spacing * (0.24 if not _reduced_motion else 0.0)
-	if bool(outcome.sweep.get("wrapped", false)):
-		var last_cell: Vector2i = arrow.cell_2d + arrow.direction_2d * maxi(0, path_steps - 1)
-		var edge_position := region.local_cell_center(last_cell) + (region.normal_3d if region.is_faceted else Vector3(region.normal)) * 0.018 + (
-			u_vec * float(arrow.direction_2d.x) + v_vec * float(arrow.direction_2d.y)
-		) * spacing * 0.5
-		var wrap_region := _renderer.region(int(outcome.sweep.wrap_region_id))
-		var wrap_normal := wrap_region.normal_3d if wrap_region.is_faceted else Vector3(wrap_region.normal)
-		var wrap_position := wrap_region.local_cell_center(outcome.sweep.wrap_cell) + wrap_normal * 0.018
-		trail_path.append(edge_position)
-		trail_path.append(wrap_position)
-		var leave_direction: Vector3 = outcome.sweep.get("exit_direction_3d", wrap_normal)
-		final_position = wrap_position + leave_direction * spacing * 1.2
-		exit_overshoot = leave_direction * spacing * (0.24 if not _reduced_motion else 0.0)
-		tween.tween_property(flight, "position", edge_position, 0.18 if not _reduced_motion else 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		tween.tween_property(flight, "position", wrap_position, 0.18 if not _reduced_motion else 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		tween.tween_property(flight, "position", wrap_position + leave_direction * spacing * 1.2, 0.24 if not _reduced_motion else 0.16).set_trans(Tween.TRANS_LINEAR)
-	else:
-		tween.tween_property(flight, "position", final_position, 0.42 if not _reduced_motion else 0.28).set_trans(Tween.TRANS_LINEAR)
-	trail_path.append(final_position)
-	if not _reduced_motion:
-		_trail_views_by_arrow[arrow_id] = _create_dashed_trail(trail_path, spacing)
+	var flight := _renderer.make_line_arrow_instance(_renderer, line_arrow, _renderer.arrow_color(arrow_id))
+	flight.name = "FlyingLineArrow_%d" % arrow_id
+	_line_flights_by_arrow[arrow_id] = flight
+	var path_steps := int(outcome.sweep.get("steps", 0))
+	var total_distance := float(path_steps + line_arrow.cells.size()) + 0.65
+	var fade_start_distance := minf(total_distance, float(path_steps) + 1.0)
+	var animation_duration := total_distance / LINE_ARROW_SPEED_CELLS_PER_SEC
 	if _reduced_motion:
-		tween.tween_property(flight, "transparency", 1.0, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	else:
-		tween.tween_property(flight, "position", final_position + exit_overshoot, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		tween.set_parallel(true)
-		tween.tween_property(flight, "scale", Vector3.ONE * 0.12, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		tween.tween_property(flight, "transparency", 1.0, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-		tween.set_parallel(false)
+		animation_duration = 0.12
+	var tween := create_tween()
+	var animate_line := func(progress: float) -> void:
+		var distance := total_distance * progress
+		_renderer.update_line_arrow_instance(flight, line_arrow, distance)
+		flight.transparency = clampf((distance - fade_start_distance) / maxf(0.001, total_distance - fade_start_distance), 0.0, 1.0)
+	tween.tween_method(animate_line, 0.0, 1.0, animation_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_view_tweens[flight.get_instance_id()] = tween
-	tween.tween_callback(_finish_free_arrow_animation.bind(flight, arrow_id, bool(outcome.completed)))
+	tween.tween_callback(_finish_free_line_animation.bind(flight, arrow_id, bool(outcome.completed)))
 	_audio.play_remove(_combo.register_removal(Time.get_ticks_msec()))
 	var remaining := _grid.remaining_count()
-	_hud.set_remaining(remaining, _level.arrows.size(), _move_count, _move_limit)
+	_hud.set_remaining(remaining, _level.arrow_count(), _move_count, _move_limit)
 
 
-func _finish_free_arrow_animation(flight: MeshInstance3D, arrow_id: int, completed: bool) -> void:
-	_clear_dashed_trail(arrow_id)
+func _finish_free_line_animation(flight: MeshInstance3D, arrow_id: int, completed: bool) -> void:
 	if is_instance_valid(flight):
-		var arrow := _grid.arrow_for_id(arrow_id)
-		if arrow != null:
-			_effect_pool.call("burst", flight.global_position, Color("#D8AE6D"), _reduced_motion, _arrow_world_direction(arrow))
-		_finish_flying_view(flight)
+		var line_arrow := _grid.line_arrow_for_id(arrow_id) as LineArrow
+		if line_arrow != null and flight.mesh != null:
+			var effect_position := flight.to_global(flight.mesh.get_aabb().get_center())
+			_effect_pool.call("burst", effect_position, Color("#D8AE6D"), _reduced_motion, _line_arrow_world_direction(line_arrow))
+		flight.queue_free()
+	_line_flights_by_arrow.erase(arrow_id)
+	_view_tweens.erase(flight.get_instance_id())
 	if completed:
 		_complete_level()
 	elif _out_of_moves_pending:
@@ -482,57 +462,35 @@ func _persist_current_run() -> void:
 	SaveManager.save_arrow_hunt_run(_level_index, _grid.removed_ids_sorted(), _move_count, _zen_mode, _is_daily_run, _daily_date_key)
 
 
-func _play_blocked_bounce(arrow: SurfaceArrow, sweep: Dictionary) -> void:
-	var region := _renderer.region(arrow.region_id)
-	_renderer.set_arrow_hidden_for_animation(arrow.arrow_id, true)
-	var view := _acquire_flying_view(arrow, _renderer.arrow_color(arrow.arrow_id))
-	var start := view.position
-	var u_vec := region.local_u_3d if region.is_faceted else Vector3(region.local_u)
-	var v_vec := region.local_v_3d if region.is_faceted else Vector3(region.local_v)
-	var direction_2d: Vector2i = sweep.get("direction_2d", arrow.direction_2d)
-	var direction := u_vec * float(direction_2d.x) + v_vec * float(direction_2d.y)
-	var spacing := region.cell_spacing if region.is_faceted else 1.0
+func _play_blocked_bounce(line_arrow: LineArrow, sweep: Dictionary) -> void:
+	var arrow_id := line_arrow.arrow_id
+	var contact_distance := maxf(0.1, float(sweep.get("steps", 1)) - 0.35)
+	_renderer.set_arrow_blocked(arrow_id, true)
+	_renderer.set_arrow_hidden_for_animation(arrow_id, true)
+	var view := _renderer.make_line_arrow_instance(_renderer, line_arrow, BLOCKED_LINE_COLOR)
+	view.name = "BlockedLineArrow_%d" % arrow_id
+	_line_flights_by_arrow[arrow_id] = view
 	var tween := create_tween()
-	var contact: Vector3
-	if bool(sweep.get("wrapped", false)):
-		var wrap_region := _renderer.region(int(sweep.wrap_region_id))
-		var wrap_normal := wrap_region.normal_3d if wrap_region.is_faceted else Vector3(wrap_region.normal)
-		contact = wrap_region.local_cell_center(sweep.wrap_cell) + wrap_normal * 0.018
-		var edge_region := _renderer.region(arrow.region_id)
-		var step_count := maxi(0, int(sweep.steps) - 1)
-		var last_cell := arrow.cell_2d + arrow.direction_2d * step_count
-		var edge_direction := u_vec * float(arrow.direction_2d.x) + v_vec * float(arrow.direction_2d.y)
-		var old_normal := edge_region.normal_3d if edge_region.is_faceted else Vector3(edge_region.normal)
-		var edge_contact := edge_region.local_cell_center(last_cell) + old_normal * 0.018 + edge_direction * spacing * 0.5
-		tween.tween_property(view, "position", edge_contact, 0.02).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		tween.tween_property(view, "position", contact, 0.02).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	else:
-		contact = start + direction * maxf(0.12, (float(sweep.steps) - 0.55) * spacing)
-		tween.tween_property(view, "position", contact, 0.03).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tween.tween_callback(_mark_arrow_blocked.bind(arrow.arrow_id, view))
-	tween.set_parallel(true)
-	tween.tween_property(view, "scale", Vector3(0.78, 1.14, 1.0), 0.03 if not bool(sweep.get("wrapped", false)) else 0.03).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(view, "rotation:z", 0.07, 0.03).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tween.set_parallel(false)
-	tween.tween_property(view, "position", start, 0.06 if not bool(sweep.get("wrapped", false)) else 0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.set_parallel(true)
-	tween.tween_property(view, "scale", Vector3.ONE, 0.06 if not bool(sweep.get("wrapped", false)) else 0.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tween.tween_property(view, "rotation:z", 0.0, 0.06 if not bool(sweep.get("wrapped", false)) else 0.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tween.set_parallel(false)
+	var show_distance := func(distance: float) -> void:
+		_renderer.update_line_arrow_instance(view, line_arrow, distance)
+	var approach_duration := maxf(0.06, contact_distance / LINE_ARROW_SPEED_CELLS_PER_SEC)
+	tween.tween_method(show_distance, 0.0, contact_distance, approach_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tween.tween_method(show_distance, contact_distance, 0.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(0.4)
 	_view_tweens[view.get_instance_id()] = tween
-	tween.tween_callback(_finish_blocked_bounce.bind(arrow.arrow_id, view))
-
-
-func _mark_arrow_blocked(arrow_id: int, view: MeshInstance3D) -> void:
-	_renderer.set_arrow_blocked(arrow_id)
-	view.material_override = _renderer.material_for_tint(P.CORAL_EDGE)
+	tween.tween_callback(_finish_blocked_bounce.bind(arrow_id, view))
 
 
 func _finish_blocked_bounce(arrow_id: int, view: MeshInstance3D) -> void:
 	_animating_arrow_ids.erase(arrow_id)
 	_renderer.set_arrow_blocked(arrow_id, false)
 	_renderer.set_arrow_hidden_for_animation(arrow_id, false)
-	_finish_flying_view(view)
+	if is_instance_valid(view):
+		view.queue_free()
+		_view_tweens.erase(view.get_instance_id())
+	_line_flights_by_arrow.erase(arrow_id)
+	if _out_of_moves_pending:
+		_show_out_of_moves()
 
 
 func _on_hint_requested() -> void:
@@ -685,11 +643,12 @@ func _settings_from_pause() -> void:
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
-func _arrow_world_direction(arrow: SurfaceArrow) -> Vector3:
+func _line_arrow_world_direction(arrow: LineArrow) -> Vector3:
 	var face_region := _renderer.region(arrow.region_id)
 	var u_vec := face_region.local_u_3d if face_region.is_faceted else Vector3(face_region.local_u)
 	var v_vec := face_region.local_v_3d if face_region.is_faceted else Vector3(face_region.local_v)
-	return (u_vec * float(arrow.direction_2d.x) + v_vec * float(arrow.direction_2d.y)).normalized()
+	var direction := arrow.exit_direction()
+	return (u_vec * float(direction.x) + v_vec * float(direction.y)).normalized()
 
 
 func _next_level() -> void:
@@ -755,8 +714,11 @@ func _clear_transient_views() -> void:
 		if tween.is_valid(): tween.kill()
 	_view_tweens.clear()
 	_animating_arrow_ids.clear()
-	for arrow_id in _trail_views_by_arrow.keys():
-		_clear_dashed_trail(int(arrow_id))
+	for flight_value in _line_flights_by_arrow.values():
+		var flight := flight_value as MeshInstance3D
+		if is_instance_valid(flight):
+			flight.queue_free()
+	_line_flights_by_arrow.clear()
 	for view in _flying_views:
 		if is_instance_valid(view):
 			view.visible = false
@@ -765,40 +727,5 @@ func _clear_transient_views() -> void:
 	if _hint_tween != null and _hint_tween.is_valid():
 		_hint_tween.kill()
 	_hint_view = null
-
-
-func _create_dashed_trail(path_points: Array[Vector3], spacing: float) -> Array[MeshInstance3D]:
-	var result: Array[MeshInstance3D] = []
-	if path_points.size() < 2:
-		return result
-	var dot_mesh := SphereMesh.new()
-	dot_mesh.radius = 0.055 * spacing
-	dot_mesh.height = 0.11 * spacing
-	dot_mesh.radial_segments = 8
-	dot_mesh.rings = 4
-	for segment in range(path_points.size() - 1):
-		var start := path_points[segment]
-		var finish := path_points[segment + 1]
-		var count := clampi(roundi(start.distance_to(finish) / maxf(0.2, spacing * 0.34)), 1, 12)
-		for index in count:
-			var dash := MeshInstance3D.new()
-			dash.name = "MotionDash"
-			dash.mesh = dot_mesh
-			dash.material_override = _renderer.material_for_tint(P.SKY)
-			dash.position = start.lerp(finish, (float(index) + 0.5) / float(count))
-			_renderer.add_child(dash)
-			result.append(dash)
-	return result
-
-
-func _clear_dashed_trail(arrow_id: int) -> void:
-	var dashes: Array = _trail_views_by_arrow.get(arrow_id, [])
-	for dash_value in dashes:
-		var dash := dash_value as MeshInstance3D
-		if is_instance_valid(dash):
-			dash.queue_free()
-	_trail_views_by_arrow.erase(arrow_id)
-
-
 func _default_orientation() -> Quaternion:
 	return ARROW_HUNT_FRAMING.default_orientation()
