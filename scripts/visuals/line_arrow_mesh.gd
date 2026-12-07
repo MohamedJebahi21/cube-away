@@ -7,6 +7,7 @@ const HEAD_LENGTH := 0.55
 const HEAD_TIP_INSET := 0.10
 const HEAD_TIP_OFFSET := 0.5 - HEAD_TIP_INSET
 const ROUND_SEGMENTS := 10
+const FACE_EDGE_INSET := 0.12
 
 
 static func build(cells: Array[Vector2i]) -> ArrayMesh:
@@ -17,6 +18,35 @@ static func build(cells: Array[Vector2i]) -> ArrayMesh:
 		centers.append(Vector2(cell) + Vector2.ONE * 0.5)
 	var exit_direction := (centers[centers.size() - 1] - centers[centers.size() - 2]).normalized()
 	return build_from_centers(centers, exit_direction)
+
+
+## Constrains the finished static line geometry to an inset rectangle derived
+## from the face's cells. The moving snake mesh deliberately uses build() so it
+## can travel beyond the face edge during its exit animation.
+static func build_inset(cells: Array[Vector2i], face_cells: Array[Vector2i], margin: float = FACE_EDGE_INSET) -> ArrayMesh:
+	var mesh := build(cells)
+	if mesh.get_surface_count() == 0 or face_cells.is_empty():
+		return mesh
+	var minimum := face_cells[0]
+	var maximum := face_cells[0]
+	for cell in face_cells:
+		minimum = Vector2i(mini(minimum.x, cell.x), mini(minimum.y, cell.y))
+		maximum = Vector2i(maxi(maximum.x, cell.x), maxi(maximum.y, cell.y))
+	var safe_rect := Rect2(
+		Vector2(minimum) + Vector2.ONE * margin,
+		Vector2(maximum - minimum + Vector2i.ONE) - Vector2.ONE * (margin * 2.0)
+	)
+	var arrays := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for index in vertices.size():
+		var vertex := vertices[index]
+		vertex.x = clampf(vertex.x, safe_rect.position.x, safe_rect.end.x)
+		vertex.y = clampf(vertex.y, safe_rect.position.y, safe_rect.end.y)
+		vertices[index] = vertex
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var inset_mesh := ArrayMesh.new()
+	inset_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return inset_mesh
 
 
 static func build_from_centers(centers: Array[Vector2], exit_direction: Vector2) -> ArrayMesh:

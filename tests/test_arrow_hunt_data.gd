@@ -19,6 +19,7 @@ static func run() -> Array[String]:
 	_test_level_validation(failures)
 	_test_line_arrow_model(failures)
 	_test_line_arrowhead_geometry(failures)
+	_test_line_edge_inset(failures)
 	_test_rule_code_is_scene_independent(failures)
 	_test_arrow_hunt_grid_and_solver(failures)
 	_test_line_arrow_rules_and_snake_path(failures)
@@ -210,6 +211,36 @@ static func _test_line_arrowhead_geometry(failures: Array[String]) -> void:
 	_check(failures, is_equal_approx(mesh.get_aabb().end.x, 1.9), "right-facing head tip ends 0.10 cell before its cell edge")
 
 
+static func _test_line_edge_inset(failures: Array[String]) -> void:
+	var face_cells: Array[Vector2i] = []
+	for y in 4:
+		for x in 4:
+			face_cells.append(Vector2i(x, y))
+	var edge_paths: Array[Array] = [
+		[Vector2i(2, 0), Vector2i(3, 0)],
+		[Vector2i(1, 3), Vector2i(0, 3)],
+		[Vector2i(3, 1), Vector2i(3, 0)],
+		[Vector2i(0, 2), Vector2i(0, 3)],
+	]
+	var combined_bounds := AABB()
+	var has_bounds := false
+	for path_value in edge_paths:
+		var path: Array[Vector2i] = []
+		for cell in path_value:
+			path.append(cell)
+		var mesh := LINE_ARROW_MESH_BUILDER.build_inset(path, face_cells)
+		var bounds: AABB = mesh.get_aabb()
+		if not has_bounds:
+			combined_bounds = bounds
+			has_bounds = true
+		else:
+			combined_bounds = combined_bounds.merge(bounds)
+	var safe_edge := LINE_ARROW_MESH_BUILDER.FACE_EDGE_INSET
+	var safe_end := 4.0 - safe_edge
+	_check(failures, has_bounds and is_equal_approx(combined_bounds.position.x, safe_edge) and is_equal_approx(combined_bounds.position.y, safe_edge), "static line meshes inset from left and bottom face seams")
+	_check(failures, has_bounds and is_equal_approx(combined_bounds.end.x, safe_end) and is_equal_approx(combined_bounds.end.y, safe_end), "static line meshes inset from right and top face seams")
+
+
 static func _test_rule_code_is_scene_independent(failures: Array[String]) -> void:
 	var paths := [
 		"res://scripts/core/arrow_hunt_shape.gd",
@@ -336,6 +367,9 @@ static func _test_line_arrow_rules_and_snake_path(failures: Array[String]) -> vo
 	_check(failures, pick_area != null and pick_cells == bent.cells.size() and body_cells_match, "picking hits every line body cell with a matching touch box")
 	var hint_view := renderer.make_line_arrow_hint_instance(bent)
 	_check(failures, hint_view != null and hint_view.mesh == renderer.get_node("LineArrow_30").mesh, "hint overlay follows the full bent line mesh")
+	var static_bounds: AABB = (renderer.get_node("LineArrow_30") as MeshInstance3D).mesh.get_aabb()
+	var edge_inset := LINE_ARROW_MESH_BUILDER.FACE_EDGE_INSET
+	_check(failures, static_bounds.position.x >= edge_inset - 0.001 and static_bounds.position.y >= edge_inset - 0.001, "renderer applies the face seam inset to static lines")
 	renderer.free()
 
 
