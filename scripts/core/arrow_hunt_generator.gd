@@ -9,8 +9,9 @@ const PLAYER_RECORDS := preload("res://scripts/core/player_records.gd")
 const LINE_ARROW_SCRIPT := preload("res://scripts/core/line_arrow.gd")
 const LINE_MIN_LENGTH := 2
 const LINE_MAX_LENGTH := 9
-const FACE_COVERAGE_TARGET := 0.90
-const FACE_LAYOUT_RESTARTS := 4
+const FACE_MAIN_COVERAGE_TARGET := 0.90
+const FACE_FILL_COVERAGE_TARGET := 0.95
+const FACE_LAYOUT_RESTARTS := 8
 const MAX_PATH_HEAD_CANDIDATES := 8
 const MAX_PATH_SEARCH_NODES := 256
 const RECIPE_NAMES: Array[String] = [
@@ -186,7 +187,8 @@ static func _generate_line_arrows(level: ArrowHuntLevel, seed_value: int) -> Arr
 	for region in regions:
 		if line_arrows.size() >= ArrowHuntLevel.MAX_ARROWS:
 			break
-		var face_lines := _generate_face_line_arrows(region, rng, line_arrows.size(), ArrowHuntLevel.MAX_ARROWS - line_arrows.size())
+		var target_coverage := FACE_FILL_COVERAGE_TARGET if level.level_index >= 5 else FACE_MAIN_COVERAGE_TARGET
+		var face_lines := _generate_face_line_arrows(region, rng, line_arrows.size(), ArrowHuntLevel.MAX_ARROWS - line_arrows.size(), target_coverage)
 		line_arrows.append_array(face_lines)
 	return line_arrows
 
@@ -195,26 +197,297 @@ static func _generate_face_line_arrows(
 	region: ArrowFaceRegion,
 	rng: RandomNumberGenerator,
 	first_arrow_id: int,
-	arrow_limit: int
+	arrow_limit: int,
+	target_coverage: float
 ) -> Array:
 	var best: Array = []
 	var best_score := -INF
 	for _attempt in FACE_LAYOUT_RESTARTS:
-		var candidate := _generate_face_layout_once(region, rng, first_arrow_id, arrow_limit)
-		var candidate_score := _face_layout_score(candidate, region)
+		var candidate := _generate_face_layout_once(region, rng, first_arrow_id, arrow_limit, target_coverage)
+		var candidate_score := _face_layout_score(candidate, region, target_coverage)
 		if candidate_score > best_score:
 			best = candidate
 			best_score = candidate_score
-		if _face_layout_is_good_enough(candidate, region):
+		if _face_layout_is_good_enough(candidate, region, target_coverage):
 			return candidate
-	return best
+	if _face_coverage(best, region) >= target_coverage and _face_layout_is_good_enough(best, region, target_coverage):
+		return best
+	return _generate_tiled_face_fallback(region, rng, first_arrow_id, arrow_limit)
+
+
+static func _face_coverage(lines: Array, region: ArrowFaceRegion) -> float:
+	var occupied: Dictionary = {}
+	for line_value in lines:
+		var line_arrow: Variant = line_value
+		for cell in line_arrow.cells:
+			occupied[cell] = true
+	return float(occupied.size()) / float(maxi(1, region.cells_2d.size()))
+
+
+## Deterministic, reverse-safe tiling used only when randomized growth leaves too
+## many gaps. Lines are ordered so every newly placed head ray is clear.
+static func _generate_tiled_face_fallback(
+	region: ArrowFaceRegion,
+	rng: RandomNumberGenerator,
+	first_arrow_id: int,
+	arrow_limit: int
+) -> Array:
+	var rectangle := _region_rectangle_cells(region)
+	if rectangle.is_empty():
+		return []
+	var bounds: Rect2i = rectangle.bounds
+	var size := bounds.size.x
+	if bounds.size.y != size or size < 4:
+		return []
+	var generated: Array = []
+	var row_specs: Array[Dictionary] = []
+	var vertical_specs: Array[Dictionary] = []
+	var bottom_y := bounds.position.y + 4
+	var bottom_height := size - 4
+	var left_x := bounds.position.x
+
+	match size:
+		4:
+			vertical_specs.append({"x": left_x + 3, "y": bounds.position.y, "height": 4, "direction": Vector2i.UP})
+		5:
+			vertical_specs.append({"x": left_x + 3, "y": bounds.position.y, "height": 4, "direction": Vector2i.UP})
+			vertical_specs.append({"x": left_x + 4, "y": bounds.position.y, "height": 4, "direction": Vector2i.UP})
+			row_specs.append({"y": bounds.position.y + 4, "x": left_x, "chunks": [3, 2], "direction": Vector2i.RIGHT})
+		6:
+			vertical_specs.append({"x": left_x, "y": bottom_y, "height": 2, "direction": Vector2i.DOWN})
+			row_specs.append({"y": bottom_y, "x": left_x + 1, "chunks": [5], "direction": Vector2i.LEFT})
+			row_specs.append({"y": bottom_y + 1, "x": left_x + 1, "chunks": [5], "direction": Vector2i.RIGHT})
+			row_specs.append({"y": bounds.position.y + 3, "x": left_x + 3, "chunks": [3], "direction": Vector2i.RIGHT})
+		7:
+			for column in 3:
+				vertical_specs.append({"x": left_x + column, "y": bottom_y, "height": 3, "direction": Vector2i.UP if column == 0 else Vector2i.DOWN})
+			row_specs.append({"y": bottom_y, "x": left_x + 3, "chunks": [4], "direction": Vector2i.LEFT})
+			row_specs.append({"y": bottom_y + 1, "x": left_x + 3, "chunks": [4], "direction": Vector2i.RIGHT})
+			row_specs.append({"y": bottom_y + 2, "x": left_x + 3, "chunks": [4], "direction": Vector2i.RIGHT})
+			row_specs.append({"y": bounds.position.y + 3, "x": left_x + 3, "chunks": [4], "direction": Vector2i.RIGHT})
+		8:
+			for column in 3:
+				vertical_specs.append({"x": left_x + column, "y": bottom_y, "height": 4, "direction": Vector2i.UP if column == 0 else Vector2i.DOWN})
+			row_specs.append({"y": bottom_y, "x": left_x + 3, "chunks": [5], "direction": Vector2i.LEFT})
+			row_specs.append({"y": bottom_y + 1, "x": left_x + 3, "chunks": [5], "direction": Vector2i.RIGHT})
+			row_specs.append({"y": bottom_y + 2, "x": left_x + 3, "chunks": [3, 2], "direction": Vector2i.LEFT})
+			row_specs.append({"y": bottom_y + 3, "x": left_x + 3, "chunks": [5], "direction": Vector2i.RIGHT})
+			for column in 2:
+				vertical_specs.append({"x": left_x + 6 + column, "y": bounds.position.y, "height": 3, "direction": Vector2i.UP if column == 0 else Vector2i.DOWN})
+			row_specs.append({"y": bounds.position.y + 3, "x": left_x + 3, "chunks": [5], "direction": Vector2i.RIGHT})
+		9:
+			for column in 5:
+				vertical_specs.append({"x": left_x + column, "y": bottom_y, "height": 5, "direction": Vector2i.UP if column < 2 else Vector2i.DOWN})
+			row_specs.append({"y": bottom_y, "x": left_x + 5, "chunks": [4], "direction": Vector2i.LEFT})
+			row_specs.append({"y": bottom_y + 1, "x": left_x + 5, "chunks": [4], "direction": Vector2i.RIGHT})
+			row_specs.append({"y": bottom_y + 2, "x": left_x + 5, "chunks": [4], "direction": Vector2i.LEFT})
+			row_specs.append({"y": bottom_y + 3, "x": left_x + 5, "chunks": [4], "direction": Vector2i.RIGHT})
+			row_specs.append({"y": bottom_y + 4, "x": left_x + 5, "chunks": [4], "direction": Vector2i.LEFT})
+			for column in 3:
+				vertical_specs.append({"x": left_x + 6 + column, "y": bounds.position.y, "height": 3, "direction": Vector2i.UP if column == 0 else Vector2i.DOWN})
+			row_specs.append({"y": bounds.position.y + 3, "x": left_x + 3, "chunks": [6], "direction": Vector2i.RIGHT})
+		10:
+			for column in 4:
+				if column == 3:
+					vertical_specs.append({"x": left_x + column, "y": bottom_y, "height": 2, "direction": Vector2i.UP})
+					vertical_specs.append({"x": left_x + column, "y": bottom_y + 2, "height": 4, "direction": Vector2i.DOWN})
+				else:
+					var direction := Vector2i.UP if column == 0 else Vector2i.DOWN
+					vertical_specs.append({"x": left_x + column, "y": bottom_y, "height": 6, "direction": direction})
+			for row in 6:
+				var row_chunks: Array[int] = [6]
+				var row_direction := Vector2i.LEFT if row < 2 else Vector2i.RIGHT
+				if row == 4 or row == 5:
+					row_chunks = [3, 3]
+					row_direction = Vector2i.LEFT if row == 4 else Vector2i.RIGHT
+				row_specs.append({"y": bottom_y + row, "x": left_x + 4, "chunks": row_chunks, "direction": row_direction})
+			row_specs.append({"y": bounds.position.y, "x": left_x + 3, "chunks": [4, 3], "direction": Vector2i.LEFT})
+			row_specs.append({"y": bounds.position.y + 1, "x": left_x + 3, "chunks": [7], "direction": Vector2i.RIGHT})
+			row_specs.append({"y": bounds.position.y + 2, "x": left_x + 3, "chunks": [7], "direction": Vector2i.RIGHT})
+			row_specs.append({"y": bounds.position.y + 3, "x": left_x + 3, "chunks": [7], "direction": Vector2i.RIGHT})
+		_:
+			return []
+
+	# Start with the lower face so upward exits have a clear ray. Horizontal
+	# bottom paths avoid columns reserved for the vertical paths in their band.
+	for spec in row_specs:
+		if int(spec.y) < bottom_y:
+			continue
+		var bottom_chunks: Array[int] = []
+		for chunk in spec.chunks:
+			bottom_chunks.append(int(chunk))
+		_add_fallback_row(generated, region.region_id, first_arrow_id, int(spec.y), int(spec.x), bottom_chunks, spec.direction)
+	for spec in vertical_specs:
+		if int(spec.y) < bottom_y:
+			continue
+		_add_fallback_vertical(generated, region.region_id, first_arrow_id, int(spec.x), int(spec.y), int(spec.height), spec.direction)
+
+	if size >= 6 and size <= 9:
+		_add_two_turn_macro(generated, region.region_id, first_arrow_id, Vector2i(left_x + 3, bounds.position.y), size)
+		_add_three_turn_macro(generated, region.region_id, first_arrow_id, Vector2i(left_x, bounds.position.y))
+
+	# Top-right pieces are queued before the turn templates. Their rays may pass
+	# through those later templates, which leave first in the known reverse order.
+	for spec in row_specs:
+		if int(spec.y) >= bottom_y:
+			continue
+		var top_chunks: Array[int] = []
+		for chunk in spec.chunks:
+			top_chunks.append(int(chunk))
+		_add_fallback_row(generated, region.region_id, first_arrow_id, int(spec.y), int(spec.x), top_chunks, spec.direction)
+	for spec in vertical_specs:
+		if int(spec.y) >= bottom_y:
+			continue
+		_add_fallback_vertical(generated, region.region_id, first_arrow_id, int(spec.x), int(spec.y), int(spec.height), spec.direction)
+
+	if size < 6 or size > 9:
+		_add_three_turn_macro(generated, region.region_id, first_arrow_id, Vector2i(left_x, bounds.position.y))
+
+	if generated.size() > arrow_limit:
+		return []
+	var mirror_x := rng.randi_range(0, 1) == 1
+	var mirror_y := rng.randi_range(0, 1) == 1
+	for line_value in generated:
+		var line_arrow: Variant = line_value
+		var reflected: Array[Vector2i] = []
+		for cell in line_arrow.cells:
+			var local: Vector2i = cell - bounds.position
+			if mirror_x:
+				local.x = size - 1 - local.x
+			if mirror_y:
+				local.y = size - 1 - local.y
+			reflected.append(bounds.position + local)
+		line_arrow.cells = reflected
+	return _order_fallback_paths_for_reverse_solution(generated, region, first_arrow_id)
+
+
+## A path must be placed before any line occupying its head ray. Topologically
+## sorting those constraints keeps the documented reverse-ID solution valid
+## even when the fallback tiling contains intersecting exit rays.
+static func _order_fallback_paths_for_reverse_solution(
+	paths: Array,
+	region: ArrowFaceRegion,
+	first_arrow_id: int
+) -> Array:
+	var outgoing: Array[Array] = []
+	var incoming_count: Array[int] = []
+	for _index in paths.size():
+		outgoing.append([])
+		incoming_count.append(0)
+	for source_index in paths.size():
+		var source: Variant = paths[source_index]
+		for blocker_index in paths.size():
+			if source_index == blocker_index:
+				continue
+			var blocker: Variant = paths[blocker_index]
+			if not _fallback_ray_intersects_path(source, blocker, region):
+				continue
+			outgoing[source_index].append(blocker_index)
+			incoming_count[blocker_index] += 1
+
+	var ready: Array[int] = []
+	for index in incoming_count.size():
+		if incoming_count[index] == 0:
+			ready.append(index)
+	var ordered: Array = []
+	while not ready.is_empty():
+		ready.sort()
+		var source_index: int = ready.pop_front()
+		ordered.append(paths[source_index])
+		for blocker_index in outgoing[source_index]:
+			incoming_count[blocker_index] -= 1
+			if incoming_count[blocker_index] == 0:
+				ready.append(blocker_index)
+	if ordered.size() != paths.size():
+		return []
+
+	var result: Array = []
+	for path_value in ordered:
+		var path_arrow: Variant = path_value
+		result.append(LINE_ARROW_SCRIPT.new(first_arrow_id + result.size(), region.region_id, path_arrow.cells.duplicate()))
+	return result
+
+
+static func _fallback_ray_intersects_path(source: Variant, blocker: Variant, region: ArrowFaceRegion) -> bool:
+	var cursor: Vector2i = source.head_cell() + source.exit_direction()
+	var blocker_cells: Dictionary = {}
+	for cell in blocker.cells:
+		blocker_cells[cell] = true
+	while region.contains_cell(cursor):
+		if blocker_cells.has(cursor):
+			return true
+		cursor += source.exit_direction()
+	return false
+
+
+static func _add_three_turn_macro(generated: Array, region_id: int, first_arrow_id: int, origin: Vector2i) -> void:
+	var long_path: Array[Vector2i] = [
+		Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1), Vector2i(2, 2),
+		Vector2i(2, 3), Vector2i(1, 3), Vector2i(0, 3), Vector2i(0, 2),
+	]
+	var short_path: Array[Vector2i] = [Vector2i(1, 2), Vector2i(1, 1), Vector2i(0, 1)]
+	_add_fallback_path(generated, region_id, first_arrow_id, origin, long_path)
+	_add_fallback_path(generated, region_id, first_arrow_id, origin, short_path)
+
+
+static func _add_two_turn_macro(generated: Array, region_id: int, first_arrow_id: int, origin: Vector2i, size: int) -> void:
+	if size == 7:
+		var long_path_7: Array[Vector2i] = [
+			Vector2i(3, 0), Vector2i(2, 0), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1),
+			Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2),
+		]
+		var short_path_7: Array[Vector2i] = [Vector2i(3, 1), Vector2i(2, 1), Vector2i(1, 1)]
+		_add_fallback_path(generated, region_id, first_arrow_id, origin, short_path_7)
+		_add_fallback_path(generated, region_id, first_arrow_id, origin, long_path_7)
+		return
+	var long_path: Array[Vector2i] = [
+		Vector2i(2, 0), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2),
+		Vector2i(1, 2), Vector2i(2, 2),
+	]
+	var short_path: Array[Vector2i] = [Vector2i(2, 1), Vector2i(1, 1)]
+	_add_fallback_path(generated, region_id, first_arrow_id, origin, short_path)
+	_add_fallback_path(generated, region_id, first_arrow_id, origin, long_path)
+
+
+static func _add_fallback_path(generated: Array, region_id: int, first_arrow_id: int, origin: Vector2i, offsets: Array[Vector2i]) -> void:
+	var path: Array[Vector2i] = []
+	for cell in offsets:
+		path.append(origin + cell)
+	generated.append(LINE_ARROW_SCRIPT.new(first_arrow_id + generated.size(), region_id, path))
+
+
+static func _add_fallback_row(generated: Array, region_id: int, first_arrow_id: int, y: int, x: int, chunks: Array[int], direction: Vector2i) -> void:
+	var lengths: Array[int] = []
+	lengths.append_array(chunks)
+	var total := 0
+	for length in lengths:
+		total += length
+	if direction == Vector2i.LEFT:
+		lengths.reverse()
+	var cursor: int = x if direction == Vector2i.RIGHT else x + total
+	for length in lengths:
+		var path: Array[Vector2i] = []
+		for step in length:
+			var cell_x: int = cursor + step if direction == Vector2i.RIGHT else cursor - 1 - step
+			path.append(Vector2i(cell_x, y))
+		generated.append(LINE_ARROW_SCRIPT.new(first_arrow_id + generated.size(), region_id, path))
+		cursor += length if direction == Vector2i.RIGHT else -length
+
+
+static func _add_fallback_vertical(generated: Array, region_id: int, first_arrow_id: int, x: int, y: int, height: int, direction: Vector2i) -> void:
+	var path: Array[Vector2i] = []
+	for step in height:
+		var cell_y: int = y + step if direction == Vector2i.DOWN else y + height - 1 - step
+		path.append(Vector2i(x, cell_y))
+	generated.append(LINE_ARROW_SCRIPT.new(first_arrow_id + generated.size(), region_id, path))
 
 
 static func _generate_face_layout_once(
 	region: ArrowFaceRegion,
 	rng: RandomNumberGenerator,
 	first_arrow_id: int,
-	arrow_limit: int
+	arrow_limit: int,
+	target_coverage: float
 ) -> Array:
 	var generated: Array = []
 	var occupied: Dictionary = {}
@@ -222,9 +495,10 @@ static func _generate_face_layout_once(
 	var length_counts: Array[int] = [0, 0, 0]
 	for direction in DIRECTIONS:
 		direction_counts[direction] = 0
-	var target_occupied := ceili(float(region.cells_2d.size()) * FACE_COVERAGE_TARGET)
+	var main_target_occupied := ceili(float(region.cells_2d.size()) * FACE_MAIN_COVERAGE_TARGET)
+	var fill_target_occupied := ceili(float(region.cells_2d.size()) * target_coverage)
 	var occupied_count := 0
-	while occupied_count < target_occupied and generated.size() < arrow_limit:
+	while occupied_count < main_target_occupied and generated.size() < arrow_limit:
 		var path := _try_weighted_face_path(region, occupied, direction_counts, length_counts, rng)
 		if path.is_empty():
 			break
@@ -235,7 +509,7 @@ static func _generate_face_layout_once(
 		length_counts[_line_length_category(line_arrow.cells.size())] += 1
 	# Keep an explicit short-line fill pass for residual gaps when the weighted
 	# main pass cannot place its requested length and turn combination.
-	while occupied_count < target_occupied and generated.size() < arrow_limit:
+	while occupied_count < fill_target_occupied and generated.size() < arrow_limit:
 		var path := _try_short_face_path(region, occupied, direction_counts, rng)
 		if path.is_empty():
 			break
@@ -247,7 +521,7 @@ static func _generate_face_layout_once(
 	return generated
 
 
-static func _face_layout_score(lines: Array, region: ArrowFaceRegion) -> float:
+static func _face_layout_score(lines: Array, region: ArrowFaceRegion, target_coverage: float) -> float:
 	var occupied_cells := 0
 	var direction_counts: Dictionary = {}
 	var length_counts := [0, 0, 0]
@@ -258,8 +532,8 @@ static func _face_layout_score(lines: Array, region: ArrowFaceRegion) -> float:
 		var length: int = line_arrow.cells.size()
 		length_counts[0 if length <= 3 else (1 if length <= 6 else 2)] += 1
 	var line_count := lines.size()
-	var score := float(occupied_cells) * 10.0
-	var meets_coverage := occupied_cells >= ceili(float(region.cells_2d.size()) * FACE_COVERAGE_TARGET)
+	var score := float(occupied_cells) * 1000.0
+	var meets_coverage := occupied_cells >= ceili(float(region.cells_2d.size()) * target_coverage)
 	var direction_balanced := line_count != 5
 	if line_count > 0:
 		var maximum_direction_count := 0
@@ -269,7 +543,7 @@ static func _face_layout_score(lines: Array, region: ArrowFaceRegion) -> float:
 		var expected := [0.4, 0.4, 0.2]
 		for category in 3:
 			var fraction := float(length_counts[category]) / float(line_count)
-			score -= absf(fraction - expected[category]) * 30.0
+			score -= absf(fraction - expected[category]) * 10.0
 	if meets_coverage and direction_balanced:
 		score += 10000.0
 	elif direction_balanced:
@@ -279,7 +553,7 @@ static func _face_layout_score(lines: Array, region: ArrowFaceRegion) -> float:
 	return score
 
 
-static func _face_layout_is_good_enough(lines: Array, region: ArrowFaceRegion) -> bool:
+static func _face_layout_is_good_enough(lines: Array, region: ArrowFaceRegion, target_coverage: float) -> bool:
 	var occupied_cells := 0
 	var direction_counts: Dictionary = {}
 	var length_counts := [0, 0, 0]
@@ -289,7 +563,7 @@ static func _face_layout_is_good_enough(lines: Array, region: ArrowFaceRegion) -
 		direction_counts[line_arrow.exit_direction()] = int(direction_counts.get(line_arrow.exit_direction(), 0)) + 1
 		var length: int = line_arrow.cells.size()
 		length_counts[0 if length <= 3 else (1 if length <= 6 else 2)] += 1
-	if occupied_cells < ceili(float(region.cells_2d.size()) * FACE_COVERAGE_TARGET) or lines.size() == 5:
+	if occupied_cells < ceili(float(region.cells_2d.size()) * target_coverage) or lines.size() == 5:
 		return false
 	var maximum_direction_count := 0
 	for count in direction_counts.values():
