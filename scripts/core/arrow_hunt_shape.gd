@@ -2,7 +2,7 @@ class_name ArrowHuntShape
 extends RefCounted
 ## Occupied-cell definition for a connected voxel shape or faceted polyhedron.
 
-const MAX_DIMENSION := 6
+const MAX_DIMENSION := 10
 
 var cells: Array[Vector3i] = []
 var bounds_min := Vector3i.ZERO

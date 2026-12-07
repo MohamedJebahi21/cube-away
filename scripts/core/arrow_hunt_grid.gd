@@ -269,13 +269,20 @@ func try_remove(arrow_id: int) -> Dictionary:
 		return {"result": RemovalResult.MISSING, "arrow": null, "sweep": {}}
 	var path := sweep(arrow_id)
 	if int(path.blocker_id) >= 0:
-		return {"result": RemovalResult.BLOCKED, "arrow": arrow_for_id(arrow_id), "sweep": path, "completed": false}
+		return {
+			"result": RemovalResult.BLOCKED,
+			"arrow": arrow_for_id(arrow_id),
+			"line_arrow": line_arrow_for_id(arrow_id),
+			"sweep": path,
+			"completed": false,
+		}
 	var removed_arrow: Variant = arrow_for_id(arrow_id)
+	var removed_line: Variant = line_arrow_for_id(arrow_id)
 	_active_ids.erase(arrow_id)
 	var completed := _active_ids.is_empty() and not _completion_emitted
 	if completed:
 		_completion_emitted = true
-	return {"result": RemovalResult.REMOVED, "arrow": removed_arrow, "sweep": path, "completed": completed}
+	return {"result": RemovalResult.REMOVED, "arrow": removed_arrow, "line_arrow": removed_line, "sweep": path, "completed": completed}
 
 
 func free_arrows_sorted() -> Array[int]:

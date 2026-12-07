@@ -18,7 +18,9 @@
 
 > **Rules migration (2026-12-07):** `ArrowHuntGrid` now indexes every body cell of each line and checks the straight exit ray from its head. Blocked attempts leave the logical state unchanged. `LineArrow.snake_positions_at()` supplies a deterministic tail-to-head polyline for continuous view animation; the old `SurfaceArrow` sweep remains available for compatibility.
 
-> **Generator migration (2026-12-07):** Arrow Hunt now grows seeded self-avoiding line paths and records a reverse removal order. The solver uses line occupancy; `SurfaceArrow` head adapters exist only for the renderer during this migration. The old multi-shape level recipes still supply the face regions in this intermediate commit; the next level pass switches generated play to cube-only face grids.
+> **Generator migration (2026-12-07):** Arrow Hunt now builds seeded self-avoiding line paths and records a reverse removal order. The solver uses line occupancy; `SurfaceArrow` head adapters exist only for the renderer during this migration. This update supersedes the historical non-cube level recipes below for generated campaign, daily, and endless play.
+
+> **Cube level bands (2026-12-07):** Generated campaign, daily, and endless content now uses cubes only. Face grids are 4×4 at levels 1–5, 5×5–6×6 at 6–15, 6×6–8×8 at 16–30, then 8×8 through 10×10 with a hard 10-cell side cap. Seeded paired-row or paired-column paths cover each rectangular cube face and are placed in a clear reverse order. Faceted geometry tools remain in source for future work, but are not selected by generated play.
 
 ---
 

@@ -9,6 +9,7 @@ static func run() -> Array[String]:
 	print("[Arrow Hunt line generation]")
 	_test_reverse_generation_samples(failures)
 	_test_deterministic_seeds(failures)
+	_test_cube_grid_bands(failures)
 	_test_tutorials_and_fixtures(failures)
 	_test_camera_framing(failures)
 	_test_daily_preview_framing(failures)
@@ -45,13 +46,33 @@ static func _test_tutorials_and_fixtures(failures: Array[String]) -> void:
 	for level_index in 3:
 		var level := ArrowHuntGenerator.build_level(level_index)
 		_check(failures, level.line_arrows.size() == level.arrows.size(), "tutorial %d compatibility views match the line count" % (level_index + 1))
-		_check(failures, level.shape.dimensions() == Vector3i(3, 3, 3), "tutorial %d keeps its current cube dimensions" % (level_index + 1))
+		_check(failures, level.shape.dimensions() == Vector3i(4, 4, 4), "tutorial %d uses a 4x4x4 cube" % (level_index + 1))
 		_check(failures, _replays_known_solution(level), "tutorial %d known reverse order clears" % (level_index + 1))
 	var fixtures := ArrowHuntGenerator.build_validation_fixtures()
 	_check(failures, fixtures.size() == 5, "five existing validation fixtures remain available")
 	for fixture in fixtures:
 		_check(failures, fixture.validate().is_empty(), "fixture %s validates" % fixture.shape.display_name)
 		_check(failures, bool(ArrowHuntSolver.solve(fixture).solvable), "fixture %s is solvable" % fixture.shape.display_name)
+
+
+static func _test_cube_grid_bands(failures: Array[String]) -> void:
+	for level_number in [1, 5, 6, 15, 16, 30, 31, 45, 46, 60, 61, 300]:
+		var level := ArrowHuntGenerator.build_level(level_number - 1)
+		var size := ArrowHuntGenerator._cube_grid_size(level_number)
+		_check(failures, not level.shape.is_faceted, "level %d generates a cube" % level_number)
+		_check(failures, level.shape.dimensions() == Vector3i(size, size, size), "level %d cube uses a %dx%d face grid" % [level_number, size, size])
+		_check(failures, level.face_regions.size() == 6, "level %d has six cube faces" % level_number)
+		var has_bent_path := false
+		for line_value in level.line_arrows:
+			if _line_has_bend(line_value):
+				has_bent_path = true
+				break
+		_check(failures, has_bent_path, "level %d includes bent line paths" % level_number)
+		for region in level.face_regions:
+			_check(failures, region.cells_2d.size() == size * size, "level %d face %d contains %d cells" % [level_number, region.region_id, size * size])
+	var daily := ArrowHuntGenerator.build_daily_level("20261207")
+	var same_level := ArrowHuntGenerator.build_level(8, PlayerRecords.daily_seed("20261207"))
+	_check(failures, not daily.shape.is_faceted and _line_signature(daily) == _line_signature(same_level), "daily uses the same cube and line generator")
 
 
 static func _test_camera_framing(failures: Array[String]) -> void:
@@ -63,7 +84,8 @@ static func _test_camera_framing(failures: Array[String]) -> void:
 	_check(failures, not is_equal_approx(portrait, keep_height), "KEEP_WIDTH fit uses horizontal field of view on portrait screens")
 	_check(failures, is_equal_approx(ARROW_FRAMING.play_area_center_fraction(), 0.5125), "camera centers between HUD and bottom actions")
 	for viewport in [Vector2(720, 1280), Vector2(1080, 2400), Vector2(1440, 3200)]:
-		var tile_size := ARROW_FRAMING.projected_tile_size_px(level, viewport, orientation)
+		var tile_size := ARROW_FRAMING.projected_tile_size_px(level, viewport, orientation, ARROW_FRAMING.FOV_DEGREES, true, ARROW_FRAMING.FIT_FRACTION)
+		print("  projected minimum cell: level=1 viewport=%dx%d px=%.1f" % [int(viewport.x), int(viewport.y), tile_size])
 		_check(failures, tile_size >= ARROW_FRAMING.TILE_MIN_PIXELS, "line head remains at least 96 px at %dx%d" % [int(viewport.x), int(viewport.y)])
 
 
@@ -140,6 +162,18 @@ static func _line_signature(level: ArrowHuntLevel) -> String:
 		var line_arrow: Variant = line_value
 		parts.append("%d:%d:%s" % [line_arrow.arrow_id, line_arrow.region_id, str(line_arrow.cells)])
 	return "|".join(parts)
+
+
+static func _line_has_bend(line_arrow: Variant) -> bool:
+	if line_arrow.cells.size() < 3:
+		return false
+	var previous_step: Vector2i = line_arrow.cells[1] - line_arrow.cells[0]
+	for index in range(2, line_arrow.cells.size()):
+		var next_step: Vector2i = line_arrow.cells[index] - line_arrow.cells[index - 1]
+		if next_step != previous_step:
+			return true
+		previous_step = next_step
+	return false
 
 
 static func _check(failures: Array[String], condition: bool, label: String) -> void:

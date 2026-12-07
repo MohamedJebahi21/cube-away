@@ -55,24 +55,21 @@ static func _test_all_faceted_recipes_geometry() -> void:
 
 
 static func _test_faceted_levels_generation_and_solvability() -> void:
-	for level_idx in range(26, 36):
+	# Faceted geometry remains covered by the builder tests, while generated play
+	# currently uses cube face grids only.
+	for level_idx in [25, 29, 35]:
 		var level := ArrowHuntGenerator.build_level(level_idx)
-		assert(level.shape.is_faceted, "level %d must use a faceted shape" % level_idx)
+		assert(not level.shape.is_faceted, "level %d must use a cube" % level_idx)
 		var problems := level.validate()
-		assert(problems.is_empty(), "faceted level %d has issues: %s" % [level_idx, str(problems)])
-		if level.arrows.size() < 20:
-			var tile_size := ARROW_FRAMING.projected_tile_size_px(level, Vector2(720, 1280), ARROW_FRAMING.default_orientation())
-			assert(tile_size >= ARROW_FRAMING.TILE_MIN_PIXELS, "faceted level %d may reduce density only when its tile reaches 96 px (found %d px)" % [level_idx + 1, roundi(tile_size)])
-		else:
-			assert(level.arrows.size() <= ArrowHuntGenerator._target_count(level.level_index), "faceted level %d stays within its requested arrow target" % (level_idx + 1))
+		assert(problems.is_empty(), "cube level %d has issues: %s" % [level_idx, str(problems)])
 
 		# Independent solver verification
 		var solve_result := ArrowHuntSolver.solve(level)
-		assert(solve_result.solvable, "faceted level %d must be 100%% solvable by construction" % level_idx)
+		assert(solve_result.solvable, "cube level %d must be 100%% solvable by construction" % level_idx)
 		assert(solve_result.remaining == 0, "all arrows of level %d must be eliminated" % level_idx)
 		assert(int(solve_result.get("wave_count", 0)) >= 1, "level %d must clear in at least one wave" % level_idx)
-		print("  ok   faceted level %02d (%s): %d arrows, %d waves, 100%% solvable" % [
-			level_idx, level.shape.display_name, level.arrows.size(), int(solve_result.get("wave_count", 0))
+		print("  ok   generated cube level %02d: %d lines, %d waves, 100%% solvable" % [
+			level_idx + 1, level.arrow_count(), int(solve_result.get("wave_count", 0))
 		])
 
 

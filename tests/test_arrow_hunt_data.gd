@@ -33,11 +33,11 @@ static func _test_shape_validation(failures: Array[String]) -> void:
 	_check(failures, not disconnected.validate().is_empty(), "disconnected voxels are rejected")
 	var duplicated := ArrowHuntShape.new([Vector3i.ZERO, Vector3i.ZERO], "duplicate")
 	_check(failures, _has_problem(duplicated.validate(), "duplicate"), "duplicate voxel cells are rejected")
-	var oversized := ArrowHuntShape.new([
-		Vector3i.ZERO, Vector3i(6, 0, 0), Vector3i(5, 0, 0),
-		Vector3i(4, 0, 0), Vector3i(3, 0, 0), Vector3i(2, 0, 0), Vector3i.RIGHT,
-	], "oversized")
-	_check(failures, _has_problem(oversized.validate(), "maximum"), "oversized dimensions are rejected")
+	var oversized_cells: Array[Vector3i] = []
+	for x in 11:
+		oversized_cells.append(Vector3i(x, 0, 0))
+	var oversized := ArrowHuntShape.new(oversized_cells, "oversized")
+	_check(failures, _has_problem(oversized.validate(), "maximum"), "dimensions above the 10-cell cap are rejected")
 
 
 static func _test_face_bases(failures: Array[String]) -> void:
