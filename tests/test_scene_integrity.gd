@@ -214,8 +214,8 @@ func _check_arrow_hunt_overlays(scene_root: Node, size: Vector2i) -> void:
 	_check_overlay_card_sizes("pause", size, pause_panel, false)
 	_check_buttons("Arrow Hunt pause", size, scene_root)
 	hud.call("handle_back_action")
-	hud.call("set_mode_state", false, 12, 18)
-	hud.call("set_failed", 12, 18, 20)
+	hud.call("set_mode_state", false, 12, 18, 3)
+	hud.call("set_failed", 3, 20)
 	for _frame in 4:
 		await process_frame
 	var fail_panel := hud.get_node_or_null("SoftToyArrowHuntHUD/FailOverlay/Panel") as Control

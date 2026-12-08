@@ -59,8 +59,8 @@ var _gesture_distance := 0.0
 var _touch_press_msec := 0
 var _mouse_press_msec := 0
 var _reduced_motion := false
-var _out_of_moves_pending := false
-var _out_of_moves_shown := false
+var _out_of_stars_pending := false
+var _out_of_stars_shown := false
 var _assist_used := false
 var _assist_removal_in_progress := false
 var _hint_view: MeshInstance3D
@@ -275,8 +275,8 @@ func _orbit(delta: Vector2) -> void:
 func _load_level(resume_state: Dictionary = {}) -> void:
 	_clear_transient_views()
 	_combo.reset()
-	_out_of_moves_pending = false
-	_out_of_moves_shown = false
+	_out_of_stars_pending = false
+	_out_of_stars_shown = false
 	_assist_used = false
 	_assist_removal_in_progress = false
 	_level = GENERATOR_SCRIPT.build_daily_level(_daily_date_key) if _is_daily_run else GENERATOR_SCRIPT.build_level(_level_index)
@@ -300,14 +300,15 @@ func _load_level(resume_state: Dictionary = {}) -> void:
 	_fit_camera_to_play_area()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	set_process(false)
-	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit, _is_daily_run, _daily_date_key, _level.shape.display_name)
+	var blocked_taps := _blocked_tap_count()
+	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit, _is_daily_run, _daily_date_key, _level.shape.display_name, blocked_taps)
 	_hud.set_assist_clear_enabled(HOME_MENU_SCRIPT.is_assist_remove_arrow_enabled())
 	_hud.set_style_progress(_total_stars, _selected_skin)
 	_maybe_show_arrow_type_intro()
 	if _grid.remaining_count() == 0 and not resume_state.is_empty():
 		call_deferred("_complete_level")
-	elif SCORING_SCRIPT.is_out_of_moves(_move_count, _move_limit, _grid.remaining_count(), _zen_mode):
-		call_deferred("_show_out_of_moves")
+	elif SCORING_SCRIPT.is_out_of_challenge_stars(blocked_taps, _grid.remaining_count(), _zen_mode):
+		call_deferred("_show_out_of_stars")
 
 
 func _maybe_show_arrow_type_intro() -> void:
@@ -356,21 +357,18 @@ func _select_arrow(screen_position: Vector2) -> void:
 
 
 func _try_remove(arrow_id: int) -> void:
-	if _grid == null or _out_of_moves_pending or _out_of_moves_shown or not _grid.is_active(arrow_id) or _animating_arrow_ids.has(arrow_id):
+	if _grid == null or _out_of_stars_pending or _out_of_stars_shown or not _grid.is_active(arrow_id) or _animating_arrow_ids.has(arrow_id):
 		return
 	_clear_hint_presentation()
 	var free_now := _grid.is_free(arrow_id)
 	var assisted_removal := _assist_removal_in_progress
 	_assist_removal_in_progress = false
-	if not _zen_mode:
-		if _move_count >= _move_limit and not assisted_removal:
-			_show_out_of_moves()
-			return
-		if not assisted_removal:
-			_move_count += 1
-	elif free_now and not assisted_removal:
-		_move_count += 1
 	var outcome := _grid.try_remove(arrow_id)
+	if not _zen_mode and int(outcome.result) in [ArrowHuntGrid.RemovalResult.BLOCKED, ArrowHuntGrid.RemovalResult.REMOVED]:
+		# Count successful assisted clears too, so move_count - removed_ids remains the blocked-tap count.
+		_move_count += 1
+	elif _zen_mode and free_now and not assisted_removal and int(outcome.result) == ArrowHuntGrid.RemovalResult.REMOVED:
+		_move_count += 1
 	var line_arrow := outcome.get("line_arrow") as LineArrow
 	if int(outcome.result) == ArrowHuntGrid.RemovalResult.BLOCKED:
 		if line_arrow == null:
@@ -380,8 +378,9 @@ func _try_remove(arrow_id: int) -> void:
 		_audio.play_blocked()
 		if not _zen_mode:
 			_persist_current_run()
-		_out_of_moves_pending = SCORING_SCRIPT.is_out_of_moves(_move_count, _move_limit, _grid.remaining_count(), _zen_mode)
-		_hud.set_remaining(_grid.remaining_count(), _level.arrow_count(), _move_count, _move_limit)
+		var blocked_taps := _blocked_tap_count()
+		_out_of_stars_pending = SCORING_SCRIPT.is_out_of_challenge_stars(blocked_taps, _grid.remaining_count(), _zen_mode)
+		_hud.set_remaining(_grid.remaining_count(), _level.arrow_count(), _move_count, _move_limit, blocked_taps)
 		return
 	if int(outcome.result) != ArrowHuntGrid.RemovalResult.REMOVED:
 		return
@@ -392,7 +391,7 @@ func _try_remove(arrow_id: int) -> void:
 		_assist_used = true
 		_hud.set_assist_clear_enabled(false)
 	_persist_current_run()
-	_out_of_moves_pending = SCORING_SCRIPT.is_out_of_moves(_move_count, _move_limit, _grid.remaining_count(), _zen_mode)
+	_out_of_stars_pending = SCORING_SCRIPT.is_out_of_challenge_stars(_blocked_tap_count(), _grid.remaining_count(), _zen_mode)
 	_renderer.refresh_arrows()
 	var flight := _renderer.make_line_arrow_instance(_renderer, line_arrow, _renderer.arrow_color(arrow_id))
 	flight.name = "FlyingLineArrow_%d" % arrow_id
@@ -413,7 +412,7 @@ func _try_remove(arrow_id: int) -> void:
 	tween.tween_callback(_finish_free_line_animation.bind(flight, arrow_id, bool(outcome.completed)))
 	_audio.play_remove(_combo.register_removal(Time.get_ticks_msec()))
 	var remaining := _grid.remaining_count()
-	_hud.set_remaining(remaining, _level.arrow_count(), _move_count, _move_limit)
+	_hud.set_remaining(remaining, _level.arrow_count(), _move_count, _move_limit, _blocked_tap_count())
 
 
 func _finish_free_line_animation(flight: MeshInstance3D, arrow_id: int, completed: bool) -> void:
@@ -427,15 +426,15 @@ func _finish_free_line_animation(flight: MeshInstance3D, arrow_id: int, complete
 	_view_tweens.erase(flight.get_instance_id())
 	if completed:
 		_complete_level()
-	elif _out_of_moves_pending:
-		_show_out_of_moves()
+	elif _out_of_stars_pending:
+		_show_out_of_stars()
 
 
 func _complete_level() -> void:
 	SaveManager.clear_arrow_hunt_run()
 	# Zen has no move limit, so it certifies completion only. Awarding three
 	# stars there would unlock every skin without ever playing Challenge mode.
-	var blocked_taps := maxi(0, _move_count - _grid.removed_ids_sorted().size())
+	var blocked_taps := _blocked_tap_count()
 	var awarded_stars := SCORING_SCRIPT.stars_for_completion(_level.arrows.size(), _move_count, _zen_mode, blocked_taps, _move_limit, _assist_used)
 	var daily_streak := 0
 	var new_best := false
@@ -450,7 +449,7 @@ func _complete_level() -> void:
 		gained_stars = maxi(0, _total_stars - previous_total_stars)
 		_unlocked_level = maxi(_unlocked_level, _level_index + 1)
 		SaveManager.save_arrow_hunt_progress(_unlocked_level)
-	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit, _is_daily_run, _daily_date_key, _level.shape.display_name)
+	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit, _is_daily_run, _daily_date_key, _level.shape.display_name, _blocked_tap_count())
 	_hud.set_completion(awarded_stars, _total_stars, _zen_mode, _is_daily_run, daily_streak, _move_count, gained_stars, new_best)
 	_hud.set_style_progress(_total_stars, _selected_skin)
 	_audio.play_complete()
@@ -467,6 +466,12 @@ func _persist_current_run() -> void:
 	if _grid == null or _grid.remaining_count() <= 0:
 		return
 	SaveManager.save_arrow_hunt_run(_level_index, _grid.removed_ids_sorted(), _move_count, _zen_mode, _is_daily_run, _daily_date_key)
+
+
+func _blocked_tap_count() -> int:
+	if _grid == null:
+		return 0
+	return SCORING_SCRIPT.blocked_tap_count(_move_count, _grid.removed_ids_sorted().size())
 
 
 func _play_blocked_bounce(line_arrow: LineArrow, sweep: Dictionary) -> void:
@@ -496,8 +501,8 @@ func _finish_blocked_bounce(arrow_id: int, view: MeshInstance3D) -> void:
 		view.queue_free()
 		_view_tweens.erase(view.get_instance_id())
 	_line_flights_by_arrow.erase(arrow_id)
-	if _out_of_moves_pending:
-		_show_out_of_moves()
+	if _out_of_stars_pending:
+		_show_out_of_stars()
 
 
 func _on_hint_requested() -> void:
@@ -547,7 +552,7 @@ func _clear_hint_presentation() -> void:
 
 
 func _on_accessible_clear_move_requested() -> void:
-	if not HOME_MENU_SCRIPT.is_assist_remove_arrow_enabled() or _assist_used or _grid == null or _out_of_moves_pending or _out_of_moves_shown:
+	if not HOME_MENU_SCRIPT.is_assist_remove_arrow_enabled() or _assist_used or _grid == null or _out_of_stars_pending or _out_of_stars_shown:
 		return
 	var free_arrows := _grid.free_arrows_sorted()
 	if free_arrows.is_empty():
@@ -648,21 +653,21 @@ func _restart_level() -> void:
 func _continue_in_zen() -> void:
 	if _is_daily_run:
 		return
-	_out_of_moves_pending = false
-	_out_of_moves_shown = false
+	_out_of_stars_pending = false
+	_out_of_stars_shown = false
 	_zen_mode = true
 	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, true)
 	_persist_current_run()
 	_hud.continue_in_zen(_move_count)
 
 
-func _show_out_of_moves() -> void:
-	if _out_of_moves_shown or _grid == null:
+func _show_out_of_stars() -> void:
+	if _out_of_stars_shown or _grid == null:
 		return
-	_out_of_moves_pending = false
-	_out_of_moves_shown = true
+	_out_of_stars_pending = false
+	_out_of_stars_shown = true
 	_persist_current_run()
-	_hud.set_failed(_move_count, _move_limit, _grid.remaining_count())
+	_hud.set_failed(_blocked_tap_count(), _grid.remaining_count())
 
 
 func _settings_from_pause() -> void:
