@@ -201,6 +201,9 @@ static func _test_camera_framing(failures: Array[String]) -> void:
 	_check(failures, not is_equal_approx(portrait, keep_height), "KEEP_WIDTH fit uses horizontal field of view on portrait screens")
 	_check(failures, is_equal_approx(ARROW_FRAMING.play_area_center_fraction(), 0.5125), "camera centers between HUD and bottom actions")
 	for viewport in [Vector2(720, 1280), Vector2(1080, 2400), Vector2(1440, 3200)]:
+		var silhouette := ARROW_FRAMING.projected_silhouette_metrics(level, viewport, orientation, ARROW_FRAMING.FOV_DEGREES, true, ARROW_FRAMING.FIT_FRACTION)
+		_check(failures, absf(float(silhouette.get("width_fraction_of_play_area", 0.0)) - ARROW_FRAMING.FIT_FRACTION) <= 0.005, "projected eight-corner silhouette fills 88%% of play-area width at %dx%d" % [int(viewport.x), int(viewport.y)])
+		_check(failures, absf(float(silhouette.get("center_y_fraction", 0.0)) - ARROW_FRAMING.play_area_center_fraction()) <= 0.005, "projected silhouette centers vertically in the play area at %dx%d" % [int(viewport.x), int(viewport.y)])
 		var tile_size := ARROW_FRAMING.projected_tile_size_px(level, viewport, orientation, ARROW_FRAMING.FOV_DEGREES, true, ARROW_FRAMING.FIT_FRACTION)
 		print("  projected minimum cell: level=1 viewport=%dx%d px=%.1f" % [int(viewport.x), int(viewport.y), tile_size])
 		_check(failures, tile_size >= ARROW_FRAMING.TILE_MIN_PIXELS, "line head remains at least 96 px at %dx%d" % [int(viewport.x), int(viewport.y)])

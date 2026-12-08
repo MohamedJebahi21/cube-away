@@ -589,10 +589,14 @@ func _fit_camera_to_play_area() -> void:
 		ARROW_HUNT_FRAMING.FIT_FRACTION
 	)
 	_starting_camera_distance = _camera_distance_target
-	var aspect := maxf(0.01, viewport_size.x / maxf(1.0, viewport_size.y))
-	var tangent := tan(deg_to_rad(_camera.fov * 0.5))
-	var tangent_vertical := tangent / aspect if _camera.keep_aspect == Camera3D.KEEP_WIDTH else tangent
-	var center_offset_y := (ARROW_HUNT_FRAMING.play_area_center_fraction() - 0.5) * 2.0 * _camera_distance_target * tangent_vertical
+	var center_offset_y := ARROW_HUNT_FRAMING.camera_center_offset_y(
+		_level.shape,
+		viewport_size,
+		_orientation_target,
+		_camera_distance_target,
+		_camera.fov,
+		_camera.keep_aspect == Camera3D.KEEP_WIDTH
+	)
 	_starting_camera_center = Vector3(0.0, CAMERA_CENTER_Y, 0.0) + Basis(_orientation_target) * Vector3(0.0, center_offset_y, 0.0)
 	_camera_rig.position = _starting_camera_center
 	_camera_rig.quaternion = _orientation_target
