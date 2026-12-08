@@ -44,16 +44,17 @@ test to reach the out-of-moves condition.
 The same harness also captures 720 × 720 board crops for line-arrow levels 1,
 12, 27, and 36 after rendering the three full-screen sizes. These isolate the
 board between the HUD and bottom actions for path and grid inspection. The
-reference file was missing, so `docs/design/reference/cubeaway-frames.png` is a
-small reference study created from the requested white-cube, black-line, pale-sky
-description; it is a design target, not a supplied screenshot.
+The supplied `docs/design/reference/cubeaway-frames.png` reference is still pending.
+The generated study image has been removed and is not used as a visual reference.
+The crop column remains ready for side-by-side comparison when the real reference
+is added.
 
-| Level | Cube-and-line reference study | 720 × 720 line-arrow board crop |
+| Level | Supplied cube-and-line reference (pending) | 720 × 720 line-arrow board crop |
 |---:|---|---|
-| 1 | <a href="../reference/cubeaway-frames.png"><img src="../reference/cubeaway-frames.png" width="180" alt="White cube with black line arrows reference study"></a> | <a href="line-arrow-level-01-720-square.png"><img src="line-arrow-level-01-720-square.png" width="180" alt="Level 1 line-arrow board crop"></a> |
-| 12 | <a href="../reference/cubeaway-frames.png"><img src="../reference/cubeaway-frames.png" width="180" alt="White cube with black line arrows reference study"></a> | <a href="line-arrow-level-12-720-square.png"><img src="line-arrow-level-12-720-square.png" width="180" alt="Level 12 line-arrow board crop"></a> |
-| 27 | <a href="../reference/cubeaway-frames.png"><img src="../reference/cubeaway-frames.png" width="180" alt="White cube with black line arrows reference study"></a> | <a href="line-arrow-level-27-720-square.png"><img src="line-arrow-level-27-720-square.png" width="180" alt="Level 27 line-arrow board crop"></a> |
-| 36 | <a href="../reference/cubeaway-frames.png"><img src="../reference/cubeaway-frames.png" width="180" alt="White cube with black line arrows reference study"></a> | <a href="line-arrow-level-36-720-square.png"><img src="line-arrow-level-36-720-square.png" width="180" alt="Level 36 line-arrow board crop"></a> |
+| 1 | Awaiting supplied reference | <a href="line-arrow-level-01-720-square.png"><img src="line-arrow-level-01-720-square.png" width="180" alt="Level 1 line-arrow board crop"></a> |
+| 12 | Awaiting supplied reference | <a href="line-arrow-level-12-720-square.png"><img src="line-arrow-level-12-720-square.png" width="180" alt="Level 12 line-arrow board crop"></a> |
+| 27 | Awaiting supplied reference | <a href="line-arrow-level-27-720-square.png"><img src="line-arrow-level-27-720-square.png" width="180" alt="Level 27 line-arrow board crop"></a> |
+| 36 | Awaiting supplied reference | <a href="line-arrow-level-36-720-square.png"><img src="line-arrow-level-36-720-square.png" width="180" alt="Level 36 line-arrow board crop"></a> |
 
 | Screen | 720 × 1280 | 1080 × 2400 | 1440 × 3200 |
 |---|---|---|---|

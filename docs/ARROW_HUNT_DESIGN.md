@@ -52,6 +52,8 @@
 
 > **Capture refresh (2026-12-07):** The desktop harness regenerated 39 full-screen captures at 720×1280, 1080×2400, and 1440×3200, plus 720×720 board crops for levels 1, 12, 27, and 36. The missing `docs/design/reference/cubeaway-frames.png` was added as a reference study based on the requested white cube, black lines, and pale-blue background. The capture README places each board crop beside that study. These remain desktop visual artifacts, not Android-device evidence.
 
+> **Reference asset correction (2026-12-08):** The generated study was removed because it was not the supplied reference. The real `docs/design/reference/cubeaway-frames.png` is still pending; until it is provided, the capture README lists the four board crops with a pending-reference marker rather than presenting an invented comparison.
+
 ---
 
 ## Vue d'ensemble et Objectif
