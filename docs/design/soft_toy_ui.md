@@ -67,6 +67,20 @@ scoring. A blocked tap now adds a short squash and return while the existing
 audio/haptic response plays. Moving arrows leave a brief dotted visual trail;
 Reduce Motion suppresses that decoration and the scale overshoot.
 
+## Classic Blocks game view
+
+Classic uses the same warm cream world, Fredoka typography, cocoa text, lifted
+white cards, and coral/mint/butter/sky accents as the rest of the Soft Toy UI.
+Campaign cubes cycle those four pastel colors and carry one bold, straight arrow
+on the authored face. The arrow still points according to `GridCube.exit_dir`;
+colors and mesh styling are presentation only and do not affect `PuzzleGrid`.
+Its gameplay chrome now follows Arrow Hunt: a circular pause control, centered
+level title, moves pill, and arrow progress strip across the header; the moves
+pill counts removed cubes and blocked taps for the current session. Hint and
+Reset view are the two centered round controls below the board instructions.
+Restart, level selection, journal, settings, mode switch, and home actions are
+available from Pause so they stay off the persistent play surface.
+
 ## Feature boundary
 
 Every displayed setting or action must be backed by current source. The
@@ -121,12 +135,12 @@ review. Captures are from Godot 4.7.2 on desktop Vulkan, not Android devices.
   sliders, rotation sensitivity, drag inversion, and the mock's full settings
   inventory are not implemented. The privacy URL remains blank until the
   publisher supplies a public policy.
-- Challenge counts every arrow tap, including blocked arrows. Its move buffer
-  shrinks from 30% early in progression to 10% late, with a minimum of three;
-  a clean clear earns three stars and a clear with blocked taps earns two.
-  Running out of moves offers a one-star Zen continuation. The HUD preview is
-  synthetic; the generated-board rules test exercises the reachable fail
-  condition.
+- Challenge starts with three mistake stars. Each blocked arrow tap removes one,
+  and the third blocked tap ends the run. Zen has no blocked-tap loss. Completion
+  reward stars remain separate: a clean Challenge clear can earn three, while a
+  clear with blocked taps uses the existing move budget for its reward tier.
+  After failure, campaign players can retry or continue in Zen for at most one
+  completion star. The HUD preview is synthetic.
 - TalkBack and Android touch behavior still need physical-device validation.
 - The Accessibility setting “Assist: remove an arrow” is off by default and applies
   only for the current app session. When enabled, it reveals one free arrow removal

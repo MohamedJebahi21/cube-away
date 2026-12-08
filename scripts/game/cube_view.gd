@@ -5,10 +5,9 @@ extends Node3D
 ## Meshes are built in code on purpose - Phase 1 ships no external assets, and a
 ## procedural cube keeps the .tscn file small enough to review by eye.
 ##
-## The exit badge sits on the TOP face, not on the exit face. An arrow drawn on
-## the exit face is hidden exactly when a neighbour stands against that face,
-## which is the state a player most needs to see. From the camera, the top face
-## of almost every cube is visible.
+## Legacy campaign arrows sit on the TOP face so a neighbour cannot hide them.
+## MultiFace demos use the configured exposed face, with the same simple arrow
+## glyph aligned to the authored world-space exit direction.
 ##
 ## Everything that changes size or glows does so on the "Visual" child, never on
 ## this node: the collider and the cell position stay exact while the cube is
@@ -18,8 +17,9 @@ extends Node3D
 ## is told to fly out after the grid already removed it.
 
 const ARROW_PATH_BUILDER := preload("res://scripts/visuals/arrow_path_mesh.gd")
+const P := preload("res://ui/theme/palette.gd")
 const SIZE := 0.99
-const BEVEL := 0.018
+const BEVEL := 0.055
 const BLOCKED_SLIDE_DURATION := 0.22
 const BLOCKED_HOLD_DURATION := 0.22
 const BLOCKED_RETURN_DURATION := 0.24
@@ -27,19 +27,19 @@ const HOVER_SCALE := 1.055
 const HOVER_LIFT := 0.022
 const INTRO_DURATION := 0.30
 const MAX_INTRO_STAGGER := 0.85
-const MOVE_ARROW_COLOR := Color("#328BFF")
+const MOVE_ARROW_COLOR := P.CORAL
 
 const PALETTE: Array[Color] = [
-	Color("#F5FAFF"),
+	P.CORAL, P.MINT, P.BUTTER, P.SKY,
 ]
 const HIGH_CONTRAST_PALETTE: Array[Color] = [
 	Color("#0072B2"), Color("#E69F00"), Color("#009E73"),
 	Color("#D55E00"), Color("#CC79A7"), Color("#F0E442"),
 ]
 
-## Badge materials are identical on every cube, so they are built once for the
-## whole session instead of three times per cube.
-static var _badge_arrow_material: StandardMaterial3D = null
+## Palette-appropriate idle arrows and animation colors are shared by the
+## session; body colors remain per cube.
+static var _badge_arrow_materials: Dictionary = {}
 static var _moving_arrow_material: StandardMaterial3D = null
 static var _blocked_arrow_material: StandardMaterial3D = null
 static var _hint_arrow_material: StandardMaterial3D = null
@@ -47,6 +47,7 @@ static var _arrow_mesh: ArrayMesh = null
 
 var _cube: GridCube = null
 var _body_material: StandardMaterial3D = null
+var _badge_arrow_material: StandardMaterial3D = null
 var _body_instance: MeshInstance3D = null
 var _arrow_visual: MeshInstance3D = null
 var _body_color := Color.WHITE
@@ -112,8 +113,11 @@ func set_high_contrast_palette_enabled(enabled: bool) -> void:
 	if _body_material == null or _cube == null:
 		return
 	_body_color = _palette_color()
+	_badge_arrow_material = _badge_material_for_body_color()
 	if not _blocked_active and not _hint_active:
 		_body_material.albedo_color = _body_color.lightened(0.14) if _hovered else _body_color
+		if _arrow_visual != null:
+			_arrow_visual.material_override = _badge_arrow_material
 
 
 func _palette_color() -> Color:
@@ -129,7 +133,7 @@ func _build_body(color: Color) -> void:
 	_body_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
 	_body_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_body_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	_body_material.roughness = 1.0
+	_body_material.roughness = 0.9
 	_body_material.metallic = 0.0
 	_body_material.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	_body_material.emission_enabled = false
@@ -145,11 +149,13 @@ func _build_body(color: Color) -> void:
 
 func _build_exit_badge() -> void:
 	var face_half := SIZE * 0.5
-	if _badge_arrow_material == null:
-		_badge_arrow_material = _create_arrow_material(Color("#10182C"))
+	_badge_arrow_material = _badge_material_for_body_color()
+	if _moving_arrow_material == null:
 		_moving_arrow_material = _create_arrow_material(MOVE_ARROW_COLOR)
-		_blocked_arrow_material = _create_arrow_material(Color("#EF4058"))
-		_hint_arrow_material = _create_arrow_material(Color("#F5B82E"))
+	if _blocked_arrow_material == null:
+		_blocked_arrow_material = _create_arrow_material(P.CORAL_EDGE)
+	if _hint_arrow_material == null:
+		_hint_arrow_material = _create_arrow_material(P.BUTTER_EDGE)
 
 	var badge := Node3D.new()
 	badge.name = "ExitBadge"
@@ -161,6 +167,16 @@ func _build_exit_badge() -> void:
 	_badge = badge
 	_build_flat_arrow(badge)
 	# The face and direction come from level data, never from camera state.
+
+
+func _badge_material_for_body_color() -> StandardMaterial3D:
+	var arrow_color := P.INK
+	if _high_contrast_palette_enabled and _body_color.get_luminance() < 0.36:
+		arrow_color = Color.WHITE
+	var key := arrow_color.to_html()
+	if not _badge_arrow_materials.has(key):
+		_badge_arrow_materials[key] = _create_arrow_material(arrow_color)
+	return _badge_arrow_materials[key] as StandardMaterial3D
 
 
 static func _create_arrow_material(color: Color) -> StandardMaterial3D:
@@ -175,7 +191,7 @@ static func _create_arrow_material(color: Color) -> StandardMaterial3D:
 	return material
 
 
-## Flat zigzag route fitted to the cube face and oriented toward its exit.
+## Flat arrow fitted to the cube face and oriented toward its exit.
 func _build_flat_arrow(badge: Node3D) -> void:
 	if _arrow_mesh == null:
 		_arrow_mesh = _create_flat_arrow_mesh()

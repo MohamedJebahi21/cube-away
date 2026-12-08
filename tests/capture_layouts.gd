@@ -157,8 +157,8 @@ func _capture(screen: String, size: Vector2i) -> void:
 					hud.call("set_completion", 2, int(SaveManager.load_progress().get("arrow_hunt_total_stars", 0)), false, false, 0, move_limit - 2, 2, true)
 				"fail":
 					var preview_remaining := maxi(1, roundi(float(total) * 0.22))
-					hud.call("set_mode_state", false, move_limit, move_limit)
-					hud.call("set_failed", move_limit, move_limit, preview_remaining)
+					hud.call("set_mode_state", false, move_limit, move_limit, 3)
+					hud.call("set_failed", 3, preview_remaining)
 				"tutorial":
 					hud.call("show_first_run_tutorial")
 					hud.call("_advance_tutorial")

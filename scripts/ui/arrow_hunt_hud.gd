@@ -5,6 +5,7 @@ const UI_PALETTE := preload("res://scripts/ui/ui_palette.gd")
 const TOUCH_METRICS := preload("res://scripts/input/touch_metrics.gd")
 const SOFT_TOY_UI := preload("res://scripts/ui/soft_toy_ui.gd")
 const P := preload("res://ui/theme/palette.gd")
+const SCORING := preload("res://scripts/core/arrow_hunt_scoring.gd")
 
 class _ProgressRing extends Control:
 	const PALETTE := preload("res://ui/theme/palette.gd")
@@ -134,12 +135,23 @@ var _move_limit := 0
 var _shape_name := ""
 
 
-static func move_counter_text(zen_mode: bool, move_count: int, move_limit: int) -> String:
-	return "%d moves" % maxi(0, move_count) if zen_mode else "↑ %d" % maxi(0, move_limit - move_count)
+static func move_counter_text(zen_mode: bool, move_count: int, move_limit: int, blocked_taps: int = 0) -> String:
+	return "%d moves" % maxi(0, move_count) if zen_mode else challenge_stars_text(blocked_taps)
 
 
-static func move_counter_accessibility_description(zen_mode: bool, move_count: int, move_limit: int) -> String:
-	return "Moves used: %d" % maxi(0, move_count) if zen_mode else "Moves left: %d" % maxi(0, move_limit - move_count)
+static func move_counter_accessibility_description(zen_mode: bool, move_count: int, move_limit: int, blocked_taps: int = 0) -> String:
+	return "Moves used: %d" % maxi(0, move_count) if zen_mode else challenge_stars_accessibility_description(blocked_taps)
+
+
+static func challenge_stars_text(blocked_taps: int) -> String:
+	var remaining := SCORING.challenge_stars_left(blocked_taps)
+	var spent := SCORING.CHALLENGE_MISTAKE_STARS - remaining
+	return "★".repeat(remaining) + "☆".repeat(spent)
+
+
+static func challenge_stars_accessibility_description(blocked_taps: int) -> String:
+	var remaining := SCORING.challenge_stars_left(blocked_taps)
+	return "Challenge mistake stars remaining: %d of %d. Each blocked arrow tap removes one star." % [remaining, SCORING.CHALLENGE_MISTAKE_STARS]
 
 
 func _ready() -> void:
@@ -154,7 +166,7 @@ func _ready() -> void:
 	_apply_responsive_layout()
 
 
-func set_level(level_index: int, total: int, remaining: int, unlocked_level: int, zen_mode: bool = true, move_count: int = 0, move_limit: int = 0, daily: bool = false, date_key: String = "", shape_name: String = "") -> void:
+func set_level(level_index: int, total: int, remaining: int, unlocked_level: int, zen_mode: bool = true, move_count: int = 0, move_limit: int = 0, daily: bool = false, date_key: String = "", shape_name: String = "", blocked_taps: int = 0) -> void:
 	_unlocked_level = unlocked_level
 	_is_daily = daily
 	_arrows_total = total
@@ -165,8 +177,8 @@ func set_level(level_index: int, total: int, remaining: int, unlocked_level: int
 	if _complete_overlay != null: _complete_overlay.visible = remaining <= 0
 	_next_button.visible = not daily and level_index + 1 <= unlocked_level
 	_daily_share_button.visible = daily and remaining <= 0
-	set_mode_state(zen_mode, move_count, move_limit)
-	set_remaining(remaining, total, move_count, move_limit)
+	set_mode_state(zen_mode, move_count, move_limit, blocked_taps)
+	set_remaining(remaining, total, move_count, move_limit, blocked_taps)
 	_complete_overlay.visible = remaining <= 0
 	_fail_overlay.visible = false
 	if _tutorial_overlay != null and _tutorial_overlay.visible:
@@ -174,33 +186,39 @@ func set_level(level_index: int, total: int, remaining: int, unlocked_level: int
 	_schedule_overlay_panel_layout()
 
 
-func set_remaining(remaining: int, total: int, move_count: int = 0, move_limit: int = 0) -> void:
+func set_remaining(remaining: int, total: int, move_count: int = 0, move_limit: int = 0, blocked_taps: int = 0) -> void:
 	var removed := clampi(total - remaining, 0, maxi(0, total))
 	_count_label.text = "%d / %d" % [removed, total]
 	_progress_bar.max_value = maxi(1, total)
 	_progress_bar.value = removed
-	set_mode_state(_zen_mode, move_count, move_limit)
+	set_mode_state(_zen_mode, move_count, move_limit, blocked_taps)
 
 
-func set_mode_state(zen_mode: bool, move_count: int, move_limit: int) -> void:
+func set_mode_state(zen_mode: bool, move_count: int, move_limit: int, blocked_taps: int = 0) -> void:
 	_zen_mode = zen_mode
 	_move_limit = move_limit
 	if _move_label != null:
-		_move_label.text = move_counter_text(zen_mode, move_count, move_limit)
-		_move_label.tooltip_text = "Moves used" if zen_mode else "Moves left"
-		_move_label.accessibility_description = move_counter_accessibility_description(zen_mode, move_count, move_limit)
+		_move_label.text = move_counter_text(zen_mode, move_count, move_limit, blocked_taps)
+		_move_label.tooltip_text = "Moves used" if zen_mode else "Challenge mistake stars"
+		_move_label.accessibility_name = "Move counter" if zen_mode else "Challenge mistake stars"
+		_move_label.accessibility_description = move_counter_accessibility_description(zen_mode, move_count, move_limit, blocked_taps)
 
 
-func set_failed(move_count: int, move_limit: int, remaining: int = -1) -> void:
+func set_failed(blocked_taps: int, remaining: int = -1) -> void:
 	_fail_overlay.visible = true
 	_complete_overlay.visible = false
+	if _move_label != null:
+		_move_label.text = challenge_stars_text(blocked_taps)
+		_move_label.tooltip_text = "Challenge mistake stars"
+		_move_label.accessibility_name = "Challenge mistake stars"
+		_move_label.accessibility_description = challenge_stars_accessibility_description(blocked_taps)
 	var label := _fail_overlay.get_node_or_null("Panel/Content/Copy") as Label
 	if label != null:
 		var cleared_copy := _arrows_total - remaining if remaining >= 0 else 0
 		label.text = "You cleared %d of %d arrows" % [clampi(cleared_copy, 0, _arrows_total), _arrows_total]
 	var cleared := _arrows_total - maxi(0, remaining)
 	if _fail_move_label != null:
-		_fail_move_label.text = "%d / %d moves" % [move_count, move_limit]
+		_fail_move_label.text = "%d / %d mistake stars left" % [SCORING.challenge_stars_left(blocked_taps), SCORING.CHALLENGE_MISTAKE_STARS]
 	if _fail_counter != null:
 		_fail_counter.text = "%d / %d" % [clampi(cleared, 0, _arrows_total), _arrows_total]
 	if _fail_ring != null:
@@ -832,7 +850,7 @@ func _build_result_overlay(root: Control, unused: bool) -> void:
 	_fail_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	level_pill.add_child(_fail_level_label)
 	content.add_child(level_pill)
-	var title := SOFT_TOY_UI.heading("Out of moves", roundi(P.SIZE_DISPLAY * ui_scale), P.CORAL)
+	var title := SOFT_TOY_UI.heading("Out of stars", roundi(P.SIZE_DISPLAY * ui_scale), P.CORAL)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(title)
 	_fail_ring = _ProgressRing.new()
@@ -856,8 +874,8 @@ func _build_result_overlay(root: Control, unused: bool) -> void:
 	copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(copy)
-	_fail_move_label = SOFT_TOY_UI.meta("0 / 0 moves")
-	_fail_move_label.name = "MoveCount"
+	_fail_move_label = SOFT_TOY_UI.meta("0 / 3 mistake stars left")
+	_fail_move_label.name = "MistakeStarsCount"
 	_fail_move_label.add_theme_font_size_override("font_size", roundi(P.SIZE_META * ui_scale))
 	_fail_move_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_fail_move_label)
@@ -874,7 +892,7 @@ func _build_result_overlay(root: Control, unused: bool) -> void:
 	zen.name = "FinishZen"
 	zen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(zen)
-	var zen_copy := SOFT_TOY_UI.meta("No move limit · one star max")
+	var zen_copy := SOFT_TOY_UI.meta("No move limit · one completion star max")
 	zen_copy.name = "FinishZenCaption"
 	zen_copy.add_theme_font_size_override("font_size", roundi(P.SIZE_META * ui_scale))
 	zen_copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

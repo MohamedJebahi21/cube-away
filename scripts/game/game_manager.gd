@@ -114,6 +114,9 @@ func _handle_back_request() -> void:
 		if _hud.is_tutorial_visible():
 			_hud.complete_tutorial()
 			return
+		if _hud.is_pause_visible():
+			_hud.hide_pause()
+			return
 		if _hud.is_leave_confirm_visible():
 			_hud.hide_leave_confirm()
 			return
@@ -223,7 +226,7 @@ func _start_level() -> void:
 		_hud.set_daily_challenge_name(_daily_date, level.level_name.trim_prefix("Level %d - " % level.level_number), active_level_index)
 	else:
 		_hud.set_level_name(level.level_name)
-	_hud.set_counts(_board.remaining_count(), _board.total_count())
+	_hud.set_counts(_board.remaining_count(), _board.total_count(), _blocked_cube_taps)
 	_hud.show_complete(false)
 	_pointer.reset_gesture()
 	_clear_hover()
@@ -477,6 +480,7 @@ func _attempt_cell(cell: Vector3i) -> void:
 	var result := _board.request_remove(cell)
 	if result == PuzzleGrid.RemovalResult.BLOCKED:
 		_blocked_cube_taps += 1
+		_hud.set_counts(_board.remaining_count(), _board.total_count(), _blocked_cube_taps)
 		_hud.show_blocked_feedback(_board.direction_name_for_cell(cell))
 		if _audio != null:
 			_audio.play_blocked()
@@ -510,7 +514,7 @@ func _on_hover_requested(screen_position: Vector2) -> void:
 func _on_cube_removed(cell: Vector3i, remaining: int) -> void:
 	if _audio != null:
 		_audio.play_remove(_removal_combo.register_removal(Time.get_ticks_msec()))
-	_hud.set_counts(remaining, _board.total_count())
+	_hud.set_counts(remaining, _board.total_count(), _blocked_cube_taps)
 	if _has_hover and _hovered_cell == cell:
 		_clear_hover()
 
