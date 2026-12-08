@@ -6,6 +6,7 @@ const HEAD_WIDTH := 0.90
 const HEAD_LENGTH := 0.55
 const HEAD_TIP_INSET := 0.10
 const HEAD_TIP_OFFSET := 0.5 - HEAD_TIP_INSET
+const CORNER_RADIUS := 0.12
 const ROUND_SEGMENTS := 10
 const FACE_EDGE_INSET := 0.12
 
@@ -65,7 +66,7 @@ static func build_from_centers(centers: Array[Vector2], exit_direction: Vector2)
 			finish = centers.back() + normalized_exit * (HEAD_TIP_OFFSET - HEAD_LENGTH)
 		_add_strip(surface, start, finish, STROKE_WIDTH)
 	for index in range(1, centers.size() - 1):
-		_add_round_join(surface, centers[index], STROKE_WIDTH * 0.5)
+		_add_round_join(surface, centers[index], CORNER_RADIUS)
 	_add_head(surface, centers.back(), normalized_exit)
 	return surface.commit(mesh)
 

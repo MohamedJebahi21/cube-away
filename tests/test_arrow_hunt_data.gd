@@ -201,6 +201,7 @@ static func _test_line_arrow_model(failures: Array[String]) -> void:
 
 static func _test_line_arrowhead_geometry(failures: Array[String]) -> void:
 	_check(failures, is_equal_approx(LINE_ARROW_MESH_BUILDER.STROKE_WIDTH, 0.30), "line stroke remains 0.30 cell wide")
+	_check(failures, is_equal_approx(LINE_ARROW_MESH_BUILDER.CORNER_RADIUS, 0.12), "line turns use a tight 0.12-cell corner radius")
 	_check(failures, is_equal_approx(LINE_ARROW_MESH_BUILDER.HEAD_WIDTH, 0.90), "line head is 0.90 cell wide")
 	_check(failures, is_equal_approx(LINE_ARROW_MESH_BUILDER.HEAD_LENGTH, 0.55), "line head is 0.55 cell long")
 	_check(failures, is_equal_approx(LINE_ARROW_MESH_BUILDER.HEAD_TIP_INSET, 0.10), "line head tip sits 0.10 cell inside the head-cell edge")

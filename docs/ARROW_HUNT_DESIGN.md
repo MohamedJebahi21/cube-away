@@ -24,6 +24,8 @@
 
 > **Line rendering pass (2026-12-07):** `ArrowHuntRenderer` now draws each path as a face-aligned mesh with a 0.30-cell stroke, rounded bends, square tail, and 0.90×0.55-cell triangular head. The head tip sits 0.10 cell inside the head cell's outer edge. Default lines use `#1F1F24`; the body is an opaque white rounded cube with a 0.055-cell bevel; Arrow Hunt uses the `#DCEBF8` background and stable white-top/`#E9EDF2`-side colors for consistent contrast. The 39 desktop captures were refreshed at all three reference sizes and visually inspected; they are not Android-device evidence.
 
+> **Turn radius polish (2026-12-08):** The line mesh joins turns with a 0.12-cell corner radius while preserving the 0.30-cell stroke. This is a geometry-only presentation change.
+
 > **Opaque cube material pass (2026-12-07):** Arrow Hunt's cube material explicitly uses `#FFFFFF`, roughness 0.90, disabled transparency, and zero instance transparency. Vertex colors keep the top face white and side faces near `#E9EDF2` against the pale-blue sky; ambient, key, and fill colors remain neutral white for other lit scene geometry. There is no ghost-through geometry or material pass. Automated checks verify material and face-color data; rendered face-color targets are reviewed with the final captures.
 
 > **Camera fit pass (2026-12-07):** The reset/default view fits the cube to 88% of the safe play-area width, centers it between the HUD and bottom actions, and respects `KEEP_WIDTH` on portrait viewports. The safe horizontal fraction is 0.93; the generation capture check measures the smallest visible level-1 cell at 96.7 px on 720×1280, above the 96 px floor. Reset view calls the same fit routine used after loading a level.
