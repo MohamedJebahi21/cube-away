@@ -43,6 +43,7 @@ func _run() -> void:
 	for level_number in LINE_BOARD_CROP_LEVELS:
 		await _capture_line_board_crop(level_number)
 	_check_projected_arrowheads()
+	_report_projected_silhouette()
 	_report_projected_tile_sizes()
 	SAVE_FIXTURE.cleanup()
 	if _capture_failures.is_empty():
@@ -90,6 +91,28 @@ func _report_projected_tile_sizes() -> void:
 		var size_1080 := ARROW_FRAMING.projected_tile_size_px(level, Vector2(1080, 2400), ARROW_FRAMING.default_orientation(), ARROW_FRAMING.FOV_DEGREES, true, ARROW_FRAMING.FIT_FRACTION)
 		var size_1440 := ARROW_FRAMING.projected_tile_size_px(level, Vector2(1440, 3200), ARROW_FRAMING.default_orientation(), ARROW_FRAMING.FOV_DEGREES, true, ARROW_FRAMING.FIT_FRACTION)
 		print("  level=%03d arrows=%03d tile_px=%.1f/%.1f/%.1f" % [level_index + 1, level.arrows.size(), size_720, size_1080, size_1440])
+
+
+func _report_projected_silhouette() -> void:
+	print("PROJECTED CUBE SILHOUETTE (eight bounds corners; width as percent of safe play-area width)")
+	for level_number in LINE_BOARD_CROP_LEVELS:
+		var level := ArrowHuntGenerator.build_level(level_number - 1)
+		for size in SIZES:
+			var metrics := ARROW_FRAMING.projected_silhouette_metrics(
+				level,
+				Vector2(size),
+				ARROW_FRAMING.default_orientation(),
+				ARROW_FRAMING.FOV_DEGREES,
+				true,
+				ARROW_FRAMING.FIT_FRACTION
+			)
+			var width_fraction := float(metrics.get("width_fraction_of_play_area", 0.0))
+			var center_y_fraction := float(metrics.get("center_y_fraction", 0.0))
+			print("  level=%02d viewport=%dx%d width=%.1f%% center_y=%.3f" % [level_number, size.x, size.y, width_fraction * 100.0, center_y_fraction])
+			if absf(width_fraction - ARROW_FRAMING.FIT_FRACTION) > 0.005:
+				_capture_failures.append("Level %d silhouette width is not 88%% of the play area at %dx%d" % [level_number, size.x, size.y])
+			if absf(center_y_fraction - ARROW_FRAMING.play_area_center_fraction()) > 0.005:
+				_capture_failures.append("Level %d silhouette is not vertically centered at %dx%d" % [level_number, size.x, size.y])
 
 
 func _capture(screen: String, size: Vector2i) -> void:
