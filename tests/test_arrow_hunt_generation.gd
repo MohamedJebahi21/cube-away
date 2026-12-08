@@ -7,6 +7,7 @@ const ARROW_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
 static func run() -> Array[String]:
 	var failures: Array[String] = []
 	print("[Arrow Hunt line generation]")
+	_test_spiral_rejection(failures)
 	_test_reverse_generation_samples(failures)
 	_test_solver_seed_bands(failures)
 	_test_deterministic_seeds(failures)
@@ -16,6 +17,28 @@ static func run() -> Array[String]:
 	_test_daily_preview_framing(failures)
 	_test_scoring_rules(failures)
 	return failures
+
+
+static func _test_spiral_rejection(failures: Array[String]) -> void:
+	var same_way_spiral: Array[Vector2i] = [
+		Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0),
+		Vector2i(2, 1), Vector2i(2, 2), Vector2i(1, 2),
+		Vector2i(0, 2), Vector2i(0, 1),
+	]
+	var head_inside_prior_bounds: Array[Vector2i] = [
+		Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0),
+		Vector2i(3, 1), Vector2i(3, 2), Vector2i(3, 3), Vector2i(2, 3), Vector2i(1, 3),
+	]
+	var bounded_two_turn_path: Array[Vector2i] = [
+		Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0),
+		Vector2i(2, 1), Vector2i(2, 2), Vector2i(1, 2),
+		Vector2i(0, 2), Vector2i(-1, 2),
+	]
+	_check(failures, ArrowHuntGenerator._has_long_same_way_turn_run(same_way_spiral), "three consecutive turns in the same direction identify a spiral")
+	_check(failures, not ArrowHuntGenerator._path_shape_is_valid(same_way_spiral), "generator rejects paths with three consecutive same-way turns")
+	_check(failures, ArrowHuntGenerator._head_ends_inside_prior_bounds(head_inside_prior_bounds), "head-in-bounds guard detects a return into earlier legs")
+	_check(failures, not ArrowHuntGenerator._path_shape_is_valid(head_inside_prior_bounds), "generator rejects a head ending inside its earlier-leg bounds")
+	_check(failures, not ArrowHuntGenerator._has_long_same_way_turn_run(bounded_two_turn_path) and ArrowHuntGenerator._path_shape_is_valid(bounded_two_turn_path), "two same-way turns remain allowed when the head ends outside earlier bounds")
 
 
 static func _test_reverse_generation_samples(failures: Array[String]) -> void:
@@ -108,7 +131,7 @@ static func _test_solver_seed_bands(failures: Array[String]) -> void:
 		_check(failures, all_solvable, "%s: all 300 generated seed samples are solver-solvable" % str(band.name))
 		if band_index > 0:
 			_check(failures, all_covered, "%s: all faces in 300 generated seeds reach at least 95%% cell coverage" % str(band.name))
-		_check(failures, all_paths_obey_shape_limits, "%s: all paths stay length 2-9 with at most three turns and no tight U/serpentine" % str(band.name))
+		_check(failures, all_paths_obey_shape_limits, "%s: paths stay length 2-9 and reject spirals, tight U-turns, and serpentine runs" % str(band.name))
 		_check(failures, all_faces_have_balanced_heads, "%s: face head directions stay within 35%% over 300 seeds, allowing integer rounding per layout" % str(band.name))
 		print("  length mix %s: short=%.1f%% medium=%.1f%% long=%.1f%%" % [str(band.name), short_fraction * 100.0, medium_fraction * 100.0, long_fraction * 100.0])
 		var length_mix_is_balanced := short_fraction >= 0.28 and short_fraction <= 0.55 \

@@ -239,6 +239,8 @@ static func _generate_tiled_face_fallback(
 	var size := bounds.size.x
 	if bounds.size.y != size or size < 4:
 		return []
+	if size == 4 or size == 5 or size >= 7:
+		return _generate_macro_face_fallback(region, rng, first_arrow_id, arrow_limit, bounds)
 	var generated: Array = []
 	var row_specs: Array[Dictionary] = []
 	var vertical_specs: Array[Dictionary] = []
@@ -248,7 +250,8 @@ static func _generate_tiled_face_fallback(
 
 	match size:
 		4:
-			vertical_specs.append({"x": left_x + 3, "y": bounds.position.y, "height": 4, "direction": Vector2i.UP})
+			vertical_specs.append({"x": left_x + 3, "y": bounds.position.y, "height": 2, "direction": Vector2i.UP})
+			vertical_specs.append({"x": left_x + 3, "y": bounds.position.y + 2, "height": 2, "direction": Vector2i.DOWN})
 		5:
 			vertical_specs.append({"x": left_x + 3, "y": bounds.position.y, "height": 4, "direction": Vector2i.UP})
 			vertical_specs.append({"x": left_x + 4, "y": bounds.position.y, "height": 4, "direction": Vector2i.UP})
@@ -345,20 +348,212 @@ static func _generate_tiled_face_fallback(
 
 	if generated.size() > arrow_limit:
 		return []
+	return _finish_fallback_paths(generated, region, rng, first_arrow_id, arrow_limit, bounds)
+
+
+static func _generate_macro_face_fallback(
+	region: ArrowFaceRegion,
+	rng: RandomNumberGenerator,
+	first_arrow_id: int,
+	arrow_limit: int,
+	bounds: Rect2i
+) -> Array:
+	var generated: Array = []
+	var origin := bounds.position
+	var size := bounds.size.x
+	match size:
+		4:
+			_add_fallback_path(generated, region.region_id, first_arrow_id, origin, [
+				Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0),
+				Vector2i(3, 1), Vector2i(3, 2), Vector2i(3, 3),
+			])
+			_add_fallback_path(generated, region.region_id, first_arrow_id, origin, [
+				Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(2, 2),
+			])
+			_add_fallback_path(generated, region.region_id, first_arrow_id, origin, [
+				Vector2i(0, 3), Vector2i(1, 3), Vector2i(2, 3),
+			])
+			_add_fallback_path(generated, region.region_id, first_arrow_id, origin, [
+				Vector2i(0, 2), Vector2i(1, 2),
+			])
+		5:
+			_add_fallback_path(generated, region.region_id, first_arrow_id, origin, [
+				Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1), Vector2i(2, 2),
+				Vector2i(2, 3), Vector2i(2, 4), Vector2i(3, 4), Vector2i(4, 4),
+			])
+			var split_column := rng.randi_range(0, 1)
+			for column in 2:
+				var chunks: Array[int] = [4]
+				if column == split_column:
+					chunks = [2, 2]
+				_add_fallback_vertical_chunks(
+					generated, region.region_id, first_arrow_id,
+					origin.x + column, origin.y + 1, chunks, Vector2i.DOWN
+				)
+			for column in 2:
+				_add_fallback_vertical(generated, region.region_id, first_arrow_id, origin.x + 3 + column, origin.y, 4, Vector2i.UP)
+		7:
+			_add_three_turn_macro(generated, region.region_id, first_arrow_id, origin)
+			_add_one_turn_macro(generated, region.region_id, first_arrow_id, origin + Vector2i(3, 0))
+			for row in 3:
+				_add_fallback_row(generated, region.region_id, first_arrow_id, origin.y + 4 + row, origin.x, [4], Vector2i.LEFT)
+			_add_two_turn_3x3_macro(generated, region.region_id, first_arrow_id, origin + Vector2i(4, 4))
+		8:
+			_add_three_turn_macro(generated, region.region_id, first_arrow_id, origin)
+			_add_one_turn_macro(generated, region.region_id, first_arrow_id, origin + Vector2i(3, 0))
+			_add_fallback_vertical(generated, region.region_id, first_arrow_id, origin.x + 7, origin.y, 4, Vector2i.UP)
+			for row in 4:
+				_add_fallback_row(generated, region.region_id, first_arrow_id, origin.y + 4 + row, origin.x, [5], Vector2i.LEFT)
+			_add_two_turn_3x3_macro(generated, region.region_id, first_arrow_id, origin + Vector2i(5, 5))
+			_add_fallback_row(generated, region.region_id, first_arrow_id, origin.y + 4, origin.x + 5, [3], Vector2i.RIGHT)
+		9:
+			_add_three_turn_macro(generated, region.region_id, first_arrow_id, origin)
+			_add_one_turn_macro(generated, region.region_id, first_arrow_id, origin + Vector2i(3, 0))
+			for column in 2:
+				_add_fallback_vertical(generated, region.region_id, first_arrow_id, origin.x + 7 + column, origin.y, 4, Vector2i.UP)
+			for column in 4:
+				var chunks: Array[int] = [5]
+				if column == 2 or column == 3:
+					chunks = [2, 3]
+				var direction := Vector2i.UP if column == 1 or column == 2 else Vector2i.DOWN
+				_add_fallback_vertical_chunks(
+					generated, region.region_id, first_arrow_id,
+					origin.x + column, origin.y + 4, chunks, direction
+				)
+			_add_two_turn_5x5_macro(generated, region.region_id, first_arrow_id, origin + Vector2i(4, 4))
+		10:
+			_generate_size_ten_straight_fallback(generated, region.region_id, first_arrow_id, origin, rng)
+		_:
+			return []
+	if generated.size() > arrow_limit:
+		return []
+	return _finish_fallback_paths(generated, region, rng, first_arrow_id, arrow_limit, bounds)
+
+
+static func _generate_size_ten_straight_fallback(
+	generated: Array,
+	region_id: int,
+	first_arrow_id: int,
+	origin: Vector2i,
+	rng: RandomNumberGenerator
+) -> void:
+	var split_columns: Array[int] = [0, 1, 2, 3]
+	_shuffle_ints(split_columns, rng)
+	var bent_start_row := rng.randi_range(0, 1)
+	var other_row := bent_start_row + 1
+	for row in 3:
+		if row == bent_start_row:
+			_add_fallback_path(generated, region_id, first_arrow_id, origin, [
+				Vector2i(0, row), Vector2i(1, row), Vector2i(2, row), Vector2i(2, row + 1),
+			])
+			_add_fallback_row(generated, region_id, first_arrow_id, origin.y + row, origin.x + 5, [2], Vector2i.RIGHT)
+		elif row == other_row:
+			_add_fallback_row(generated, region_id, first_arrow_id, origin.y + row, origin.x, [2], Vector2i.RIGHT)
+			_add_fallback_row(generated, region_id, first_arrow_id, origin.y + row, origin.x + 3, [4], Vector2i.RIGHT)
+		else:
+			_add_fallback_row(generated, region_id, first_arrow_id, origin.y + row, origin.x, [7], Vector2i.RIGHT)
+	for column in 3:
+		_add_fallback_vertical(generated, region_id, first_arrow_id, origin.x + 7 + column, origin.y, 3, Vector2i.UP)
+	for column in 4:
+		var chunks: Array[int] = [7]
+		if column == split_columns[0]:
+			chunks = [3, 4]
+		_add_fallback_vertical_chunks(
+			generated, region_id, first_arrow_id, origin.x + column, origin.y + 3, chunks, Vector2i.DOWN
+		)
+	for row in 7:
+		_add_fallback_row(generated, region_id, first_arrow_id, origin.y + 3 + row, origin.x + 4, [6], Vector2i.LEFT)
+
+
+static func _finish_fallback_paths(
+	paths: Array,
+	region: ArrowFaceRegion,
+	rng: RandomNumberGenerator,
+	first_arrow_id: int,
+	arrow_limit: int,
+	bounds: Rect2i
+) -> Array:
+	if paths.size() > arrow_limit:
+		return []
+	var size := bounds.size.x
+	var rotations := rng.randi_range(0, 3)
 	var mirror_x := rng.randi_range(0, 1) == 1
 	var mirror_y := rng.randi_range(0, 1) == 1
-	for line_value in generated:
+	for line_value in paths:
 		var line_arrow: Variant = line_value
 		var reflected: Array[Vector2i] = []
 		for cell in line_arrow.cells:
 			var local: Vector2i = cell - bounds.position
+			for _turn in rotations:
+				local = Vector2i(size - 1 - local.y, local.x)
 			if mirror_x:
 				local.x = size - 1 - local.x
 			if mirror_y:
 				local.y = size - 1 - local.y
 			reflected.append(bounds.position + local)
 		line_arrow.cells = reflected
-	return _order_fallback_paths_for_reverse_solution(generated, region, first_arrow_id)
+	return _order_fallback_paths_for_reverse_solution(paths, region, first_arrow_id)
+
+
+static func _add_one_turn_macro(generated: Array, region_id: int, first_arrow_id: int, origin: Vector2i) -> void:
+	_add_fallback_path(generated, region_id, first_arrow_id, origin, [
+		Vector2i(0, 3), Vector2i(0, 2), Vector2i(0, 1), Vector2i(0, 0),
+		Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0),
+	])
+	_add_fallback_path(generated, region_id, first_arrow_id, origin, [
+		Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(3, 2),
+	])
+	_add_fallback_path(generated, region_id, first_arrow_id, origin, [
+		Vector2i(1, 3), Vector2i(2, 3), Vector2i(3, 3),
+	])
+	_add_fallback_path(generated, region_id, first_arrow_id, origin, [Vector2i(1, 2), Vector2i(2, 2)])
+
+
+static func _add_two_turn_3x3_macro(generated: Array, region_id: int, first_arrow_id: int, origin: Vector2i) -> void:
+	_add_fallback_path(generated, region_id, first_arrow_id, origin, [
+		Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 2),
+	])
+	_add_fallback_path(generated, region_id, first_arrow_id, origin, [Vector2i(0, 1), Vector2i(0, 2)])
+	_add_fallback_path(generated, region_id, first_arrow_id, origin, [Vector2i(2, 0), Vector2i(2, 1)])
+
+
+static func _add_two_turn_5x5_macro(generated: Array, region_id: int, first_arrow_id: int, origin: Vector2i) -> void:
+	_add_fallback_path(generated, region_id, first_arrow_id, origin, [
+		Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1), Vector2i(2, 2),
+		Vector2i(2, 3), Vector2i(2, 4), Vector2i(3, 4), Vector2i(4, 4),
+	])
+	_add_fallback_vertical(generated, region_id, first_arrow_id, origin.x, origin.y + 1, 4, Vector2i.DOWN)
+	_add_fallback_vertical(generated, region_id, first_arrow_id, origin.x + 1, origin.y + 1, 4, Vector2i.DOWN)
+	_add_fallback_vertical(generated, region_id, first_arrow_id, origin.x + 3, origin.y, 4, Vector2i.UP)
+	_add_fallback_vertical(generated, region_id, first_arrow_id, origin.x + 4, origin.y, 4, Vector2i.UP)
+
+
+static func _add_fallback_vertical_chunks(
+	generated: Array,
+	region_id: int,
+	first_arrow_id: int,
+	x: int,
+	y: int,
+	chunks: Array[int],
+	direction: Vector2i
+) -> void:
+	if direction == Vector2i.DOWN:
+		var cursor := y
+		for length in chunks:
+			var path: Array[Vector2i] = []
+			for step in length:
+				path.append(Vector2i(x, cursor + step))
+			generated.append(LINE_ARROW_SCRIPT.new(first_arrow_id + generated.size(), region_id, path))
+			cursor += length
+		return
+	var total_height := 0
+	for length in chunks:
+		total_height += length
+	var cursor := y + total_height
+	for chunk_index in range(chunks.size() - 1, -1, -1):
+		var length := chunks[chunk_index]
+		cursor -= length
+		_add_fallback_vertical(generated, region_id, first_arrow_id, x, cursor, length, Vector2i.UP)
 
 
 ## A path must be placed before any line occupying its head ray. Topologically
@@ -422,31 +617,35 @@ static func _fallback_ray_intersects_path(source: Variant, blocker: Variant, reg
 
 static func _add_three_turn_macro(generated: Array, region_id: int, first_arrow_id: int, origin: Vector2i) -> void:
 	var long_path: Array[Vector2i] = [
-		Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1), Vector2i(2, 2),
-		Vector2i(2, 3), Vector2i(1, 3), Vector2i(0, 3), Vector2i(0, 2),
+		Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1),
+		Vector2i(2, 2), Vector2i(1, 2), Vector2i(0, 2), Vector2i(0, 3),
 	]
-	var short_path: Array[Vector2i] = [Vector2i(1, 2), Vector2i(1, 1), Vector2i(0, 1)]
+	var short_path_a: Array[Vector2i] = [Vector2i(1, 1), Vector2i(0, 1)]
+	var short_path_b: Array[Vector2i] = [Vector2i(2, 3), Vector2i(1, 3)]
 	_add_fallback_path(generated, region_id, first_arrow_id, origin, long_path)
-	_add_fallback_path(generated, region_id, first_arrow_id, origin, short_path)
+	_add_fallback_path(generated, region_id, first_arrow_id, origin, short_path_a)
+	_add_fallback_path(generated, region_id, first_arrow_id, origin, short_path_b)
 
 
 static func _add_two_turn_macro(generated: Array, region_id: int, first_arrow_id: int, origin: Vector2i, size: int) -> void:
 	if size == 7:
 		var long_path_7: Array[Vector2i] = [
-			Vector2i(3, 0), Vector2i(2, 0), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1),
-			Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2),
+			Vector2i(2, 0), Vector2i(3, 0), Vector2i(3, 1), Vector2i(3, 2),
+			Vector2i(2, 2), Vector2i(1, 2), Vector2i(0, 2),
 		]
-		var short_path_7: Array[Vector2i] = [Vector2i(3, 1), Vector2i(2, 1), Vector2i(1, 1)]
-		_add_fallback_path(generated, region_id, first_arrow_id, origin, short_path_7)
+		var medium_path_7: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1)]
+		var short_path_7: Array[Vector2i] = [Vector2i(0, 1), Vector2i(0, 2)]
 		_add_fallback_path(generated, region_id, first_arrow_id, origin, long_path_7)
+		_add_fallback_path(generated, region_id, first_arrow_id, origin, medium_path_7)
+		_add_fallback_path(generated, region_id, first_arrow_id, origin, short_path_7)
 		return
 	var long_path: Array[Vector2i] = [
-		Vector2i(2, 0), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2),
-		Vector2i(1, 2), Vector2i(2, 2),
+		Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1), Vector2i(2, 2),
+		Vector2i(1, 2), Vector2i(0, 2),
 	]
-	var short_path: Array[Vector2i] = [Vector2i(2, 1), Vector2i(1, 1)]
-	_add_fallback_path(generated, region_id, first_arrow_id, origin, short_path)
+	var short_path: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]
 	_add_fallback_path(generated, region_id, first_arrow_id, origin, long_path)
+	_add_fallback_path(generated, region_id, first_arrow_id, origin, short_path)
 
 
 static func _add_fallback_path(generated: Array, region_id: int, first_arrow_id: int, origin: Vector2i, offsets: Array[Vector2i]) -> void:
@@ -776,7 +975,11 @@ static func _occupy_path(path: Array[Vector2i], occupied: Dictionary) -> int:
 static func _path_shape_is_valid(path: Array[Vector2i]) -> bool:
 	if path.size() < LINE_MIN_LENGTH or path.size() > LINE_MAX_LENGTH:
 		return false
-	if _path_turn_count(path) > 3 or _has_tight_u_turn(path) or _has_serpentine_parallel_legs(path):
+	if _path_turn_count(path) > 3 \
+		or _has_long_same_way_turn_run(path) \
+		or _head_ends_inside_prior_bounds(path) \
+		or _has_tight_u_turn(path) \
+		or _has_serpentine_parallel_legs(path):
 		return false
 	return true
 
@@ -808,6 +1011,38 @@ static func _path_runs(path: Array[Vector2i]) -> Array[Dictionary]:
 			previous_step = step
 	runs.append({"start": run_start, "end": Vector2(path.back()), "direction": previous_step})
 	return runs
+
+
+static func _has_long_same_way_turn_run(path: Array[Vector2i]) -> bool:
+	var previous_turn := 0
+	var consecutive_same_way_turns := 0
+	for index in range(2, path.size()):
+		var previous_step := path[index - 1] - path[index - 2]
+		var current_step := path[index] - path[index - 1]
+		var cross := previous_step.x * current_step.y - previous_step.y * current_step.x
+		if cross == 0:
+			continue
+		if cross == previous_turn:
+			consecutive_same_way_turns += 1
+		else:
+			previous_turn = cross
+			consecutive_same_way_turns = 1
+		if consecutive_same_way_turns > 2:
+			return true
+	return false
+
+
+static func _head_ends_inside_prior_bounds(path: Array[Vector2i]) -> bool:
+	if path.size() < 3:
+		return false
+	var minimum: Vector2i = path[0]
+	var maximum: Vector2i = path[0]
+	for index in range(path.size() - 1):
+		var cell: Vector2i = path[index]
+		minimum = Vector2i(mini(minimum.x, cell.x), mini(minimum.y, cell.y))
+		maximum = Vector2i(maxi(maximum.x, cell.x), maxi(maximum.y, cell.y))
+	var head: Vector2i = path.back()
+	return head.x >= minimum.x and head.x <= maximum.x and head.y >= minimum.y and head.y <= maximum.y
 
 
 static func _has_tight_u_turn(path: Array[Vector2i]) -> bool:
