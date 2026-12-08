@@ -32,7 +32,6 @@ var _is_daily_run := false
 var _daily_date_key := ""
 var _unlocked_level := 0
 var _move_count := 0
-var _move_limit := 0
 var _zen_mode := true
 var _total_stars := 0
 var _selected_skin := 0
@@ -281,7 +280,6 @@ func _load_level(resume_state: Dictionary = {}) -> void:
 	_assist_removal_in_progress = false
 	_level = GENERATOR_SCRIPT.build_daily_level(_daily_date_key) if _is_daily_run else GENERATOR_SCRIPT.build_level(_level_index)
 	_move_count = int(resume_state.get("move_count", 0))
-	_move_limit = SCORING_SCRIPT.move_limit(_level.arrows.size(), _level_index)
 	var validation := _level.validate()
 	if not validation.is_empty():
 		for issue in validation: push_error("Arrow Hunt content: %s" % issue)
@@ -291,17 +289,15 @@ func _load_level(resume_state: Dictionary = {}) -> void:
 		push_warning("Ignored an Arrow Hunt run snapshot that does not match its generated level.")
 		SaveManager.clear_arrow_hunt_run()
 		_move_count = 0
-	if not _zen_mode and _move_count > _move_limit:
-		_move_count = 0
-		_grid = GRID_SCRIPT.new(_level) as ArrowHuntGrid
-		SaveManager.clear_arrow_hunt_run()
 	_renderer.setup(_level, _grid)
 	_renderer.set_skin(_selected_skin)
 	_fit_camera_to_play_area()
-	get_viewport().size_changed.connect(_on_viewport_size_changed)
+	var viewport := get_viewport()
+	if not viewport.size_changed.is_connected(_on_viewport_size_changed):
+		viewport.size_changed.connect(_on_viewport_size_changed)
 	set_process(false)
 	var blocked_taps := _blocked_tap_count()
-	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit, _is_daily_run, _daily_date_key, _level.shape.display_name, blocked_taps)
+	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _is_daily_run, _daily_date_key, _level.shape.display_name, blocked_taps)
 	_hud.set_assist_clear_enabled(HOME_MENU_SCRIPT.is_assist_remove_arrow_enabled())
 	_hud.set_style_progress(_total_stars, _selected_skin)
 	_maybe_show_arrow_type_intro()
@@ -380,7 +376,7 @@ func _try_remove(arrow_id: int) -> void:
 			_persist_current_run()
 		var blocked_taps := _blocked_tap_count()
 		_out_of_stars_pending = SCORING_SCRIPT.is_out_of_challenge_stars(blocked_taps, _grid.remaining_count(), _zen_mode)
-		_hud.set_remaining(_grid.remaining_count(), _level.arrow_count(), _move_count, _move_limit, blocked_taps)
+		_hud.set_remaining(_grid.remaining_count(), _level.arrow_count(), _move_count, blocked_taps)
 		return
 	if int(outcome.result) != ArrowHuntGrid.RemovalResult.REMOVED:
 		return
@@ -412,7 +408,7 @@ func _try_remove(arrow_id: int) -> void:
 	tween.tween_callback(_finish_free_line_animation.bind(flight, arrow_id, bool(outcome.completed)))
 	_audio.play_remove(_combo.register_removal(Time.get_ticks_msec()))
 	var remaining := _grid.remaining_count()
-	_hud.set_remaining(remaining, _level.arrow_count(), _move_count, _move_limit, _blocked_tap_count())
+	_hud.set_remaining(remaining, _level.arrow_count(), _move_count, _blocked_tap_count())
 
 
 func _finish_free_line_animation(flight: MeshInstance3D, arrow_id: int, completed: bool) -> void:
@@ -432,10 +428,9 @@ func _finish_free_line_animation(flight: MeshInstance3D, arrow_id: int, complete
 
 func _complete_level() -> void:
 	SaveManager.clear_arrow_hunt_run()
-	# Zen has no move limit, so it certifies completion only. Awarding three
-	# stars there would unlock every skin without ever playing Challenge mode.
+	# Zen certifies completion with one star; Challenge rewards reflect mistakes left.
 	var blocked_taps := _blocked_tap_count()
-	var awarded_stars := SCORING_SCRIPT.stars_for_completion(_level.arrows.size(), _move_count, _zen_mode, blocked_taps, _move_limit, _assist_used)
+	var awarded_stars := SCORING_SCRIPT.stars_for_completion(_level.arrows.size(), _move_count, _zen_mode, blocked_taps, _assist_used)
 	var daily_streak := 0
 	var new_best := false
 	var gained_stars := 0
@@ -449,7 +444,7 @@ func _complete_level() -> void:
 		gained_stars = maxi(0, _total_stars - previous_total_stars)
 		_unlocked_level = maxi(_unlocked_level, _level_index + 1)
 		SaveManager.save_arrow_hunt_progress(_unlocked_level)
-	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _move_limit, _is_daily_run, _daily_date_key, _level.shape.display_name, _blocked_tap_count())
+	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _is_daily_run, _daily_date_key, _level.shape.display_name, _blocked_tap_count())
 	_hud.set_completion(awarded_stars, _total_stars, _zen_mode, _is_daily_run, daily_streak, _move_count, gained_stars, new_best)
 	_hud.set_style_progress(_total_stars, _selected_skin)
 	_audio.play_complete()

@@ -177,12 +177,13 @@ func _check_arrow_hunt_overlays(scene_root: Node, size: Vector2i) -> void:
 		return
 	var assist_clear := hud.get("_assist_clear_action") as Control
 	var bottom_actions := hud.get("_bottom_actions") as HBoxContainer
+	var hud_root := hud.get_node_or_null("SoftToyArrowHuntHUD") as Control
 	hud.call("set_assist_clear_enabled", false)
-	_check(assist_clear != null and not assist_clear.visible and assist_clear.get_parent() == null and bottom_actions != null and bottom_actions.get_child_count() == 2, "disabled Arrow Hunt assist leaves no empty action slot")
+	_check(assist_clear != null and not assist_clear.visible and assist_clear.get_parent() == hud_root and bottom_actions != null and bottom_actions.get_child_count() == 2, "disabled Arrow Hunt assist is retained outside the action row without an empty slot")
 	hud.call("set_assist_clear_enabled", true)
 	_check(assist_clear != null and assist_clear.visible and assist_clear.get_parent() == bottom_actions and bottom_actions.get_child_count() == 3, "Arrow Hunt free-arrow assist joins the action row when enabled")
 	hud.call("set_assist_clear_enabled", false)
-	_check(assist_clear != null and assist_clear.get_parent() == null and bottom_actions != null and bottom_actions.get_child_count() == 2, "disabling Arrow Hunt assist removes its action slot again")
+	_check(assist_clear != null and assist_clear.get_parent() == hud_root and bottom_actions != null and bottom_actions.get_child_count() == 2, "disabling Arrow Hunt assist restores the empty-slot-free action row")
 	if size == Vector2i(720, 1280):
 		var pause_button := hud.get_node_or_null("SoftToyArrowHuntHUD/PauseButton") as Button
 		var hint_column := bottom_actions.get_node_or_null("HINTAction") as VBoxContainer if bottom_actions != null else null
@@ -214,7 +215,7 @@ func _check_arrow_hunt_overlays(scene_root: Node, size: Vector2i) -> void:
 	_check_overlay_card_sizes("pause", size, pause_panel, false)
 	_check_buttons("Arrow Hunt pause", size, scene_root)
 	hud.call("handle_back_action")
-	hud.call("set_mode_state", false, 12, 18, 3)
+	hud.call("set_mode_state", false, 12, 3)
 	hud.call("set_failed", 3, 20)
 	for _frame in 4:
 		await process_frame
@@ -226,12 +227,12 @@ func _check_arrow_hunt_overlays(scene_root: Node, size: Vector2i) -> void:
 	var zen_caption := fail_panel.find_child("FinishZenCaption", true, false) as Label if fail_panel != null else null
 	var scale := clampf(minf(float(size.x) / 720.0, float(size.y) / 1280.0), 0.65, 2.0)
 	var retry_zen_gap := finish_zen_button.global_position.y - retry_button.global_position.y - retry_button.size.y if retry_button != null and finish_zen_button != null else -1.0
-	_check(absf(retry_zen_gap - 16.0 * scale) <= 1.0, "out-of-moves buttons have a 16 px gap at %dx%d" % [size.x, size.y])
+	_check(absf(retry_zen_gap - 16.0 * scale) <= 1.0, "out-of-stars buttons have a 16 px gap at %dx%d" % [size.x, size.y])
 	_check(zen_caption != null and zen_caption.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER, "Finish in Zen caption is centered")
 	_check_buttons("Arrow Hunt failure", size, scene_root)
 	hud.call("handle_back_action")
 	hud.call("set_completion", 2, 12, false, false, 0, 15, 2, true)
-	hud.call("set_level", 26, 52, 0, 27, false, 15, 18, false, "", "Pyramid")
+	hud.call("set_level", 26, 52, 0, 27, false, 53, false, "", "Pyramid", 1)
 	for _frame in 4:
 		await process_frame
 	var complete_panel := hud.get("_complete_panel") as Control
