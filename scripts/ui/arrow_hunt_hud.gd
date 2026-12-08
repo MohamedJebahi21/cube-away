@@ -131,15 +131,14 @@ var _zen_mode := true
 var _total_stars := 0
 var _selected_skin := 0
 var _arrows_total := 0
-var _move_limit := 0
 var _shape_name := ""
 
 
-static func move_counter_text(zen_mode: bool, move_count: int, move_limit: int, blocked_taps: int = 0) -> String:
+static func move_counter_text(zen_mode: bool, move_count: int, blocked_taps: int = 0) -> String:
 	return "%d moves" % maxi(0, move_count) if zen_mode else challenge_stars_text(blocked_taps)
 
 
-static func move_counter_accessibility_description(zen_mode: bool, move_count: int, move_limit: int, blocked_taps: int = 0) -> String:
+static func move_counter_accessibility_description(zen_mode: bool, move_count: int, blocked_taps: int = 0) -> String:
 	return "Moves used: %d" % maxi(0, move_count) if zen_mode else challenge_stars_accessibility_description(blocked_taps)
 
 
@@ -166,7 +165,7 @@ func _ready() -> void:
 	_apply_responsive_layout()
 
 
-func set_level(level_index: int, total: int, remaining: int, unlocked_level: int, zen_mode: bool = true, move_count: int = 0, move_limit: int = 0, daily: bool = false, date_key: String = "", shape_name: String = "", blocked_taps: int = 0) -> void:
+func set_level(level_index: int, total: int, remaining: int, unlocked_level: int, zen_mode: bool = true, move_count: int = 0, daily: bool = false, date_key: String = "", shape_name: String = "", blocked_taps: int = 0) -> void:
 	_unlocked_level = unlocked_level
 	_is_daily = daily
 	_arrows_total = total
@@ -177,8 +176,8 @@ func set_level(level_index: int, total: int, remaining: int, unlocked_level: int
 	if _complete_overlay != null: _complete_overlay.visible = remaining <= 0
 	_next_button.visible = not daily and level_index + 1 <= unlocked_level
 	_daily_share_button.visible = daily and remaining <= 0
-	set_mode_state(zen_mode, move_count, move_limit, blocked_taps)
-	set_remaining(remaining, total, move_count, move_limit, blocked_taps)
+	set_mode_state(zen_mode, move_count, blocked_taps)
+	set_remaining(remaining, total, move_count, blocked_taps)
 	_complete_overlay.visible = remaining <= 0
 	_fail_overlay.visible = false
 	if _tutorial_overlay != null and _tutorial_overlay.visible:
@@ -186,22 +185,21 @@ func set_level(level_index: int, total: int, remaining: int, unlocked_level: int
 	_schedule_overlay_panel_layout()
 
 
-func set_remaining(remaining: int, total: int, move_count: int = 0, move_limit: int = 0, blocked_taps: int = 0) -> void:
+func set_remaining(remaining: int, total: int, move_count: int = 0, blocked_taps: int = 0) -> void:
 	var removed := clampi(total - remaining, 0, maxi(0, total))
 	_count_label.text = "%d / %d" % [removed, total]
 	_progress_bar.max_value = maxi(1, total)
 	_progress_bar.value = removed
-	set_mode_state(_zen_mode, move_count, move_limit, blocked_taps)
+	set_mode_state(_zen_mode, move_count, blocked_taps)
 
 
-func set_mode_state(zen_mode: bool, move_count: int, move_limit: int, blocked_taps: int = 0) -> void:
+func set_mode_state(zen_mode: bool, move_count: int, blocked_taps: int = 0) -> void:
 	_zen_mode = zen_mode
-	_move_limit = move_limit
 	if _move_label != null:
-		_move_label.text = move_counter_text(zen_mode, move_count, move_limit, blocked_taps)
+		_move_label.text = move_counter_text(zen_mode, move_count, blocked_taps)
 		_move_label.tooltip_text = "Moves used" if zen_mode else "Challenge mistake stars"
 		_move_label.accessibility_name = "Move counter" if zen_mode else "Challenge mistake stars"
-		_move_label.accessibility_description = move_counter_accessibility_description(zen_mode, move_count, move_limit, blocked_taps)
+		_move_label.accessibility_description = move_counter_accessibility_description(zen_mode, move_count, blocked_taps)
 
 
 func set_failed(blocked_taps: int, remaining: int = -1) -> void:
@@ -233,7 +231,7 @@ func set_failed(blocked_taps: int, remaining: int = -1) -> void:
 
 func continue_in_zen(move_count: int) -> void:
 	_fail_overlay.visible = false
-	set_mode_state(true, move_count, _move_limit)
+	set_mode_state(true, move_count)
 
 
 func set_pause_audio_state(sound_enabled: bool, haptics_enabled: bool) -> void:
@@ -250,6 +248,9 @@ func set_assist_clear_enabled(enabled: bool) -> void:
 		return
 	if enabled:
 		if _assist_clear_action.get_parent() != _bottom_actions:
+			var current_parent := _assist_clear_action.get_parent()
+			if current_parent != null:
+				current_parent.remove_child(_assist_clear_action)
 			_bottom_actions.add_child(_assist_clear_action)
 			_bottom_actions.move_child(_assist_clear_action, 0)
 		_assist_clear_action.visible = true
@@ -257,6 +258,9 @@ func set_assist_clear_enabled(enabled: bool) -> void:
 	_assist_clear_action.visible = false
 	if _assist_clear_action.get_parent() == _bottom_actions:
 		_bottom_actions.remove_child(_assist_clear_action)
+	var hud_root := get_node_or_null("SoftToyArrowHuntHUD") as Control
+	if _assist_clear_action.get_parent() == null and hud_root != null:
+		hud_root.add_child(_assist_clear_action)
 
 
 func show_pause() -> void:
@@ -1088,13 +1092,15 @@ func _apply_responsive_layout() -> void:
 
 
 func _schedule_overlay_panel_layout() -> void:
-	call_deferred("_layout_overlay_panels_after_frame")
+	var callback := Callable(self, "_layout_overlay_panels_after_frame")
+	if not get_tree().process_frame.is_connected(callback):
+		get_tree().process_frame.connect(callback, CONNECT_ONE_SHOT)
 
 
 func _layout_overlay_panels_after_frame() -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_layout_overlay_panels()
+	var callback := Callable(self, "_layout_overlay_panels")
+	if not get_tree().process_frame.is_connected(callback):
+		get_tree().process_frame.connect(callback, CONNECT_ONE_SHOT)
 
 
 func _layout_overlay_panels() -> void:

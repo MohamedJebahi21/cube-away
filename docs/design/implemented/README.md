@@ -9,14 +9,18 @@ The current capture set contains 39 full-screen images and four 720 × 720
 line-arrow board crops.
 
 This pass regenerated all 39 full-screen captures and four board crops after the
-line-arrow polish. The crops show the 0.90-cell triangular heads, 0.30-cell
+line-arrow polish and Challenge scoring update. The failure card now represents
+the third blocked tap with 0/3 mistake stars left; the completion card shows the
+two-star reward after one blocked tap. Challenge rewards 3/2/1 stars for 0/1/2
+blocked taps, while Assist gives 0 and Zen gives 1. The crops show the
+0.90-cell triangular heads, 0.30-cell
 strokes, 0.12-cell turn joins, and 0.12-cell face-edge inset. The cube uses an
 opaque white material at roughness 0.90 with stable white top and soft-gray side
 colors. The default/reset view fits the projected eight-corner cube silhouette
 to 88.0% of the safe play-area width and centers it at 0.512 of viewport height.
 The daily preview sits in a rounded card, fills about 85% of its preview area, and shares a
 width with the elbow summary card; its played total is shown as a stat. The HUD
-omits the hidden Assist slot, keeps Reset on one line, and spaces the out-of-moves
+omits the hidden Assist slot, keeps Reset on one line, and spaces the out-of-stars
 choices by 16 px with a centered caption. Home icon buttons and HUD round
 controls share the 104 px size, 34 px icons, and 22 px labels. The capture
 harness reports silhouette width and center for levels 1, 12, 27, and 36 at all
@@ -44,8 +48,7 @@ The harness uses an isolated save fixture: Arrow Hunt level 27 and Classic
 level 58 are unlocked, while recorded stars and daily history remain at their
 fresh-profile values. Pause, completion, failure, and tutorial overlays are
 opened through the live HUD for display. The failure view is a synthetic HUD
-preview; normal blocked taps are separately exercised by the Challenge rules
-test to reach the out-of-moves condition.
+preview; the failure capture shows the card opened after the third blocked tap.
 
 The same harness also captures 720 × 720 board crops for line-arrow levels 1,
 12, 27, and 36 after rendering the three full-screen sizes. These isolate the
@@ -69,7 +72,7 @@ is added.
 | Game | [PNG](game-720x1280.png) | [PNG](game-1080x2400.png) | [PNG](game-1440x3200.png) |
 | Pause | [PNG](pause-720x1280.png) | [PNG](pause-1080x2400.png) | [PNG](pause-1440x3200.png) |
 | Level complete | [PNG](complete-720x1280.png) | [PNG](complete-1080x2400.png) | [PNG](complete-1440x3200.png) |
-| Failure overlay preview (older out-of-moves capture) | [PNG](fail-720x1280.png) | [PNG](fail-1080x2400.png) | [PNG](fail-1440x3200.png) |
+| Out of stars · third blocked tap (0/3 mistake stars left) | [PNG](fail-720x1280.png) | [PNG](fail-1080x2400.png) | [PNG](fail-1440x3200.png) |
 | Tutorial | [PNG](tutorial-720x1280.png) | [PNG](tutorial-1080x2400.png) | [PNG](tutorial-1440x3200.png) |
 | Level map | [PNG](level-map-720x1280.png) | [PNG](level-map-1080x2400.png) | [PNG](level-map-1440x3200.png) |
 | Daily puzzle | [PNG](daily-720x1280.png) | [PNG](daily-1080x2400.png) | [PNG](daily-1440x3200.png) |

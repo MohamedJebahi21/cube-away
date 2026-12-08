@@ -255,7 +255,9 @@ func _create_board_preview(level: ArrowHuntLevel, height: float) -> Control:
 	container.name = "DailyBoardPreview"
 	container.custom_minimum_size = Vector2(0.0, height * _ui_scale())
 	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	container.stretch = true
+	# `_fit_daily_preview()` sizes the viewport to this card's actual aspect.
+	# Stretching prevents that resize and emits a Godot warning.
+	container.stretch = false
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	container.clip_contents = true
 	var viewport := SubViewport.new()
