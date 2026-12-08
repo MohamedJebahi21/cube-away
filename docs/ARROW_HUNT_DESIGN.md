@@ -54,6 +54,8 @@
 
 > **Reference asset correction (2026-12-08):** The generated study was removed because it was not the supplied reference. The real `docs/design/reference/cubeaway-frames.png` is still pending; until it is provided, the capture README lists the four board crops with a pending-reference marker rather than presenting an invented comparison.
 
+> **Capture refresh (2026-12-08):** The windowed harness regenerated 39 full-screen screenshots at 720×1280, 1080×2400, and 1440×3200, plus square board crops for levels 1, 12, 27, and 36. It reports an eight-corner silhouette width of 88.0% of the safe play area and vertical center of 0.512 at every checked size. The harness exited successfully with SubViewport resize and renderer/text shutdown leak diagnostics; these are desktop artifacts, not Android-device evidence.
+
 ---
 
 ## Vue d'ensemble et Objectif

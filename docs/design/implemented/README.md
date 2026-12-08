@@ -1,6 +1,6 @@
 # Exit Vector implemented UI captures
 
-Generated from the current Godot 4.7.2 source on 2026-12-07 with
+Generated from the current Godot 4.7.2 source on 2026-12-08 with
 `tests/capture_layouts.gd`. The desktop Vulkan screenshots cover 13 screens at
 three portrait sizes. They are visual review artifacts, not Android device
 captures or release evidence.
@@ -8,21 +8,24 @@ captures or release evidence.
 The current capture set contains 39 full-screen images and four 720 × 720
 line-arrow board crops.
 
-This pass refreshes all 39 captures after the line-arrow polish. The board crops
-show the 0.90-cell triangular heads, 0.30-cell strokes, and 0.12-cell face-edge
-inset. The cube uses an opaque white material at roughness 0.90 with stable white
-top and soft-gray side colors, and the default/reset view fits 88% of the safe play area. The daily
-preview sits in a rounded card, fills about 85% of its preview area, and shares a
+This pass regenerated all 39 full-screen captures and four board crops after the
+line-arrow polish. The crops show the 0.90-cell triangular heads, 0.30-cell
+strokes, 0.12-cell turn joins, and 0.12-cell face-edge inset. The cube uses an
+opaque white material at roughness 0.90 with stable white top and soft-gray side
+colors. The default/reset view fits the projected eight-corner cube silhouette
+to 88.0% of the safe play-area width and centers it at 0.512 of viewport height.
+The daily preview sits in a rounded card, fills about 85% of its preview area, and shares a
 width with the elbow summary card; its played total is shown as a stat. The HUD
 omits the hidden Assist slot, keeps Reset on one line, and spaces the out-of-moves
 choices by 16 px with a centered caption. Home icon buttons and HUD round
 controls share the 104 px size, 34 px icons, and 22 px labels. The capture
-harness reports projected grid-cell size as a diagnostic; after line arrows
-introduced 8×8–10×10 faces, the smallest measured cell is 37.6 px at 720 × 1280
-(levels 61+), 56.4 px at 1080 × 2400, and 75.2 px at 1440 × 3200. Level 1's
-projected cell is 96.7 px at 720 × 1280. The high-level cell measurements do not
-establish finger-target size; body-wide picking and physical phone checks remain
-pending.
+harness reports silhouette width and center for levels 1, 12, 27, and 36 at all
+three reference sizes; each measures 88.0% width and 0.512 vertical center. Its
+projected grid-cell diagnostic measures 39.4 px at 720 × 1280, 59.1 px at
+1080 × 2400, and 78.8 px at 1440 × 3200 for levels 61+; level 1 measures
+101.4/152.2/202.9 px, and levels 27 and 36 measure 49.5/74.2/99.0 px. These
+cell measurements do not establish finger-target size; body-wide picking and
+physical phone checks remain pending.
 
 Changes shown in this refresh:
 
@@ -32,7 +35,10 @@ Changes shown in this refresh:
   faces reach at least 95% coverage and remain reverse-order solvable.
 - The cube keeps an opaque white material and 0.90 roughness. Its top face is
   white and its sides use `#E9EDF2` so they remain distinct from the pale-blue
-  sky across mobile rendering paths; framing is now 88% of the safe play area.
+  sky across mobile rendering paths; the projected eight-corner silhouette is
+  fitted to 88% of safe play-area width and vertically centered.
+- Turns use 0.12-cell joins. The capture harness reports 88.0% silhouette width
+  and 0.512 viewport-height center for all four crop levels at all three sizes.
 
 The harness uses an isolated save fixture: Arrow Hunt level 27 and Classic
 level 58 are unlocked, while recorded stars and daily history remain at their
@@ -44,7 +50,7 @@ test to reach the out-of-moves condition.
 The same harness also captures 720 × 720 board crops for line-arrow levels 1,
 12, 27, and 36 after rendering the three full-screen sizes. These isolate the
 board between the HUD and bottom actions for path and grid inspection. The
-The supplied `docs/design/reference/cubeaway-frames.png` reference is still pending.
+supplied `docs/design/reference/cubeaway-frames.png` reference is still pending.
 The generated study image has been removed and is not used as a visual reference.
 The crop column remains ready for side-by-side comparison when the real reference
 is added.
