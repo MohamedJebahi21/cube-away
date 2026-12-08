@@ -169,8 +169,15 @@ func _test_four_direction_arrow_vectors_across_supported_views() -> void:
 	var horizontal_dirs: Array[Directions.Dir] = [
 		Directions.Dir.PX, Directions.Dir.NX, Directions.Dir.PZ, Directions.Dir.NZ,
 	]
+	# The Classic glyph mesh points along local +X. CubeView's glyph basis maps
+	# that axis to face-local +Z before the face basis maps it to the exit ray.
+	var glyph_local_forward := Basis(
+		Vector3(0.0, 0.0, 1.0),
+		Vector3(1.0, 0.0, 0.0),
+		Vector3(0.0, 1.0, 0.0)
+	) * Vector3.RIGHT
 	for direction in horizontal_dirs:
-		var arrow_world := Directions.arrow_face_basis(Directions.Dir.PY, direction) * Vector3.FORWARD
+		var arrow_world := Directions.arrow_face_basis(Directions.Dir.PY, direction) * glyph_local_forward
 		var exit_world := Vector3(Directions.vector(direction))
 		_check(arrow_world.is_equal_approx(exit_world), "%s arrow points along its rule exit vector" % Directions.name_of(direction))
 		for camera_yaw in [-PI, -PI * 0.5, 0.0, PI * 0.5]:

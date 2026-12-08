@@ -194,9 +194,9 @@ func _probe_blocked_feedback_underneath() -> void:
 	_check(
 		view._body_material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
 			and is_zero_approx(view._body_material.metallic)
-			and is_equal_approx(view._body_material.roughness, 1.0)
+			and is_equal_approx(view._body_material.roughness, 0.9)
 			and view._body_material.specular_mode == BaseMaterial3D.SPECULAR_SCHLICK_GGX,
-		"body material stays opaque, matte and non-metallic during blocked feedback"
+		"body material keeps the opaque, matte Soft Toy finish during blocked feedback"
 	)
 	_check(blocker_view.position.is_equal_approx(blocker_position), "blocking cube stays stationary")
 	await create_timer(CubeView.BLOCKED_HOLD_DURATION + CubeView.BLOCKED_RETURN_DURATION + 0.10).timeout
@@ -210,9 +210,9 @@ func _probe_blocked_feedback_underneath() -> void:
 	_check(
 		view._body_material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
 			and is_zero_approx(view._body_material.metallic)
-			and is_equal_approx(view._body_material.roughness, 1.0)
+			and is_equal_approx(view._body_material.roughness, 0.9)
 			and view._body_material.specular_mode == BaseMaterial3D.SPECULAR_SCHLICK_GGX,
-		"cube body material stays opaque and matte after feedback"
+		"cube body restores the opaque, matte Soft Toy finish after feedback"
 	)
 
 	rig.reset_view()
@@ -323,7 +323,8 @@ func _fire_tap(viewport_point: Vector2) -> void:
 				false,
 				"counter went %d -> %d for a single removal" % [before, _board.remaining_count()]
 			)
-		if _counter_label_text() != "%d / %d" % [_board.remaining_count(), _board.total_count()]:
+		var cleared_count := _board.total_count() - _board.remaining_count()
+		if _counter_label_text() != "%d / %d" % [cleared_count, _board.total_count()]:
 			_check(false, "HUD counter does not match the board after a removal")
 		_alive.erase(hit_cell)
 		return

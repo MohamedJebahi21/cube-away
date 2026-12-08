@@ -138,7 +138,12 @@ func _test_player_journal(main: Node3D, hud: HUD, board: Board) -> void:
 	_check(daily_play != null and hud.blocks_gameplay_input_at(daily_play.get_global_rect().get_center()), "journal daily-play control owns input")
 	_check(daily_index >= 0 and daily_index <= unlocked, "daily puzzle respects current unlock progress")
 	var share_text := PlayerRecords.daily_share_text(PlayerRecords.current_date_key(), daily_index + 1)
-	_check(share_text.contains("Daily Challenge") and share_text.contains("Level %d" % (daily_index + 1)), "daily result generates a spoiler-free share message")
+	_check(
+		share_text.contains("Daily Arrow Hunt")
+			and share_text.contains(PlayerRecords.current_date_key())
+			and not share_text.contains("direction"),
+		"daily result generates a dated, spoiler-free share message"
+	)
 	SaveManager.record_completion(daily_index, LevelCatalog.get_level(daily_index).cubes.size(), true, PlayerRecords.current_date_key())
 	hud.show_journal(daily_index, SaveManager.player_stats(), true)
 	var share_button := hud.find_child("ShareDailyResultButton", true, false) as Button
@@ -179,18 +184,17 @@ func _test_level_selector(hud: HUD) -> void:
 
 func _test_hud_input_ownership(main: Node3D, hud: HUD, board: Board) -> void:
 	await process_frame
-	var control_names: Array[String] = [
-		"LevelSelectButton", "JournalButton", "RecenterButton", "RestartButton", "HintButton", "SoundButton", "HapticsButton", "ReducedMotionButton", "AccessibilityButton",
-	]
-	var mode_button := hud.find_child("MultiFaceModeButton", true, false) as Control
-	_check(mode_button != null and hud.blocks_gameplay_input_at(mode_button.get_global_rect().get_center()), "MultiFaceModeButton region blocks board gestures")
-	for control_name in control_names:
-		var control := hud.find_child(control_name, true, false) as Control
-		if control == null:
-			_check(false, "%s exists for HUD input ownership" % control_name)
-			continue
-		var point := control.get_global_rect().get_center()
-		_check(hud.blocks_gameplay_input_at(point), "%s region blocks board gestures" % control_name)
+	var hud_root := hud.find_child("ClassicGameHUD", true, false) as Control
+	var pause_button := hud.find_child("PauseButton", true, false) as Button
+	var hint_button := hud.get_node_or_null("ClassicGameHUD/BottomActions/HintAction/ActionButton") as Button
+	var reset_button := hud.get_node_or_null("ClassicGameHUD/BottomActions/ResetAction/ActionButton") as Button
+	_check(hud_root != null and pause_button != null, "current Classic HUD header is present")
+	_check(hint_button != null, "current Classic HUD Hint action is present")
+	_check(reset_button != null, "current Classic HUD Reset action is present")
+	for control in [pause_button, hint_button, reset_button]:
+		var active_control := control as Control
+		if active_control != null:
+			_check(hud.blocks_gameplay_input_at(active_control.get_global_rect().get_center()), "%s region blocks board gestures" % active_control.name)
 
 	var pointer := main.get_node("InputController") as TapOrbitInput
 	var board_count := board.remaining_count()
@@ -199,15 +203,26 @@ func _test_hud_input_ownership(main: Node3D, hud: HUD, board: Board) -> void:
 	var tap_handler := func(_position: Vector2) -> void: tap_count[0] += 1
 	pointer.tap_requested.connect(tap_handler)
 	var orientation_before := (main.get_node("CameraRig") as OrbitCamera).get_target_orientation()
-	for control_name in control_names:
-		var control := hud.find_child(control_name, true, false) as Control
-		if control == null:
+	for control in [hint_button, reset_button, pause_button]:
+		var active_control := control as Control
+		if active_control == null:
 			continue
-		var point := control.get_global_rect().get_center()
+		var point := active_control.get_global_rect().get_center()
 		root.push_input(_touch(0, point, true), true)
 		root.push_input(_touch(0, point, false), true)
 	_check(tap_count[0] == 0, "taps on major HUD controls never emit cube taps")
 	_check((main.get_node("CameraRig") as OrbitCamera).get_target_orientation().is_equal_approx(orientation_before), "HUD touches never rotate camera")
+	_check(hud.is_pause_visible(), "Pause button opens the current Pause menu")
+	if not hud.is_pause_visible():
+		hud.show_pause()
+	var pause_control_names: Array[String] = [
+		"RestartButton", "LevelsButton", "JournalButton", "SettingsButton", "SoundButton", "HapticsButton", "ReducedMotionButton",
+	]
+	for control_name in pause_control_names:
+		var control := hud.find_child(control_name, true, false) as Control
+		_check(control != null, "%s exists in the Pause menu" % control_name)
+		if control != null:
+			_check(hud.blocks_gameplay_input_at(control.get_global_rect().get_center()), "%s region blocks board gestures" % control_name)
 	var reduced_motion_button := hud.find_child("ReducedMotionButton", true, false) as Button
 	var camera_rig := main.get_node("CameraRig") as OrbitCamera
 	if reduced_motion_button != null:
@@ -222,11 +237,16 @@ func _test_hud_input_ownership(main: Node3D, hud: HUD, board: Board) -> void:
 	if reduced_motion_button != null:
 		reduced_motion_button.emit_signal("pressed")
 	_check(not board.reduced_motion_enabled and not camera_rig.reduced_motion_enabled, "Reduce motion can be turned off again")
-	var accessibility_button := hud.find_child("AccessibilityButton", true, false) as Button
+	var accessibility_button := hud.find_child("SettingsButton", true, false) as Button
 	if accessibility_button != null:
 		accessibility_button.emit_signal("pressed")
 	var accessibility := hud.find_child("AccessibilityOptions", true, false) as Control
-	_check(accessibility != null and accessibility.visible, "accessibility options open as an input-blocking modal")
+	_check(
+		accessibility != null
+			and accessibility.visible
+			and hud.blocks_gameplay_input_at(Vector2(8.0, 8.0)),
+		"Pause menu Settings opens input-blocking accessibility options"
+	)
 	var palette_button := hud.find_child("HighContrastPaletteButton", true, false) as Button
 	var large_text_button := hud.find_child("LargeTextButton", true, false) as Button
 	var palette_cell := board.cells_in_play()[0]
@@ -250,12 +270,18 @@ func _test_hud_input_ownership(main: Node3D, hud: HUD, board: Board) -> void:
 	var accessibility_close := hud.find_child("CloseAccessibility", true, false) as Button
 	if accessibility_close != null:
 		accessibility_close.emit_signal("pressed")
+	hud.hide_pause()
 	hud.call("_apply_responsive_layout_for_size", Vector2(360, 800))
+	var bottom_actions := hud.find_child("BottomActions", true, false) as HBoxContainer
+	var level_grid := hud.find_child("LevelGrid", true, false) as GridContainer
+	var level_tabs := hud.get("_level_tabs") as GridContainer
 	_check(
-		(hud.get("_status_panel") as Control).get_parent() == hud.get("_portrait_top_column")
-			and (hud.get("_level_grid") as GridContainer).columns == 2
-			and (hud.get("_level_tabs") as GridContainer).columns == 2,
-		"portrait layout stacks controls and adapts the level selector grids"
+		hud_root != null
+			and pause_button != null and pause_button.get_parent() == hud_root
+			and bottom_actions != null and bottom_actions.get_parent() == hud_root
+			and level_grid != null and level_grid.columns == 2
+			and level_tabs != null and level_tabs.columns == 2,
+		"portrait layout keeps the HUD header and footer and adapts the level selector grids"
 	)
 	_check(
 		(hud.get("_level_select_panel") as Control).custom_minimum_size.x < 360,
@@ -268,9 +294,11 @@ func _test_hud_input_ownership(main: Node3D, hud: HUD, board: Board) -> void:
 	)
 	hud.call("_apply_responsive_layout_for_size", Vector2(1280, 720))
 	_check(
-		(hud.get("_status_panel") as Control).get_parent() == hud.get("_landscape_top_row")
-			and (hud.get("_level_grid") as GridContainer).columns == 5,
-		"landscape layout restores the wide control and level-grid arrangement"
+		hud_root != null
+			and pause_button != null and pause_button.get_parent() == hud_root
+			and bottom_actions != null and bottom_actions.get_parent() == hud_root
+			and level_grid != null and level_grid.columns == 5,
+		"landscape layout keeps the HUD header and footer and restores the wide level grid"
 	)
 	hud.show_journal(SaveManager.daily_challenge_level(int(main.get("_highest_unlocked"))), SaveManager.player_stats(), false)
 	root.push_input(_touch(0, target, true), true)
@@ -285,8 +313,8 @@ func _test_hud_input_ownership(main: Node3D, hud: HUD, board: Board) -> void:
 	pointer.tap_requested.disconnect(tap_handler)
 
 	# Test in-game hint workflow
-	var hint_btn := hud.find_child("HintButton", true, false) as Button
-	_check(hint_btn != null, "HintButton is present in HUD")
+	var hint_btn := hud.get_node_or_null("ClassicGameHUD/BottomActions/HintAction/ActionButton") as Button
+	_check(hint_btn != null, "Hint action is present in HUD")
 	hint_btn.emit_signal("pressed")
 	await process_frame
 	var free_cubes := board.get_free_cubes()
@@ -322,12 +350,10 @@ func _test_multi_face_mode_flow(main: Node3D, hud: HUD, board: Board) -> void:
 	var original_progress := SaveManager.load_progress()
 	hud.close_level_select()
 	var mode_button := hud.find_child("MultiFaceModeButton", true, false) as Button
-	_check(mode_button != null, "multi-face demo entry is present in the HUD")
-	if mode_button == null:
-		return
-	mode_button.emit_signal("pressed")
+	_check(mode_button == null, "6-SIDE demo picker stays out of the player-facing HUD")
+	hud.show_multi_face_picker()
 	await process_frame
-	_check(hud.is_multi_face_picker_visible(), "multi-face entry opens a dedicated demo picker")
+	_check(hud.is_multi_face_picker_visible(), "internal 6-SIDE demo route opens a dedicated picker")
 	_check(hud.blocks_gameplay_input_at(Vector2(640.0, 360.0)), "multi-face picker owns board input")
 	var first_demo_button := hud.find_child("MultiFaceDemo1Button", true, false) as Button
 	if first_demo_button != null:
