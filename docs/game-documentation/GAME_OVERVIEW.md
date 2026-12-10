@@ -19,7 +19,7 @@ Levels vary in shape, number of occupied cells, initial clear cubes, and depende
 - Opaque cubes use matte per-pixel lighting, one light body tone, and high-contrast top arrows.
 - The sky uses procedural orbital bands and sparse stars in one fixed cool palette shared by every level.
 - Arrow Hunt generates an endless deterministic campaign and a separate UTC-date daily puzzle. Its grid and renderer are separate from Classic Blocks.
-- Arrow Hunt has Zen and Challenge modes, best-star records, arrow-style unlocks, and mid-run resume.
+- Arrow Hunt uses three mistake stars per run, best-star records, arrow-style unlocks, and mid-run resume.
 - Classic Blocks contains 100 authored/generated levels in five chapters and has a level selector and local records.
 - Both player modes provide an alternate clear-move action. Keyboard/controller focus exists, but Android TalkBack has not been validated.
 - The camera supports a continuous 360-degree horizontal orbit, a bounded tilt from near overhead to a shallow side view, pinch zoom, and recentering. Camera roll and under-board views are not enabled through normal gestures.

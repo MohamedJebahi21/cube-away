@@ -71,7 +71,7 @@ Some data is accessed across component boundaries through underscored members in
 
 ## Current second mode and shared helpers (2026-12-03)
 
-Arrow Hunt runs through `ArrowHuntMode`, not `GameManager`. Its content path is `ArrowHuntGenerator` → `ArrowHuntLevel`/`ArrowHuntShape` → `ArrowHuntGrid`; `ArrowHuntGrid` is the rules authority. `ArrowHuntPicking` resolves the visual selection, `ArrowHuntRenderer` batches repeated board/arrow geometry, and `ArrowHuntHUD` emits user actions. `ArrowHuntTrackball` handles orientation math. The renderer and input must not calculate legal removals. Shared touch conversion is implemented by `scripts/input/touch_metrics.gd`; shared semantic colors are in `scripts/ui/ui_palette.gd`.
+Arrow Hunt runs through `ArrowHuntMode`, not `GameManager`. Its content path is `ArrowHuntGenerator` → `ArrowHuntLevel`/`ArrowHuntShape` → `ArrowHuntGrid`; `ArrowHuntGrid` is the rules authority. `ArrowHuntPicking` resolves the visual selection, `ArrowHuntRenderer` batches repeated board/arrow geometry, and `ArrowHuntHUD` emits user actions. `ArrowHuntTrackball` handles orientation math. The renderer and input must not calculate legal removals. Shared touch conversion is implemented by `scripts/input/touch_metrics.gd`; Soft Toy colour tokens are in `ui/theme/palette.gd`.
 
 There are no project autoloads in `project.godot`. `HomeMenu` launches Arrow Hunt as the primary mode and Classic Blocks as the secondary mode. Internal MultiFace examples are not routed from the player menu. `SaveManager` and `PlayerRecords` hold local configuration and record methods; mode coordinators create runtime audio and effect services.
 

@@ -16,7 +16,7 @@
 | Current difficulty sky colors | `WorldEnvironment` `ShaderMaterial` | Applied from level metadata at start; not saved |
 | Arrow Hunt occupancy and removals | `ArrowHuntGrid` | Authoritative during a run; deterministic generated level plus removed-arrow ID snapshot in `user://progress.cfg` |
 | Arrow Hunt move count and run mode | `ArrowHuntMode` | Persisted with the active run; restored on relaunch. Camera orientation and gesture positions remain transient |
-| Arrow Hunt unlocked level, stars, Zen preference, selected style | `SaveManager` | Saved locally in `user://progress.cfg` |
+| Arrow Hunt unlocked level, stars, selected style | `SaveManager` | Saved locally in `user://progress.cfg` |
 
 `project.godot` gives `user://` the stable custom directory name `exit_vector`. On first load, `SaveManager` looks for the previous project-title-based `progress.cfg` (or its backup) and migrates it into the new directory without deleting the original. Android backup is enabled by both export presets; it follows Android platform/account settings and is not a game-operated cloud-sync service.
 
@@ -79,4 +79,4 @@ The current index remains the completed level until Next is pressed. Next increm
 
 `ArrowHuntMode._load_level()` asks `ArrowHuntGenerator` for deterministic level content, creates an `ArrowHuntGrid`, and restores validated removed-arrow IDs, move count, and mode when a matching run snapshot exists. A daily snapshot resumes only for the same UTC date. Successful removals persist after the grid changes and before animation begins, and app pause/focus loss/window close also saves. Restarting, completing, or changing mode clears the snapshot. `ArrowHuntGrid.restore_removed_ids()` rejects IDs that do not belong to the generated level. A screen tap is resolved to an arrow id by `ArrowHuntPicking`; the grid decides whether the arrow path is clear. On success the model changes first, then the renderer updates and a pooled view animates out. A blocked selection returns the first blocking sweep and the coordinator plays a bounce/feedback response. The clear-move accessibility action chooses from `ArrowHuntGrid.free_arrows_sorted()` and follows the same `_try_remove()` path.
 
-Arrow Hunt progression, Zen/challenge preference, and cosmetic style selection share `SaveManager`'s local configuration file but remain under Arrow Hunt-specific keys. The logical campaign level index is not reused as Arrow Hunt progression.
+Arrow Hunt progression and cosmetic style selection share `SaveManager`'s local configuration file but remain under Arrow Hunt-specific keys. The logical campaign level index is not reused as Arrow Hunt progression.

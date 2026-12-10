@@ -136,12 +136,11 @@ review. Captures are from Godot 4.7.2 on desktop Vulkan, not Android devices.
   inventory are not implemented. The privacy URL remains blank until the
   publisher supplies a public policy.
 - Challenge starts with three mistake stars. Each blocked arrow tap removes one,
-  and the third blocked tap ends the run. Zen has no blocked-tap loss. Completion
-  reward stars equal the mistake stars left: 3 with no blocked taps, 2 after one,
-  and 1 after two. Assist clears award 0; Zen completions award 1. There is no
-  Challenge move budget.
-  After failure, campaign players can retry or continue in Zen for at most one
-  completion star. The HUD preview is synthetic.
+  and the third blocked tap ends the run. Completion reward stars equal the
+  mistake stars left: 3 with no blocked taps, 2 after one, and 1 after two.
+  Assist clears award 0. There is no move budget. Zen mode was removed
+  (2026-12-10); after failure the card offers Retry and Home only.
+  The HUD preview is synthetic.
 - TalkBack and Android touch behavior still need physical-device validation.
 - The Accessibility setting “Assist: remove an arrow” is off by default and applies
   only for the current app session. When enabled, it reveals one free arrow removal
@@ -163,8 +162,7 @@ review. Captures are from Godot 4.7.2 on desktop Vulkan, not Android devices.
   field of view on portrait devices, centers the shape in that play area, and is
   reused by Reset view and viewport resize handling.
 - When Clear is hidden, its action column is removed and the Hint/Reset pair is
-  centered. Reset stays on one line. The out-of-stars actions use a 16 px gap
-  and a centered Zen caption.
+  centered. Reset stays on one line. The out-of-stars actions use a 16 px gap.
 - Pause, completion, failure, and tutorial cards wrap their visible content.
   The first three center vertically; the tutorial card stays attached to the
   bottom safe area.
