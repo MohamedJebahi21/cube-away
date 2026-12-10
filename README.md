@@ -12,7 +12,7 @@ The modes have separate rule grids and progression. A clear path removes an arro
 ## Player features
 
 - One-finger orbit, two-finger pinch zoom, tap selection, hints, and a clear-move action.
-- Zen and challenge play, challenge stars, unlockable arrow styles, and daily streaks in Arrow Hunt.
+- Three-mistake-star Challenge play, unlockable arrow styles, and daily streaks in Arrow Hunt.
 - Sound, haptics, reduced-motion, high-contrast colors, and larger text settings.
 - Local save backups and Android platform backup. No accounts, cloud sync, analytics, or active ads are implemented.
 

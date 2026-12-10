@@ -12,7 +12,7 @@ This pass regenerated all 39 full-screen captures and four board crops after the
 line-arrow polish and Challenge scoring update. The failure card now represents
 the third blocked tap with 0/3 mistake stars left; the completion card shows the
 two-star reward after one blocked tap. Challenge rewards 3/2/1 stars for 0/1/2
-blocked taps, while Assist gives 0 and Zen gives 1. The crops show the
+blocked taps, while Assist gives 0. The crops show the
 0.90-cell triangular heads, 0.30-cell
 strokes, 0.12-cell turn joins, and 0.12-cell face-edge inset. The cube uses an
 opaque white material at roughness 0.90 with stable white top and soft-gray side

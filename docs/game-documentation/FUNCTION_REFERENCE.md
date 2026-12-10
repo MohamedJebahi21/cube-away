@@ -86,7 +86,7 @@ This is a reference to the important runtime and algorithm functions verified in
 | `_show_style_overlay()` / `_on_style_pressed(index)` | `scripts/ui/arrow_hunt_hud.gd` | Opens the Arrow Hunt cosmetics dialog, refreshes unlocks, and manages focus/selection; cosmetic state is not part of puzzle legality. |
 | `HomeMenu._open_privacy_policy()` | `scripts/ui/home_menu.gd` | Opens the configured HTTPS privacy URL; the button stays disabled until a URL is configured in Project Settings. |
 
-`scripts/ui/ui_palette.gd` is a constants-only `RefCounted` script with no `class_name`; `HomeMenu`, `HUD`, and `ArrowHuntHUD` use an explicit `preload()` alias named `UI_PALETTE` to avoid stale global class cache errors.
+`ui/theme/palette.gd` holds the shared Soft Toy colour tokens; the older `scripts/ui/ui_palette.gd` duplicate was removed on 2026-12-10.
 
 ## Key algorithm in sequence
 
