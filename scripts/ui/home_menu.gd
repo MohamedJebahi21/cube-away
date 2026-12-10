@@ -56,12 +56,26 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if _hero_rig != null and not _reduced_motion:
+	if _hero_rig == null or not is_instance_valid(_hero_rig):
+		return
+	# A page (Settings, Level map, ...) covers Home: stop spinning and stop
+	# re-rendering the hidden hero cube.
+	var covered := _page != null
+	var hero_viewport := _hero_rig.get_viewport() as SubViewport
+	if hero_viewport != null:
+		var mode := SubViewport.UPDATE_DISABLED if covered else SubViewport.UPDATE_ALWAYS
+		if hero_viewport.render_target_update_mode != mode:
+			hero_viewport.render_target_update_mode = mode
+	if not covered and not _reduced_motion:
 		_hero_rig.rotate_y(delta * 0.16)
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		set_process(false)
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		set_process(true)
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if _page != null:
 			_close_page()
 		else:
@@ -169,7 +183,6 @@ func _build_home() -> void:
 	nav.add_child(_nav_button("▦", "Classic", Callable(self, "_open_classic")))
 	nav.add_child(_nav_button("▤", "Journal", Callable(self, "_open_journal")))
 	nav.add_child(_nav_button("◉", "Skins", Callable(self, "_open_skins")))
-	_home_content.add_child(_mode_picker())
 
 
 func _create_hero(skin_index: int = 0, height: float = 380.0) -> Control:
@@ -385,48 +398,6 @@ func _nav_button(icon: String, label: String, action: Callable) -> Control:
 	return column
 
 
-func _mode_picker() -> Control:
-	var well := PanelContainer.new()
-	well.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var style := StyleBoxFlat.new()
-	style.bg_color = P.SURFACE_SUNK
-	style.set_corner_radius_all(P.RADIUS_PILL)
-	style.content_margin_left = 8
-	style.content_margin_right = 8
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-	well.add_theme_stylebox_override("panel", style)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	well.add_child(row)
-	var zen := UI.button("ZEN", &"SecondaryButton", Callable(self, "_select_zen"), Vector2(170, P.TOUCH_TARGET))
-	zen.name = "ZenModeButton"
-	var challenge := UI.button("CHALLENGE", &"SecondaryButton", Callable(self, "_select_challenge"), Vector2(170, P.TOUCH_TARGET))
-	challenge.name = "ChallengeModeButton"
-	row.add_child(zen)
-	row.add_child(challenge)
-	var zen_on := bool(_progress.get("arrow_hunt_zen_mode", true))
-	var viewport_width := get_viewport().get_visible_rect().size.x
-	var segment_width := minf(170.0, maxf(110.0, (viewport_width - 80.0) * 0.5))
-	zen.custom_minimum_size.x = segment_width
-	challenge.custom_minimum_size.x = segment_width
-	zen.add_theme_stylebox_override("normal", UI.block_style(P.SURFACE if zen_on else P.SURFACE_SUNK, P.BORDER if zen_on else P.EDGE_SOFT, P.RADIUS_PILL, P.EDGE_CARD))
-	challenge.add_theme_stylebox_override("normal", UI.block_style(P.SKY if not zen_on else P.SURFACE_SUNK, P.SKY_EDGE if not zen_on else P.EDGE_SOFT, P.RADIUS_PILL, P.EDGE_CARD))
-	return well
-
-
-func _select_zen() -> void:
-	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, true)
-	_progress = SaveManager.load_progress()
-	_rebuild_home()
-
-
-func _select_challenge() -> void:
-	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, false)
-	_progress = SaveManager.load_progress()
-	_rebuild_home()
-
-
 func _rebuild_home() -> void:
 	for child in _home_content.get_children():
 		child.queue_free()
@@ -562,7 +533,9 @@ func _open_level_map() -> void:
 	content.add_child(grid)
 	var first_visible := maxi(0, unlocked - 8)
 	for index in range(first_visible, SaveManager.ARROW_HUNT_LEVEL_COUNT):
-		var level := ARROW_GENERATOR.build_level(index)
+		# Every campaign level is a cube; label it from its size instead of
+		# generating the level (generation is seconds per level on phones).
+		var cube_size := ARROW_GENERATOR._cube_grid_size(index + 1)
 		var is_locked := index > unlocked
 		var is_current := index == unlocked
 		var kind: StringName = &"TileLocked" if is_locked else (&"TileCurrent" if is_current else &"Tile")
@@ -574,7 +547,7 @@ func _open_level_map() -> void:
 		cell.alignment = BoxContainer.ALIGNMENT_CENTER
 		cell.add_theme_constant_override("separation", 0)
 		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var shape_icon := UI.heading(level.shape.display_name.replace("_", " "), P.SIZE_META, P.INK)
+		var shape_icon := UI.heading("%d×%d cube" % [cube_size, cube_size], P.SIZE_META, P.INK)
 		shape_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		shape_icon.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		shape_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -592,7 +565,7 @@ func _open_level_map() -> void:
 		rating.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(rating)
 		tile.add_child(cell)
-		tile.accessibility_name = ("Locked level" if is_locked else "Level %d, %s, %d stars" % [index + 1, level.shape.display_name, star_count])
+		tile.accessibility_name = ("Locked level" if is_locked else "Level %d, %d by %d cube, %d stars" % [index + 1, cube_size, cube_size, star_count])
 		grid.add_child(tile)
 
 
@@ -637,7 +610,6 @@ func _build_classic_page() -> void:
 		level_button.disabled = locked
 		level_button.accessibility_name = "Locked level %d" % (index + 1) if locked else "Play level %d" % (index + 1)
 		grid.add_child(level_button)
-	content.add_child(UI.meta("Chapter stars are not stored by the current campaign save."))
 
 
 func _select_chapter(index: int) -> void:
@@ -834,26 +806,6 @@ func _open_settings() -> void:
 	_add_toggle_card(content, "Larger text", "large_text_enabled", false)
 	_add_toggle_card(content, "Reduce motion", "reduced_motion_enabled", false)
 	_add_assist_toggle_card(content)
-	content.add_child(UI.heading("Game", P.SIZE_H2))
-	var mode_card := UI.panel()
-	var mode_column := VBoxContainer.new()
-	mode_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mode_column.add_child(UI.heading("Default Arrow Hunt mode", P.SIZE_META))
-	var mode_row := HBoxContainer.new()
-	mode_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mode_row.add_theme_constant_override("separation", 8)
-	var zen_selected := bool(_progress.get("arrow_hunt_zen_mode", true))
-	var zen_button := UI.button("Zen", &"SecondaryButton", Callable(self, "_set_default_mode").bind(true), Vector2(0, P.TOUCH_TARGET))
-	var challenge_button := UI.button("Challenge", &"SecondaryButton", Callable(self, "_set_default_mode").bind(false), Vector2(0, P.TOUCH_TARGET))
-	for button in [zen_button, challenge_button]:
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	zen_button.add_theme_stylebox_override("normal", UI.block_style(P.SKY if zen_selected else P.SURFACE_SUNK, P.SKY_EDGE if zen_selected else P.EDGE_SOFT, P.RADIUS_PILL, P.EDGE_BUTTON))
-	challenge_button.add_theme_stylebox_override("normal", UI.block_style(P.SKY if not zen_selected else P.SURFACE_SUNK, P.SKY_EDGE if not zen_selected else P.EDGE_SOFT, P.RADIUS_PILL, P.EDGE_BUTTON))
-	mode_row.add_child(zen_button)
-	mode_row.add_child(challenge_button)
-	mode_column.add_child(mode_row)
-	mode_card.add_child(mode_column)
-	content.add_child(mode_card)
 	content.add_child(UI.heading("About", P.SIZE_H2))
 	var privacy_url := str(ProjectSettings.get_setting("application/config/privacy_policy_url", "")).strip_edges()
 	if privacy_url.begins_with("https://"):
@@ -919,12 +871,6 @@ func _add_assist_toggle_card(parent: Control) -> void:
 	row.add_child(toggle)
 	card.add_child(row)
 	parent.add_child(card)
-
-
-func _set_default_mode(zen: bool) -> void:
-	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, zen)
-	_progress = SaveManager.load_progress()
-	_open_settings()
 
 
 func _open_privacy_policy() -> void:

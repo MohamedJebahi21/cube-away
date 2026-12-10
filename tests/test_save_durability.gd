@@ -118,20 +118,20 @@ static func _test_no_temp_file_left_behind(failures: Array[String], path: String
 
 static func _test_arrow_hunt_run_round_trip(failures: Array[String], path: String) -> void:
 	var removed: Array[int] = [2, 7]
-	SaveManager.save_arrow_hunt_run(4, removed, 2, false)
+	SaveManager.save_arrow_hunt_run(4, removed, 2)
 	var run := SaveManager.load_arrow_hunt_run()
 	_check(failures, int(run.get("run_version", -1)) == SaveManager.ARROW_HUNT_RUN_VERSION, "new Arrow Hunt runs carry their in-progress version")
 	_check(failures, int(run.get("level_index", -1)) == 4, "an in-progress run keeps its campaign level")
 	_check(failures, run.get("removed_ids", []) == removed and int(run.get("move_count", -1)) == 2, "an in-progress run restores removed arrows and move count")
-	_check(failures, not bool(run.get("zen_mode", true)) and not bool(run.get("is_daily", true)), "an in-progress run restores its mode")
-	SaveManager.save_arrow_hunt_run(0, [3], 1, false, true, "20261206")
+	_check(failures, not run.has("zen_mode") and not bool(run.get("is_daily", true)), "an in-progress run restores its campaign identity")
+	SaveManager.save_arrow_hunt_run(0, [3], 1, true, "20261206")
 	run = SaveManager.load_arrow_hunt_run()
 	_check(failures, bool(run.get("is_daily", false)) and str(run.get("daily_date", "")) == "20261206", "a daily run retains its date identity")
 	SaveManager.clear_arrow_hunt_run()
 	_check(failures, SaveManager.load_arrow_hunt_run().is_empty(), "completed or discarded run state can be cleared")
 	SaveManager.save_arrow_hunt_progress(7)
 	SaveManager.record_arrow_hunt_result(3, 2)
-	SaveManager.save_arrow_hunt_run(3, [2], 1, false)
+	SaveManager.save_arrow_hunt_run(3, [2], 1)
 	var legacy_run_config := ConfigFile.new()
 	_check(failures, legacy_run_config.load(path) == OK, "an old single-tile run fixture can be loaded")
 	legacy_run_config.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "run_version", SaveManager.ARROW_HUNT_RUN_VERSION - 1)
@@ -150,11 +150,32 @@ static func _test_arrow_hunt_run_round_trip(failures: Array[String], path: Strin
 	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "run_version", SaveManager.ARROW_HUNT_RUN_VERSION)
 	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "removed_ids", ["not-an-arrow-id"])
 	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "move_count", 1)
-	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "zen_mode", true)
 	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "is_daily", false)
 	malformed.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "daily_date", "")
 	_check(failures, malformed.save(path) == OK, "a malformed run snapshot fixture can be written")
 	_check(failures, SaveManager.load_arrow_hunt_run().is_empty(), "malformed run data is discarded instead of trusted")
+	_test_removed_mode_keys_dropped(failures, path)
+
+
+static func _test_removed_mode_keys_dropped(failures: Array[String], path: String) -> void:
+	var legacy := ConfigFile.new()
+	legacy.set_value(SaveManager.SECTION_META, SaveManager.KEY_SCHEMA_VERSION, SaveManager.SCHEMA_VERSION)
+	legacy.set_value(SaveManager.SECTION_SETTINGS, "arrow_hunt_zen_mode", true)
+	legacy.set_value(SaveManager.SECTION_ARROW_HUNT, "last_clear_was_zen", true)
+	legacy.set_value(SaveManager.SECTION_ARROW_HUNT, "stars_02", 1)
+	legacy.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "run_version", 2)
+	legacy.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "level_index", 2)
+	legacy.set_value(SaveManager.SECTION_ARROW_HUNT_RUN, "zen_mode", true)
+	_check(failures, legacy.save(path) == OK, "a save with the removed mode's keys can be written")
+	var progress := SaveManager.load_progress()
+	var stars: Array = progress.get("arrow_hunt_stars", [])
+	_check(failures, stars.size() > 2 and int(stars[2]) == 1, "stars earned under the removed mode are kept")
+	_check(failures, not progress.has("arrow_hunt_zen_mode"), "progress no longer exposes the removed mode")
+	_check(failures, SaveManager.load_arrow_hunt_run().is_empty(), "an in-progress run from the removed mode is discarded")
+	SaveManager.save_master_volume(0.5)
+	var rewritten := ConfigFile.new()
+	rewritten.load(path)
+	_check(failures, not rewritten.has_section_key(SaveManager.SECTION_SETTINGS, "arrow_hunt_zen_mode") and not rewritten.has_section_key(SaveManager.SECTION_ARROW_HUNT, "last_clear_was_zen"), "the removed mode's keys are dropped on the next save")
 
 
 static func _test_previous_project_folder_migration(failures: Array[String], path: String) -> void:

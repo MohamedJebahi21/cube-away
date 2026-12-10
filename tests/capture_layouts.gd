@@ -34,7 +34,6 @@ func _run() -> void:
 		return
 	SaveManager.save_arrow_hunt_progress(26)
 	SaveManager.save_progress(57, 57)
-	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, true)
 	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_TUTORIAL_COMPLETED, true)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT_DIRECTORY))
 	for screen in SCREENS:
@@ -147,17 +146,17 @@ func _capture(screen: String, size: Vector2i) -> void:
 		var remaining := grid.remaining_count() if grid != null else total
 		var blocked_preview := 1
 		if hud != null:
-			hud.call("set_level", level_index, total, remaining, int(instance.get("_unlocked_level")), false, 0, false, "", level.shape.display_name if level != null else "Shape")
+			hud.call("set_level", level_index, total, remaining, int(instance.get("_unlocked_level")), 0, false, "", level.shape.display_name if level != null else "Shape")
 			match screen:
 				"pause":
 					hud.call("show_pause")
 				"complete":
 					hud.call("set_remaining", 0, total, total + blocked_preview, blocked_preview)
-					hud.call("set_level", level_index, total, 0, maxi(level_index + 1, int(instance.get("_unlocked_level"))), false, total + blocked_preview, false, "", level.shape.display_name if level != null else "Shape", blocked_preview)
-					hud.call("set_completion", 2, int(SaveManager.load_progress().get("arrow_hunt_total_stars", 0)), false, false, 0, total + blocked_preview, 2, true)
+					hud.call("set_level", level_index, total, 0, maxi(level_index + 1, int(instance.get("_unlocked_level"))), total + blocked_preview, false, "", level.shape.display_name if level != null else "Shape", blocked_preview)
+					hud.call("set_completion", 2, int(SaveManager.load_progress().get("arrow_hunt_total_stars", 0)), false, 0, total + blocked_preview, 2, true)
 				"fail":
 					var preview_remaining := maxi(1, roundi(float(total) * 0.22))
-					hud.call("set_mode_state", false, 3, 3)
+					hud.call("set_mode_state", 3)
 					hud.call("set_failed", 3, preview_remaining)
 				"tutorial":
 					hud.call("show_first_run_tutorial")

@@ -1,7 +1,6 @@
 extends CanvasLayer
 ## Touch-first interface for Arrow Hunt.
 
-const UI_PALETTE := preload("res://scripts/ui/ui_palette.gd")
 const TOUCH_METRICS := preload("res://scripts/input/touch_metrics.gd")
 const SOFT_TOY_UI := preload("res://scripts/ui/soft_toy_ui.gd")
 const P := preload("res://ui/theme/palette.gd")
@@ -51,11 +50,9 @@ signal settings_requested
 signal reset_view_requested
 signal sound_toggled(enabled: bool)
 signal haptics_toggled(enabled: bool)
-signal finish_in_zen_requested
 signal star_landed
 signal tutorial_step_changed(step: int)
 signal next_requested
-signal zen_mode_toggled(enabled: bool)
 signal style_selected(skin_index: int)
 signal tutorial_completed
 signal daily_share_requested
@@ -127,19 +124,10 @@ var _reduced_motion := false
 var _sound_enabled := true
 var _haptics_enabled := true
 var _is_daily := false
-var _zen_mode := true
 var _total_stars := 0
 var _selected_skin := 0
 var _arrows_total := 0
 var _shape_name := ""
-
-
-static func move_counter_text(zen_mode: bool, move_count: int, blocked_taps: int = 0) -> String:
-	return "%d moves" % maxi(0, move_count) if zen_mode else challenge_stars_text(blocked_taps)
-
-
-static func move_counter_accessibility_description(zen_mode: bool, move_count: int, blocked_taps: int = 0) -> String:
-	return "Moves used: %d" % maxi(0, move_count) if zen_mode else challenge_stars_accessibility_description(blocked_taps)
 
 
 static func challenge_stars_text(blocked_taps: int) -> String:
@@ -165,7 +153,7 @@ func _ready() -> void:
 	_apply_responsive_layout()
 
 
-func set_level(level_index: int, total: int, remaining: int, unlocked_level: int, zen_mode: bool = true, move_count: int = 0, daily: bool = false, date_key: String = "", shape_name: String = "", blocked_taps: int = 0) -> void:
+func set_level(level_index: int, total: int, remaining: int, unlocked_level: int, move_count: int = 0, daily: bool = false, date_key: String = "", shape_name: String = "", blocked_taps: int = 0) -> void:
 	_unlocked_level = unlocked_level
 	_is_daily = daily
 	_arrows_total = total
@@ -176,7 +164,7 @@ func set_level(level_index: int, total: int, remaining: int, unlocked_level: int
 	if _complete_overlay != null: _complete_overlay.visible = remaining <= 0
 	_next_button.visible = not daily and level_index + 1 <= unlocked_level
 	_daily_share_button.visible = daily and remaining <= 0
-	set_mode_state(zen_mode, move_count, blocked_taps)
+	set_mode_state(blocked_taps)
 	set_remaining(remaining, total, move_count, blocked_taps)
 	_complete_overlay.visible = remaining <= 0
 	_fail_overlay.visible = false
@@ -190,16 +178,15 @@ func set_remaining(remaining: int, total: int, move_count: int = 0, blocked_taps
 	_count_label.text = "%d / %d" % [removed, total]
 	_progress_bar.max_value = maxi(1, total)
 	_progress_bar.value = removed
-	set_mode_state(_zen_mode, move_count, blocked_taps)
+	set_mode_state(blocked_taps)
 
 
-func set_mode_state(zen_mode: bool, move_count: int, blocked_taps: int = 0) -> void:
-	_zen_mode = zen_mode
+func set_mode_state(blocked_taps: int = 0) -> void:
 	if _move_label != null:
-		_move_label.text = move_counter_text(zen_mode, move_count, blocked_taps)
-		_move_label.tooltip_text = "Moves used" if zen_mode else "Challenge mistake stars"
-		_move_label.accessibility_name = "Move counter" if zen_mode else "Challenge mistake stars"
-		_move_label.accessibility_description = move_counter_accessibility_description(zen_mode, move_count, blocked_taps)
+		_move_label.text = challenge_stars_text(blocked_taps)
+		_move_label.tooltip_text = "Challenge mistake stars"
+		_move_label.accessibility_name = "Challenge mistake stars"
+		_move_label.accessibility_description = challenge_stars_accessibility_description(blocked_taps)
 
 
 func set_failed(blocked_taps: int, remaining: int = -1) -> void:
@@ -223,15 +210,7 @@ func set_failed(blocked_taps: int, remaining: int = -1) -> void:
 		_fail_ring.set_progress(cleared, _arrows_total)
 	if _fail_level_label != null:
 		_fail_level_label.text = _level_label.text
-	var zen_button := _fail_overlay.get_node_or_null("Panel/Content/FinishZen") as Button
-	if zen_button != null:
-		zen_button.visible = not _is_daily
 	_schedule_overlay_panel_layout()
-
-
-func continue_in_zen(move_count: int) -> void:
-	_fail_overlay.visible = false
-	set_mode_state(true, move_count)
 
 
 func set_pause_audio_state(sound_enabled: bool, haptics_enabled: bool) -> void:
@@ -287,14 +266,14 @@ func _toggle_haptics() -> void:
 	haptics_toggled.emit(_haptics_enabled)
 
 
-func set_completion(stars: int, total_stars: int, was_zen: bool = false, daily: bool = false, daily_streak: int = 0, move_count: int = 0, gained_stars: int = 0, new_best: bool = false) -> void:
+func set_completion(stars: int, total_stars: int, daily: bool = false, daily_streak: int = 0, move_count: int = 0, gained_stars: int = 0, new_best: bool = false) -> void:
 	_total_stars = total_stars
 	var safe_stars := clampi(stars, 0, 3)
 	if not _star_nodes.is_empty():
 		for index in _star_nodes.size():
 			var star := _star_nodes[index]
 			star.text = "★" if index < safe_stars else "☆"
-			star.add_theme_color_override("font_color", P.STAR if index < safe_stars else P.EDGE_SOFT)
+			star.add_theme_color_override("font_color", P.STAR if index < safe_stars else P.STAR_EMPTY)
 			star.scale = Vector2.ONE if _reduced_motion else Vector2(0.75, 0.75)
 			var animation := star.create_tween()
 			animation.tween_interval(float(index) * 0.12)
@@ -313,7 +292,7 @@ func set_completion(stars: int, total_stars: int, was_zen: bool = false, daily: 
 	if _completion_best != null:
 		_completion_best_chip.visible = new_best and not daily
 	if _completion_copy != null:
-		_completion_copy.text = ("A new daily arrives at 00:00 UTC · %d-day streak" % daily_streak) if daily else ("Zen clear · one star max" if was_zen else "Every route is clear.")
+		_completion_copy.text = ("A new daily arrives at 00:00 UTC · %d-day streak" % daily_streak) if daily else "Every route is clear."
 	if _complete_title != null:
 		_complete_title.text = "Daily cleared!" if daily else "Cleared!"
 	_daily_share_button.visible = daily
@@ -555,7 +534,7 @@ func _build_completion_overlay(root: Control) -> void:
 	stars_row.add_theme_constant_override("separation", roundi(10 * ui_scale))
 	complete_row.add_child(stars_row)
 	for index in 3:
-		var star := SOFT_TOY_UI.heading("☆", roundi((64 if index != 1 else 80) * ui_scale), P.EDGE_SOFT)
+		var star := SOFT_TOY_UI.heading("☆", roundi((64 if index != 1 else 80) * ui_scale), P.STAR_EMPTY)
 		star.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		star.custom_minimum_size = Vector2(70, 90) * ui_scale
 		stars_row.add_child(star)
@@ -887,21 +866,6 @@ func _build_result_overlay(root: Control, unused: bool) -> void:
 	retry.name = "TryAgain"
 	retry.pressed.connect(func() -> void: restart_requested.emit())
 	content.add_child(retry)
-	var retry_zen_gap := Control.new()
-	retry_zen_gap.name = "RetryZenGap"
-	retry_zen_gap.custom_minimum_size.y = 4.0 * ui_scale
-	content.add_child(retry_zen_gap)
-	var zen := SOFT_TOY_UI.button("Finish in Zen", &"ChipButton", func() -> void: finish_in_zen_requested.emit(), Vector2(0, 96 * ui_scale))
-	zen.add_theme_font_size_override("font_size", roundi(P.SIZE_BUTTON * ui_scale))
-	zen.name = "FinishZen"
-	zen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_child(zen)
-	var zen_copy := SOFT_TOY_UI.meta("No move limit · one completion star max")
-	zen_copy.name = "FinishZenCaption"
-	zen_copy.add_theme_font_size_override("font_size", roundi(P.SIZE_META * ui_scale))
-	zen_copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	zen_copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_child(zen_copy)
 	var home := Button.new()
 	home.text = "Home"
 	home.name = "FailHomeButton"
@@ -947,7 +911,7 @@ func _build_style_overlay(root: Control) -> void:
 	var title := Label.new()
 	title.text = "ARROW STYLES · %d★" % _total_stars
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", UI_PALETTE.TEXT_PRIMARY)
+	title.add_theme_color_override("font_color", P.INK)
 	column.add_child(title)
 	for label in ["Navy", "Mint", "Coral", "Gold"]:
 		var button := _button(label, false)

@@ -19,6 +19,8 @@ const TestArrowHuntFailureFlowScript = preload("res://tests/test_arrow_hunt_fail
 const TestFacetedShapesScript = preload("res://tests/test_faceted_shapes.gd")
 const TestPlayerRecordsScript = preload("res://tests/test_player_records.gd")
 const TestSaveDurabilityScript = preload("res://tests/test_save_durability.gd")
+const TestRunSaveBatchingScript = preload("res://tests/test_run_save_batching.gd")
+const TestLevelIndependenceScript = preload("res://tests/test_level_independence.gd")
 
 
 func _initialize() -> void:
@@ -30,6 +32,7 @@ func _initialize() -> void:
 	failures.append_array(TestPuzzleGridScript.run())
 	failures.append_array(TestMultiFaceModeScript.run())
 	failures.append_array(TestArrowHuntDataScript.run())
+	failures.append_array(TestLevelIndependenceScript.run())
 	failures.append_array(TestArrowHuntGenerationScript.run())
 	failures.append_array(TestFacetedShapesScript.run())
 	failures.append_array(TestLevel01Script.run())
@@ -39,6 +42,7 @@ func _initialize() -> void:
 	failures.append_array(TestPlayerRecordsScript.run())
 	failures.append_array(TestSaveDurabilityScript.run())
 	failures.append_array(await TestArrowHuntFailureFlowScript.run(self))
+	failures.append_array(await TestRunSaveBatchingScript.run(self))
 
 	print("")
 	if failures.is_empty():

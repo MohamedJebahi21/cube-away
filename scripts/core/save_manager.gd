@@ -37,8 +37,6 @@ const KEY_DAILY_CHALLENGE_LEVEL := "daily_challenge_level"
 const KEY_ARROW_HUNT_UNLOCKED_LEVEL := "arrow_hunt_unlocked_level"
 const SECTION_ARROW_HUNT := "arrow_hunt"
 const SECTION_ARROW_HUNT_RUN := "arrow_hunt_run"
-const KEY_ARROW_HUNT_ZEN := "arrow_hunt_zen_mode"
-const KEY_ARROW_HUNT_LAST_CLEAR_ZEN := "last_clear_was_zen"
 const KEY_ARROW_HUNT_SKIN := "arrow_hunt_skin"
 const KEY_MASTER_VOLUME := "master_volume"
 const DEFAULT_MASTER_VOLUME := 0.8
@@ -46,7 +44,8 @@ const KEY_DAILY_STREAK := "daily_streak"
 const KEY_DAILY_STREAK_DATE := "daily_streak_date"
 const KEY_DAILY_ARROWS_REMOVED := "daily_arrows_removed"
 const ARROW_HUNT_LEVEL_COUNT := 36
-const ARROW_HUNT_RUN_VERSION := 2
+## v3: the removed second mode is gone; older in-progress runs are discarded.
+const ARROW_HUNT_RUN_VERSION := 3
 const ARROW_HUNT_SKIN_UNLOCKS: Array[int] = [0, 5, 20, 45]
 
 
@@ -95,8 +94,6 @@ static func load_progress() -> Dictionary:
 		var safe_stars := int(saved_star_values.get(level_index, 0))
 		arrow_hunt_stars.append(safe_stars)
 		arrow_hunt_total_stars += safe_stars
-	var zen_value: Variant = config.get_value(SECTION_SETTINGS, KEY_ARROW_HUNT_ZEN, true)
-	var last_clear_zen_value: Variant = config.get_value(SECTION_ARROW_HUNT, KEY_ARROW_HUNT_LAST_CLEAR_ZEN, false)
 	var volume_value: Variant = config.get_value(SECTION_SETTINGS, KEY_MASTER_VOLUME, DEFAULT_MASTER_VOLUME)
 	var streak_value: Variant = config.get_value(SECTION_RECORDS, KEY_DAILY_STREAK, 0)
 	var daily_arrows_value: Variant = config.get_value(SECTION_RECORDS, KEY_DAILY_ARROWS_REMOVED, 0)
@@ -121,8 +118,6 @@ static func load_progress() -> Dictionary:
 		"arrow_hunt_unlocked_level": maxi(0, int(arrow_hunt_unlocked_value)) if typeof(arrow_hunt_unlocked_value) == TYPE_INT else 0,
 		"arrow_hunt_stars": arrow_hunt_stars,
 		"arrow_hunt_total_stars": arrow_hunt_total_stars,
-		"arrow_hunt_zen_mode": zen_value if typeof(zen_value) == TYPE_BOOL else true,
-		"arrow_hunt_last_clear_was_zen": last_clear_zen_value if typeof(last_clear_zen_value) == TYPE_BOOL else false,
 		"arrow_hunt_skin": selected_skin,
 		"master_volume": clampf(float(volume_value), 0.0, 1.0) if typeof(volume_value) in [TYPE_FLOAT, TYPE_INT] else DEFAULT_MASTER_VOLUME,
 		"daily_streak": _safe_nonnegative_int(streak_value),
@@ -137,13 +132,12 @@ static func save_arrow_hunt_progress(unlocked_level: int) -> void:
 
 
 ## Persists the deterministic level identity and removed IDs for an active run.
-static func save_arrow_hunt_run(level_index: int, removed_ids: Array[int], move_count: int, zen_mode: bool, is_daily: bool = false, daily_date: String = "") -> void:
+static func save_arrow_hunt_run(level_index: int, removed_ids: Array[int], move_count: int, is_daily: bool = false, daily_date: String = "") -> void:
 	var config := _load_config()
 	config.set_value(SECTION_ARROW_HUNT_RUN, "run_version", ARROW_HUNT_RUN_VERSION)
 	config.set_value(SECTION_ARROW_HUNT_RUN, "level_index", maxi(0, level_index))
 	config.set_value(SECTION_ARROW_HUNT_RUN, "removed_ids", removed_ids.duplicate())
 	config.set_value(SECTION_ARROW_HUNT_RUN, "move_count", maxi(0, move_count))
-	config.set_value(SECTION_ARROW_HUNT_RUN, "zen_mode", zen_mode)
 	config.set_value(SECTION_ARROW_HUNT_RUN, "is_daily", is_daily)
 	config.set_value(SECTION_ARROW_HUNT_RUN, "daily_date", daily_date if is_daily else "")
 	_save_config(config, "Arrow Hunt run")
@@ -160,10 +154,9 @@ static func load_arrow_hunt_run() -> Dictionary:
 	var level_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "level_index", -1)
 	var removed_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "removed_ids", [])
 	var moves_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "move_count", -1)
-	var zen_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "zen_mode", true)
 	var daily_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "is_daily", false)
 	var date_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "daily_date", "")
-	if typeof(level_value) != TYPE_INT or typeof(removed_value) != TYPE_ARRAY or typeof(moves_value) != TYPE_INT or typeof(zen_value) != TYPE_BOOL or typeof(daily_value) != TYPE_BOOL or typeof(date_value) != TYPE_STRING:
+	if typeof(level_value) != TYPE_INT or typeof(removed_value) != TYPE_ARRAY or typeof(moves_value) != TYPE_INT or typeof(daily_value) != TYPE_BOOL or typeof(date_value) != TYPE_STRING:
 		clear_arrow_hunt_run()
 		return {}
 	var removed_ids: Array[int] = []
@@ -172,7 +165,7 @@ static func load_arrow_hunt_run() -> Dictionary:
 			clear_arrow_hunt_run()
 			return {}
 		removed_ids.append(value)
-	return {"run_version": ARROW_HUNT_RUN_VERSION, "level_index": maxi(0, level_value), "removed_ids": removed_ids, "move_count": maxi(0, moves_value), "zen_mode": zen_value, "is_daily": daily_value, "daily_date": date_value}
+	return {"run_version": ARROW_HUNT_RUN_VERSION, "level_index": maxi(0, level_value), "removed_ids": removed_ids, "move_count": maxi(0, moves_value), "is_daily": daily_value, "daily_date": date_value}
 
 
 static func clear_arrow_hunt_run() -> void:
@@ -182,7 +175,7 @@ static func clear_arrow_hunt_run() -> void:
 		_save_config(config, "Arrow Hunt run cleanup")
 
 
-static func record_arrow_hunt_result(level_index: int, stars: int, was_zen: bool = false) -> int:
+static func record_arrow_hunt_result(level_index: int, stars: int) -> int:
 	var safe_level := maxi(0, level_index)
 	var safe_stars := clampi(stars, 0, 3)
 	var config := _load_config()
@@ -190,7 +183,6 @@ static func record_arrow_hunt_result(level_index: int, stars: int, was_zen: bool
 	var previous: Variant = config.get_value(SECTION_ARROW_HUNT, key, 0)
 	var best := maxi(clampi(int(previous), 0, 3) if typeof(previous) == TYPE_INT else 0, safe_stars)
 	config.set_value(SECTION_ARROW_HUNT, key, best)
-	config.set_value(SECTION_ARROW_HUNT, KEY_ARROW_HUNT_LAST_CLEAR_ZEN, was_zen)
 	_save_config(config, "Arrow Hunt stars")
 	return arrow_hunt_total_stars()
 
@@ -332,8 +324,7 @@ static func save_setting(key: String, value: Variant) -> void:
 	if key != KEY_SOUND and key != KEY_HAPTICS and key != KEY_REDUCED_MOTION \
 		and key != KEY_HIGH_CONTRAST_PALETTE and key != KEY_LARGE_TEXT and key != KEY_TUTORIAL_COMPLETED \
 		and key != KEY_ARROW_HUNT_TUTORIAL_COMPLETED \
-		and key != KEY_WRAP_ARROW_INTRO_SEEN and key != KEY_DOUBLE_ARROW_INTRO_SEEN \
-		and key != KEY_ARROW_HUNT_ZEN:
+		and key != KEY_WRAP_ARROW_INTRO_SEEN and key != KEY_DOUBLE_ARROW_INTRO_SEEN:
 		push_warning("Ignoring unknown setting key: %s" % key)
 		return
 	if typeof(value) != TYPE_BOOL:
@@ -424,7 +415,21 @@ static func _migrate_save_from_path(legacy_path: String) -> bool:
 
 ## Forward-only save migrations. A save written by a newer build is left
 ## untouched rather than guessed at or reset.
+## Keys of the removed Zen mode. Dropped silently on load; earned stars stay.
+const REMOVED_MODE_KEYS := [
+	["settings", "arrow_hunt_zen_mode"],
+	["arrow_hunt", "last_clear_was_zen"],
+]
+
+
+static func _drop_removed_mode_keys(config: ConfigFile) -> void:
+	for entry in REMOVED_MODE_KEYS:
+		if config.has_section_key(entry[0], entry[1]):
+			config.erase_section_key(entry[0], entry[1])
+
+
 static func _migrate_if_needed(config: ConfigFile) -> void:
+	_drop_removed_mode_keys(config)
 	var raw_version: Variant = config.get_value(SECTION_META, KEY_SCHEMA_VERSION, 0)
 	var version := int(raw_version) if typeof(raw_version) == TYPE_INT else 0
 	if version > SCHEMA_VERSION:
@@ -454,7 +459,12 @@ static func _file_is_empty(path: String) -> bool:
 
 ## Writes to a temporary file, keeps the previous file as `.bak`, then renames
 ## the temporary file into place, so a process kill cannot leave a half file.
+## Number of save writes attempted this session; tests use it to check batching.
+static var write_count := 0
+
+
 static func _save_config(config: ConfigFile, label: String) -> void:
+	write_count += 1
 	config.set_value(SECTION_META, KEY_SCHEMA_VERSION, SCHEMA_VERSION)
 	var target := _active_save_path
 	var temp := target + ".tmp"

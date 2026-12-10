@@ -215,7 +215,7 @@ func _check_arrow_hunt_overlays(scene_root: Node, size: Vector2i) -> void:
 	_check_overlay_card_sizes("pause", size, pause_panel, false)
 	_check_buttons("Arrow Hunt pause", size, scene_root)
 	hud.call("handle_back_action")
-	hud.call("set_mode_state", false, 12, 3)
+	hud.call("set_mode_state", 3)
 	hud.call("set_failed", 3, 20)
 	for _frame in 4:
 		await process_frame
@@ -223,16 +223,15 @@ func _check_arrow_hunt_overlays(scene_root: Node, size: Vector2i) -> void:
 	_check(fail_panel != null and screen.encloses(fail_panel.get_global_rect()), "Arrow Hunt failure card fits viewport at %dx%d" % [size.x, size.y])
 	_check_overlay_card_sizes("failure", size, fail_panel, false)
 	var retry_button := fail_panel.find_child("TryAgain", true, false) as Button if fail_panel != null else null
-	var finish_zen_button := fail_panel.find_child("FinishZen", true, false) as Button if fail_panel != null else null
-	var zen_caption := fail_panel.find_child("FinishZenCaption", true, false) as Label if fail_panel != null else null
-	var scale := clampf(minf(float(size.x) / 720.0, float(size.y) / 1280.0), 0.65, 2.0)
-	var retry_zen_gap := finish_zen_button.global_position.y - retry_button.global_position.y - retry_button.size.y if retry_button != null and finish_zen_button != null else -1.0
-	_check(absf(retry_zen_gap - 16.0 * scale) <= 1.0, "out-of-stars buttons have a 16 px gap at %dx%d" % [size.x, size.y])
-	_check(zen_caption != null and zen_caption.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER, "Finish in Zen caption is centered")
+	var fail_home_button := fail_panel.find_child("FailHomeButton", true, false) as Button if fail_panel != null else null
+	_check(retry_button != null and fail_home_button != null, "out-of-stars card offers Try again and Home at %dx%d" % [size.x, size.y])
+	_check(fail_panel != null and fail_panel.find_child("FinishZen", true, false) == null, "out-of-stars card has no second-mode button")
+	if retry_button != null and fail_home_button != null:
+		_check(fail_home_button.global_position.y >= retry_button.global_position.y + retry_button.size.y, "Home sits below Try again at %dx%d" % [size.x, size.y])
 	_check_buttons("Arrow Hunt failure", size, scene_root)
 	hud.call("handle_back_action")
-	hud.call("set_completion", 2, 12, false, false, 0, 15, 2, true)
-	hud.call("set_level", 26, 52, 0, 27, false, 53, false, "", "Pyramid", 1)
+	hud.call("set_completion", 2, 12, false, 0, 15, 2, true)
+	hud.call("set_level", 26, 52, 0, 27, 53, false, "", "Pyramid", 1)
 	for _frame in 4:
 		await process_frame
 	var complete_panel := hud.get("_complete_panel") as Control
@@ -339,7 +338,7 @@ func _check_home_pages(scene_root: Node, size: Vector2i) -> void:
 				_check(stat_card != null, "daily puzzles played is presented as a stat card, not a button")
 				_check(stat_value != null and stat_caption != null and stat_value.get_theme_font_size("font_size") > stat_caption.get_theme_font_size("font_size"), "daily played count uses a large value and small label")
 			if size == Vector2i(720, 1280) and method_name == "_open_level_map":
-				var expected_shape := ArrowHuntGenerator.build_level(0).shape.display_name.replace("_", " ")
+				var expected_shape := "%d×%d cube" % [ArrowHuntGenerator._cube_grid_size(1), ArrowHuntGenerator._cube_grid_size(1)]
 				var shape_name_label: Label
 				for node in _all_nodes(page):
 					var label := node as Label

@@ -1,5 +1,5 @@
 extends RefCounted
-## Exercises real Arrow Hunt failure, resume, Assist, and Zen flows in a scene.
+## Exercises real Arrow Hunt failure, resume and Assist flows in a scene.
 
 const ARROW_HUNT_SCENE := preload("res://scenes/arrow_hunt.tscn")
 const HOME_MENU := preload("res://scripts/ui/home_menu.gd")
@@ -10,7 +10,6 @@ static func run(tree: SceneTree) -> Array[String]:
 	var failures: Array[String] = []
 	print("[Arrow Hunt failure flow]")
 	SaveManager.clear_arrow_hunt_run()
-	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, false)
 	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_TUTORIAL_COMPLETED, true)
 	HOME_MENU.set_assist_remove_arrow_enabled(false)
 
@@ -42,17 +41,8 @@ static func run(tree: SceneTree) -> Array[String]:
 	_check(failures, int(resumed_mode.call("_blocked_tap_count")) == 3, "resumed Challenge restores all three blocked taps")
 	_check(failures, _failure_card_visible(resumed_mode), "resuming a three-mistake run reopens the failure card")
 
-	resumed_mode.call("_set_zen_mode", true)
-	await tree.process_frame
-	var zen_grid := resumed_mode.get("_grid") as ArrowHuntGrid
-	var zen_blocked_id := _find_blocked_id(zen_grid)
-	if zen_blocked_id >= 0:
-		resumed_mode.call("_try_remove", zen_blocked_id)
-		await _wait_for_bounce(tree, resumed_mode, zen_blocked_id)
-	_check(failures, not _failure_card_visible(resumed_mode), "Zen remains playable after blocked taps and never shows the failure card")
-	_check(failures, not SCORING.is_out_of_challenge_stars(3, 1, true), "Zen is excluded from the Challenge failure rule")
-
-	resumed_mode.call("_set_zen_mode", false)
+	_check(failures, not resumed_mode.has_method("_continue_in_zen") and not resumed_mode.has_method("_set_zen_mode"), "the failure card has no second mode to continue in")
+	resumed_mode.call("_restart_level")
 	await tree.process_frame
 	HOME_MENU.set_assist_remove_arrow_enabled(true)
 	resumed_mode.call("_on_accessible_clear_move_requested")
@@ -69,7 +59,6 @@ static func run(tree: SceneTree) -> Array[String]:
 
 	HOME_MENU.set_assist_remove_arrow_enabled(false)
 	SaveManager.clear_arrow_hunt_run()
-	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, true)
 	resumed_mode.free()
 	await tree.process_frame
 	await tree.process_frame

@@ -26,3 +26,6 @@ __pycache__/
 # OS noise
 .DS_Store
 Thumbs.db
+
+# Offline level-generator raw output (regenerate with tools/level_generator/bake_levels.gd)
+tools/level_generator/out/

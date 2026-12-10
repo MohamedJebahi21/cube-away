@@ -7,7 +7,13 @@ var normal := Vector3i.UP
 var plane_coordinate := 0
 var local_u := Vector3i.RIGHT
 var local_v := Vector3i.FORWARD
-var cells_2d: Array[Vector2i] = []
+var cells_2d: Array[Vector2i] = []:
+	set(value):
+		cells_2d = value
+		_cell_set.clear()
+# Lazy lookup for contains_cell(). Cleared whenever cells_2d is replaced and
+# rebuilt if the array was appended to in place.
+var _cell_set: Dictionary = {}
 
 # Phase 2: support for inclined planar faces on arbitrary polyhedra.
 var is_faceted := false
@@ -36,7 +42,11 @@ func _init(
 
 
 func contains_cell(cell: Vector2i) -> bool:
-	return cell in cells_2d
+	if _cell_set.size() != cells_2d.size():
+		_cell_set.clear()
+		for value in cells_2d:
+			_cell_set[value] = true
+	return _cell_set.has(cell)
 
 
 func local_cell_center(cell: Vector2i) -> Vector3:
