@@ -17,6 +17,8 @@ const BUTTER_EDGE := Color("#E0B23F")
 const SKY := Color("#86C5F4")
 const SKY_EDGE := Color("#5EA3D6")
 const STAR := Color("#F0B429")
+## Unearned star outline; readable on white cards (EDGE_SOFT was too faint).
+const STAR_EMPTY := Color("#A8916E")
 const OVERLAY := Color(0.290196, 0.227451, 0.2, 0.45)
 const SHADOW := Color(0.788235, 0.654902, 0.478431, 0.35)
 

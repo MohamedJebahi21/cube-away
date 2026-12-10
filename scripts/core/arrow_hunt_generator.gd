@@ -21,16 +21,18 @@ const RECIPE_NAMES: Array[String] = [
 ]
 const DIRECTIONS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
 
-static var _default_levels: Array[ArrowHuntLevel] = []
-static var _default_signatures: Dictionary = {}
+## Campaign levels built this session, by index. Each level depends only on its
+## own index and seed, so opening level N no longer builds levels 1..N-1 first.
+static var _default_levels: Dictionary = {}
 
 
 static func build_level(level_index: int, seed_value: int = -1) -> ArrowHuntLevel:
 	var safe_index := maxi(0, level_index)
 	if seed_value >= 0:
 		return _build_level_with_seed(safe_index, seed_value)
-	while _default_levels.size() <= safe_index:
-		_append_default_level(_default_levels.size())
+	if not _default_levels.has(safe_index):
+		var level := _build_level_with_seed(safe_index, 7919 + safe_index * 104729, false)
+		_default_levels[safe_index] = level
 	return _default_levels[safe_index]
 
 
@@ -87,21 +89,6 @@ static func _build_phone_friendly_shape(recipe_index: int, requested_size: int) 
 		preview.shape = shape
 		preview.face_regions = ArrowHuntSurfaceBuilder.extract_regions(shape)
 	return shape
-
-
-static func _append_default_level(level_index: int) -> void:
-	var base_seed := 7919 + level_index * 104729
-	var level := _build_level_with_seed(level_index, base_seed, false)
-	var signature := _layout_signature(level)
-	if _default_signatures.has(signature):
-		var retry := 1
-		while _default_signatures.has(signature):
-			level = _build_level_with_seed(level_index, base_seed + retry, false)
-			signature = _layout_signature(level)
-			retry += 1
-	_default_signatures[signature] = true
-	level.difficulty = measure(level)
-	_default_levels.append(level)
 
 
 static func _layout_signature(level: ArrowHuntLevel) -> String:

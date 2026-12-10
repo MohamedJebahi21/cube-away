@@ -75,7 +75,7 @@ func set_arrow_blocked(arrow_id: int, blocked: bool = true) -> void:
 		_blocked_arrow_ids[arrow_id] = true
 	else:
 		_blocked_arrow_ids.erase(arrow_id)
-	refresh_arrows()
+	refresh_arrow(arrow_id)
 
 
 func set_arrow_hidden_for_animation(arrow_id: int, hidden: bool) -> void:
@@ -83,7 +83,7 @@ func set_arrow_hidden_for_animation(arrow_id: int, hidden: bool) -> void:
 		_animation_hidden_arrow_ids[arrow_id] = true
 	else:
 		_animation_hidden_arrow_ids.erase(arrow_id)
-	refresh_arrows()
+	refresh_arrow(arrow_id)
 
 
 func arrow_color(arrow_id: int) -> Color:
@@ -174,18 +174,37 @@ func update_line_arrow_instance(instance: MeshInstance3D, arrow: LineArrow, trav
 	var centers := arrow.snake_positions_at(traveled_distance)
 	for index in centers.size():
 		centers[index] += Vector2.ONE * 0.5
-	instance.mesh = LINE_ARROW_MESH_BUILDER.build_from_centers(centers, Vector2(arrow.exit_direction()))
+	# Reuse one mesh per moving instance; it is rewritten every frame.
+	var moving_mesh: ArrayMesh = instance.get_meta(&"moving_mesh") if instance.has_meta(&"moving_mesh") else null
+	if moving_mesh == null:
+		moving_mesh = ArrayMesh.new()
+		instance.set_meta(&"moving_mesh", moving_mesh)
+	LINE_ARROW_MESH_BUILDER.fill_from_centers(moving_mesh, centers, Vector2(arrow.exit_direction()))
+	if instance.mesh != moving_mesh:
+		instance.mesh = moving_mesh
 
 
+## Refreshes every arrow. Used after setup and skin changes; single-arrow
+## changes (tap, blocked flash) go through refresh_arrow().
 func refresh_arrows() -> void:
-	for arrow_id in _line_views_by_id.keys():
-		var line_view := _line_views_by_id[arrow_id] as MeshInstance3D
-		var arrow_is_active := grid != null and grid.is_active(int(arrow_id))
-		line_view.visible = arrow_is_active and not _animation_hidden_arrow_ids.has(arrow_id)
-		line_view.material_override = _material(arrow_color(int(arrow_id)), true)
-	for arrow_id in _arrow_pick_areas.keys():
-		var area := _arrow_pick_areas[arrow_id] as Area3D
-		area.collision_layer = ARROW_PICK_LAYER if grid.is_active(int(arrow_id)) and not _animation_hidden_arrow_ids.has(arrow_id) else 0
+	var ids: Dictionary = {}
+	for arrow_id in _line_views_by_id:
+		ids[arrow_id] = true
+	for arrow_id in _arrow_pick_areas:
+		ids[arrow_id] = true
+	for arrow_id in ids:
+		refresh_arrow(int(arrow_id))
+
+
+func refresh_arrow(arrow_id: int) -> void:
+	var shown := grid != null and grid.is_active(arrow_id) and not _animation_hidden_arrow_ids.has(arrow_id)
+	var line_view := _line_views_by_id.get(arrow_id, null) as MeshInstance3D
+	if line_view != null:
+		line_view.visible = shown
+		line_view.material_override = _material(arrow_color(arrow_id), true)
+	var area := _arrow_pick_areas.get(arrow_id, null) as Area3D
+	if area != null:
+		area.collision_layer = ARROW_PICK_LAYER if shown else 0
 
 
 func _build_pick_areas() -> void:
@@ -505,9 +524,11 @@ func _skin_color(skin_index: int) -> Color:
 
 
 func _material(color: Color, unshaded: bool = false) -> StandardMaterial3D:
-	var cache_key := "%s:%s" % [str(color), str(unshaded)]
-	if _material_cache.has(cache_key):
-		return _material_cache[cache_key] as StandardMaterial3D
+	if not _material_cache.has(unshaded):
+		_material_cache[unshaded] = {}
+	var by_color: Dictionary = _material_cache[unshaded]
+	if by_color.has(color):
+		return by_color[color] as StandardMaterial3D
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 0.90 if not unshaded else 1.0
@@ -520,5 +541,5 @@ func _material(color: Color, unshaded: bool = false) -> StandardMaterial3D:
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	else:
 		material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	_material_cache[cache_key] = material
+	by_color[color] = material
 	return material

@@ -52,61 +52,84 @@ static func build_inset(cells: Array[Vector2i], face_cells: Array[Vector2i], mar
 
 static func build_from_centers(centers: Array[Vector2], exit_direction: Vector2) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
+	fill_from_centers(mesh, centers, exit_direction)
+	return mesh
+
+
+## Rewrites `mesh` in place with the line geometry. The fly-out animation calls
+## this every frame on one reused mesh instead of allocating a new resource.
+## Vertices are written straight into packed arrays (no SurfaceTool), with the
+## same triangle order and winding as before.
+static func fill_from_centers(mesh: ArrayMesh, centers: Array[Vector2], exit_direction: Vector2) -> void:
+	mesh.clear_surfaces()
 	if centers.size() < 2 or exit_direction.is_zero_approx():
-		return mesh
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		return
+	var segment_count := centers.size() - 1
+	var join_count := maxi(0, centers.size() - 2)
+	var vertex_capacity := segment_count * 6 + join_count * ROUND_SEGMENTS * 3 + 3
+	var vertices := PackedVector3Array()
+	vertices.resize(vertex_capacity)
+	var cursor := 0
 	var normalized_exit := exit_direction.normalized()
-	for index in range(centers.size() - 1):
+	for index in range(segment_count):
 		var start := centers[index]
 		var finish := centers[index + 1]
 		if index == 0:
 			start -= (finish - start).normalized() * 0.5
-		if index == centers.size() - 2:
-			finish = centers.back() + normalized_exit * (HEAD_TIP_OFFSET - HEAD_LENGTH)
-		_add_strip(surface, start, finish, STROKE_WIDTH)
+		if index == segment_count - 1:
+			finish = centers[centers.size() - 1] + normalized_exit * (HEAD_TIP_OFFSET - HEAD_LENGTH)
+		cursor = _add_strip(vertices, cursor, start, finish, STROKE_WIDTH)
+	var circle := _unit_circle()
 	for index in range(1, centers.size() - 1):
-		_add_round_join(surface, centers[index], CORNER_RADIUS)
-	_add_head(surface, centers.back(), normalized_exit)
-	return surface.commit(mesh)
+		cursor = _add_round_join(vertices, cursor, centers[index], CORNER_RADIUS, circle)
+	cursor = _add_head(vertices, cursor, centers[centers.size() - 1], normalized_exit)
+	if cursor < vertex_capacity:
+		vertices.resize(cursor)
+	var normals := PackedVector3Array()
+	normals.resize(cursor)
+	normals.fill(Vector3.BACK)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
 
-static func _add_strip(surface: SurfaceTool, start: Vector2, finish: Vector2, width: float) -> void:
+static var _circle_cache := PackedVector2Array()
+
+
+static func _unit_circle() -> PackedVector2Array:
+	if _circle_cache.is_empty():
+		for segment in ROUND_SEGMENTS + 1:
+			var angle := TAU * float(segment) / float(ROUND_SEGMENTS)
+			_circle_cache.append(Vector2(cos(angle), sin(angle)))
+	return _circle_cache
+
+
+static func _add_strip(vertices: PackedVector3Array, cursor: int, start: Vector2, finish: Vector2, width: float) -> int:
 	var direction := (finish - start).normalized()
 	if direction.is_zero_approx():
-		return
+		return cursor
 	var side := Vector2(-direction.y, direction.x) * (width * 0.5)
-	_add_quad(surface, start - side, finish - side, finish + side, start + side)
+	cursor = _add_triangle(vertices, cursor, start - side, finish - side, finish + side)
+	return _add_triangle(vertices, cursor, start - side, finish + side, start + side)
 
 
-static func _add_round_join(surface: SurfaceTool, center: Vector2, radius: float) -> void:
+static func _add_round_join(vertices: PackedVector3Array, cursor: int, center: Vector2, radius: float, circle: PackedVector2Array) -> int:
 	for segment in ROUND_SEGMENTS:
-		var angle_a := TAU * float(segment) / float(ROUND_SEGMENTS)
-		var angle_b := TAU * float(segment + 1) / float(ROUND_SEGMENTS)
-		_add_triangle(
-			surface,
-			center,
-			center + Vector2(cos(angle_a), sin(angle_a)) * radius,
-			center + Vector2(cos(angle_b), sin(angle_b)) * radius
-		)
+		cursor = _add_triangle(vertices, cursor, center, center + circle[segment] * radius, center + circle[segment + 1] * radius)
+	return cursor
 
 
-static func _add_head(surface: SurfaceTool, center: Vector2, direction: Vector2) -> void:
+static func _add_head(vertices: PackedVector3Array, cursor: int, center: Vector2, direction: Vector2) -> int:
 	var side := Vector2(-direction.y, direction.x) * (HEAD_WIDTH * 0.5)
 	var point := center + direction * HEAD_TIP_OFFSET
 	var base := center + direction * (HEAD_TIP_OFFSET - HEAD_LENGTH)
-	_add_triangle(surface, point, base + side, base - side)
+	return _add_triangle(vertices, cursor, point, base + side, base - side)
 
 
-static func _add_quad(surface: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> void:
-	_add_triangle(surface, a, b, c)
-	_add_triangle(surface, a, c, d)
-
-
-static func _add_triangle(surface: SurfaceTool, a: Vector2, b: Vector2, c: Vector2) -> void:
-	surface.set_normal(Vector3.BACK)
-	surface.add_vertex(Vector3(a.x, a.y, 0.0))
-	surface.set_normal(Vector3.BACK)
-	surface.add_vertex(Vector3(b.x, b.y, 0.0))
-	surface.set_normal(Vector3.BACK)
-	surface.add_vertex(Vector3(c.x, c.y, 0.0))
+static func _add_triangle(vertices: PackedVector3Array, cursor: int, a: Vector2, b: Vector2, c: Vector2) -> int:
+	vertices[cursor] = Vector3(a.x, a.y, 0.0)
+	vertices[cursor + 1] = Vector3(b.x, b.y, 0.0)
+	vertices[cursor + 2] = Vector3(c.x, c.y, 0.0)
+	return cursor + 3

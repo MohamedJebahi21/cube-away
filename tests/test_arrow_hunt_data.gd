@@ -403,9 +403,8 @@ static func _test_line_arrow_rules_and_snake_path(failures: Array[String]) -> vo
 
 
 static func _test_screen_space_picking(failures: Array[String]) -> void:
-	_check(failures, ARROW_HUNT_HUD.move_counter_text(false, 4) == "★★★" and ARROW_HUNT_HUD.move_counter_text(false, 4, 2) == "★☆☆", "Challenge counter shows three mistake stars and removes one per blocked tap")
-	_check(failures, ARROW_HUNT_HUD.move_counter_accessibility_description(false, 4, 2) == "Challenge mistake stars remaining: 1 of 3. Each blocked arrow tap removes one star.", "Challenge counter explains the blocked-tap star rule")
-	_check(failures, ARROW_HUNT_HUD.move_counter_text(true, 4) == "4 moves" and ARROW_HUNT_HUD.move_counter_accessibility_description(true, 4) == "Moves used: 4", "Zen counter shows moves used")
+	_check(failures, ARROW_HUNT_HUD.challenge_stars_text(0) == "★★★" and ARROW_HUNT_HUD.challenge_stars_text(2) == "★☆☆", "the counter shows three mistake stars and removes one per blocked tap")
+	_check(failures, ARROW_HUNT_HUD.challenge_stars_accessibility_description(2) == "Challenge mistake stars remaining: 1 of 3. Each blocked arrow tap removes one star.", "the counter explains the blocked-tap star rule")
 	var nearest_ray := ARROW_HUNT_PICKING.nearest_ray_candidate([
 		{"arrow_id": 8, "distance": 3.0},
 		{"arrow_id": 3, "distance": 1.0},

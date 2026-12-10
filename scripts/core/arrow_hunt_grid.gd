@@ -9,6 +9,7 @@ var _arrows_by_id: Dictionary = {}
 var _surface_views_by_id: Dictionary = {}
 var _arrows_by_region_cell: Dictionary = {}
 var _active_ids: Dictionary = {}
+var _regions_by_id: Dictionary = {}
 var _completion_emitted := false
 var _uses_line_arrows := false
 
@@ -18,15 +19,16 @@ func _init(p_level: ArrowHuntLevel = null) -> void:
 	if level == null:
 		return
 	_uses_line_arrows = not level.line_arrows.is_empty()
+	for region in level.face_regions:
+		_regions_by_id[region.region_id] = region
 	if _uses_line_arrows:
+		var views_by_id: Dictionary = {}
+		for candidate in level.arrows:
+			views_by_id[candidate.arrow_id] = candidate
 		for arrow_value in level.line_arrows:
 			var arrow: Variant = arrow_value
 			_arrows_by_id[arrow.arrow_id] = arrow
-			var view_arrow: SurfaceArrow = null
-			for candidate in level.arrows:
-				if candidate.arrow_id == arrow.arrow_id:
-					view_arrow = candidate
-					break
+			var view_arrow := views_by_id.get(arrow.arrow_id, null) as SurfaceArrow
 			if view_arrow == null:
 				view_arrow = SurfaceArrow.new(arrow.arrow_id, arrow.region_id, arrow.head_cell(), arrow.exit_direction())
 			_surface_views_by_id[arrow.arrow_id] = view_arrow
@@ -294,11 +296,9 @@ func free_arrows_sorted() -> Array[int]:
 
 
 func _region_for_id(region_id: int) -> ArrowFaceRegion:
-	for region in level.face_regions:
-		if region.region_id == region_id:
-			return region
-	return null
+	return _regions_by_id.get(region_id, null) as ArrowFaceRegion
 
 
-static func _cell_key(region_id: int, cell: Vector2i) -> String:
-	return "%d:%d:%d" % [region_id, cell.x, cell.y]
+## Integer key for (region, cell) lookups; avoids building a string per step.
+static func _cell_key(region_id: int, cell: Vector2i) -> Vector3i:
+	return Vector3i(region_id, cell.x, cell.y)

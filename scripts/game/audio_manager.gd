@@ -35,23 +35,23 @@ func _ready() -> void:
 	_player_remove = AudioStreamPlayer.new()
 	_player_remove.name = "PlayerRemove"
 	_player_remove.max_polyphony = 4
-	_player_remove.stream = _audio_stream_for("remove", _create_marimba_pcm(659.25, 0.14, 0.28))
+	_player_remove.stream = _audio_stream_for("remove", func() -> AudioStream: return _create_marimba_pcm(659.25, 0.14, 0.28))
 	add_child(_player_remove)
 
 	_player_blocked = AudioStreamPlayer.new()
 	_player_blocked.name = "PlayerBlocked"
 	_player_blocked.max_polyphony = 4
-	_player_blocked.stream = _audio_stream_for("blocked", _create_thud_pcm(0.09, 0.32))
+	_player_blocked.stream = _audio_stream_for("blocked", func() -> AudioStream: return _create_thud_pcm(0.09, 0.32))
 	add_child(_player_blocked)
 
 	_player_complete = AudioStreamPlayer.new()
 	_player_complete.name = "PlayerComplete"
-	_player_complete.stream = _audio_stream_for("complete", _create_fanfare_pcm())
+	_player_complete.stream = _audio_stream_for("complete", func() -> AudioStream: return _create_fanfare_pcm())
 	add_child(_player_complete)
 
 	_player_hint = AudioStreamPlayer.new()
 	_player_hint.name = "PlayerHint"
-	_player_hint.stream = _audio_stream_for("hint", _create_hint_pcm())
+	_player_hint.stream = _audio_stream_for("hint", func() -> AudioStream: return _create_hint_pcm())
 	add_child(_player_hint)
 
 
@@ -137,15 +137,27 @@ func _vibrate_complete_pattern() -> void:
 				Input.vibrate_handheld(55)
 
 
-func _audio_stream_for(cue_name: String, fallback: AudioStream) -> AudioStream:
+## Streams shared by every AudioManager; synthesis runs at most once per cue.
+static var _stream_cache: Dictionary = {}
+
+
+## Returns the recorded cue when one ships, otherwise synthesizes the fallback.
+## The fallback is a Callable so nothing is synthesized when a file exists, and
+## the result is cached so scene reloads do not synthesize again.
+func _audio_stream_for(cue_name: String, make_fallback: Callable) -> AudioStream:
+	if _stream_cache.has(cue_name):
+		return _stream_cache[cue_name] as AudioStream
+	var stream: AudioStream = null
 	for extension in ["ogg", "wav"]:
 		var path := "res://assets/audio/%s.%s" % [cue_name, extension]
-		if not ResourceLoader.exists(path):
-			continue
-		var stream := load(path) as AudioStream
-		if stream != null:
-			return stream
-	return fallback
+		if ResourceLoader.exists(path):
+			stream = load(path) as AudioStream
+			if stream != null:
+				break
+	if stream == null:
+		stream = make_fallback.call() as AudioStream
+	_stream_cache[cue_name] = stream
+	return stream
 
 
 ## Procedurally synthesizes a warm marimba/chime tone with fundamental + subtle harmonics.

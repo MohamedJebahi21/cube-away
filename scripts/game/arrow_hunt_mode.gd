@@ -32,7 +32,6 @@ var _is_daily_run := false
 var _daily_date_key := ""
 var _unlocked_level := 0
 var _move_count := 0
-var _zen_mode := true
 var _total_stars := 0
 var _selected_skin := 0
 var _level: ArrowHuntLevel
@@ -60,6 +59,8 @@ var _mouse_press_msec := 0
 var _reduced_motion := false
 var _out_of_stars_pending := false
 var _out_of_stars_shown := false
+const RUN_SAVE_DELAY := 2.0
+var _run_save_timer: Timer
 var _assist_used := false
 var _assist_removal_in_progress := false
 var _hint_view: MeshInstance3D
@@ -80,7 +81,6 @@ func _ready() -> void:
 		_daily_date_key = PLAYER_RECORDS.current_date_key()
 		SaveManager.pending_launch_mode = ""
 	_unlocked_level = int(progress.get("arrow_hunt_unlocked_level", 0))
-	_zen_mode = false if _is_daily_run else bool(progress.get("arrow_hunt_zen_mode", true))
 	_total_stars = int(progress.get("arrow_hunt_total_stars", 0))
 	_selected_skin = int(progress.get("arrow_hunt_skin", 0))
 	_level_index = _unlocked_level
@@ -97,7 +97,6 @@ func _ready() -> void:
 	elif not saved_run.is_empty() and not bool(saved_run.get("is_daily", false)) and int(saved_run.get("level_index", -1)) <= _unlocked_level:
 		_resume_run = saved_run
 		_level_index = int(saved_run.level_index)
-		_zen_mode = bool(saved_run.zen_mode)
 	else:
 		SaveManager.clear_arrow_hunt_run()
 	_reduced_motion = bool(progress.get("reduced_motion_enabled", false))
@@ -112,18 +111,17 @@ func _ready() -> void:
 	add_child(_effect_pool)
 	_hud.hint_requested.connect(_on_hint_requested)
 	_hud.accessible_clear_move_requested.connect(_on_accessible_clear_move_requested)
+	_hud.pause_requested.connect(_flush_run_save)
 	_hud.pause_requested.connect(Callable(_hud, "show_pause"))
 	_hud.reset_view_requested.connect(_reset_view)
 	_hud.settings_requested.connect(_settings_from_pause)
 	_hud.sound_toggled.connect(_set_sound_enabled)
 	_hud.haptics_toggled.connect(_set_haptics_enabled)
-	_hud.finish_in_zen_requested.connect(_continue_in_zen)
 	_hud.tutorial_step_changed.connect(_on_tutorial_step_changed)
 	_hud.star_landed.connect(_on_star_landed)
 	_hud.restart_requested.connect(_restart_level)
 	_hud.home_requested.connect(_return_home)
 	_hud.next_requested.connect(_next_level)
-	_hud.zen_mode_toggled.connect(_set_zen_mode)
 	_hud.style_selected.connect(_set_skin)
 	_hud.tutorial_completed.connect(_on_tutorial_completed)
 	_hud.daily_share_requested.connect(_on_daily_share_requested)
@@ -160,7 +158,10 @@ func _notification(what: int) -> void:
 			_mouse_down = false
 			_gesture_distance = 0.0
 			_ignore_mouse_until_msec = 0
-			_persist_current_run()
+			_flush_run_save()
+		NOTIFICATION_EXIT_TREE:
+			if _run_save_pending():
+				_flush_run_save()
 
 
 func _handle_back_request() -> void:
@@ -272,6 +273,7 @@ func _orbit(delta: Vector2) -> void:
 
 
 func _load_level(resume_state: Dictionary = {}) -> void:
+	_cancel_pending_run_save()
 	_clear_transient_views()
 	_combo.reset()
 	_out_of_stars_pending = false
@@ -297,13 +299,13 @@ func _load_level(resume_state: Dictionary = {}) -> void:
 		viewport.size_changed.connect(_on_viewport_size_changed)
 	set_process(false)
 	var blocked_taps := _blocked_tap_count()
-	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _is_daily_run, _daily_date_key, _level.shape.display_name, blocked_taps)
+	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _move_count, _is_daily_run, _daily_date_key, _level.shape.display_name, blocked_taps)
 	_hud.set_assist_clear_enabled(HOME_MENU_SCRIPT.is_assist_remove_arrow_enabled())
 	_hud.set_style_progress(_total_stars, _selected_skin)
 	_maybe_show_arrow_type_intro()
 	if _grid.remaining_count() == 0 and not resume_state.is_empty():
 		call_deferred("_complete_level")
-	elif SCORING_SCRIPT.is_out_of_challenge_stars(blocked_taps, _grid.remaining_count(), _zen_mode):
+	elif SCORING_SCRIPT.is_out_of_challenge_stars(blocked_taps, _grid.remaining_count()):
 		call_deferred("_show_out_of_stars")
 
 
@@ -356,14 +358,11 @@ func _try_remove(arrow_id: int) -> void:
 	if _grid == null or _out_of_stars_pending or _out_of_stars_shown or not _grid.is_active(arrow_id) or _animating_arrow_ids.has(arrow_id):
 		return
 	_clear_hint_presentation()
-	var free_now := _grid.is_free(arrow_id)
 	var assisted_removal := _assist_removal_in_progress
 	_assist_removal_in_progress = false
 	var outcome := _grid.try_remove(arrow_id)
-	if not _zen_mode and int(outcome.result) in [ArrowHuntGrid.RemovalResult.BLOCKED, ArrowHuntGrid.RemovalResult.REMOVED]:
+	if int(outcome.result) in [ArrowHuntGrid.RemovalResult.BLOCKED, ArrowHuntGrid.RemovalResult.REMOVED]:
 		# Count successful assisted clears too, so move_count - removed_ids remains the blocked-tap count.
-		_move_count += 1
-	elif _zen_mode and free_now and not assisted_removal and int(outcome.result) == ArrowHuntGrid.RemovalResult.REMOVED:
 		_move_count += 1
 	var line_arrow := outcome.get("line_arrow") as LineArrow
 	if int(outcome.result) == ArrowHuntGrid.RemovalResult.BLOCKED:
@@ -372,10 +371,9 @@ func _try_remove(arrow_id: int) -> void:
 		_animating_arrow_ids[arrow_id] = true
 		_play_blocked_bounce(line_arrow, outcome.sweep)
 		_audio.play_blocked()
-		if not _zen_mode:
-			_persist_current_run()
+		_persist_current_run()
 		var blocked_taps := _blocked_tap_count()
-		_out_of_stars_pending = SCORING_SCRIPT.is_out_of_challenge_stars(blocked_taps, _grid.remaining_count(), _zen_mode)
+		_out_of_stars_pending = SCORING_SCRIPT.is_out_of_challenge_stars(blocked_taps, _grid.remaining_count())
 		_hud.set_remaining(_grid.remaining_count(), _level.arrow_count(), _move_count, blocked_taps)
 		return
 	if int(outcome.result) != ArrowHuntGrid.RemovalResult.REMOVED:
@@ -387,8 +385,8 @@ func _try_remove(arrow_id: int) -> void:
 		_assist_used = true
 		_hud.set_assist_clear_enabled(false)
 	_persist_current_run()
-	_out_of_stars_pending = SCORING_SCRIPT.is_out_of_challenge_stars(_blocked_tap_count(), _grid.remaining_count(), _zen_mode)
-	_renderer.refresh_arrows()
+	_out_of_stars_pending = SCORING_SCRIPT.is_out_of_challenge_stars(_blocked_tap_count(), _grid.remaining_count())
+	_renderer.refresh_arrow(arrow_id)
 	var flight := _renderer.make_line_arrow_instance(_renderer, line_arrow, _renderer.arrow_color(arrow_id))
 	flight.name = "FlyingLineArrow_%d" % arrow_id
 	_line_flights_by_arrow[arrow_id] = flight
@@ -427,10 +425,11 @@ func _finish_free_line_animation(flight: MeshInstance3D, arrow_id: int, complete
 
 
 func _complete_level() -> void:
+	_cancel_pending_run_save()
 	SaveManager.clear_arrow_hunt_run()
-	# Zen certifies completion with one star; Challenge rewards reflect mistakes left.
+	# Stars reflect the mistake stars left; Assist forfeits them.
 	var blocked_taps := _blocked_tap_count()
-	var awarded_stars := SCORING_SCRIPT.stars_for_completion(_level.arrows.size(), _move_count, _zen_mode, blocked_taps, _assist_used)
+	var awarded_stars := SCORING_SCRIPT.stars_for_completion(_level.arrows.size(), _move_count, blocked_taps, _assist_used)
 	var daily_streak := 0
 	var new_best := false
 	var gained_stars := 0
@@ -439,13 +438,13 @@ func _complete_level() -> void:
 	else:
 		var previous_level_stars := SaveManager.arrow_hunt_level_stars(_level_index)
 		var previous_total_stars := _total_stars
-		_total_stars = SaveManager.record_arrow_hunt_result(_level_index, awarded_stars, _zen_mode)
+		_total_stars = SaveManager.record_arrow_hunt_result(_level_index, awarded_stars)
 		new_best = awarded_stars > previous_level_stars
 		gained_stars = maxi(0, _total_stars - previous_total_stars)
 		_unlocked_level = maxi(_unlocked_level, _level_index + 1)
 		SaveManager.save_arrow_hunt_progress(_unlocked_level)
-	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _zen_mode, _move_count, _is_daily_run, _daily_date_key, _level.shape.display_name, _blocked_tap_count())
-	_hud.set_completion(awarded_stars, _total_stars, _zen_mode, _is_daily_run, daily_streak, _move_count, gained_stars, new_best)
+	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _move_count, _is_daily_run, _daily_date_key, _level.shape.display_name, _blocked_tap_count())
+	_hud.set_completion(awarded_stars, _total_stars, _is_daily_run, daily_streak, _move_count, gained_stars, new_best)
 	_hud.set_style_progress(_total_stars, _selected_skin)
 	_audio.play_complete()
 	if not _reduced_motion:
@@ -454,13 +453,40 @@ func _complete_level() -> void:
 		nudge.tween_property(_camera_rig, "position", _starting_camera_center, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
+## Taps mark the run dirty; the write happens at most once per RUN_SAVE_DELAY.
+## Pause, backgrounding, leaving the scene, failure and Settings flush at once.
 func _persist_current_run() -> void:
+	if not is_inside_tree():
+		_flush_run_save()
+		return
+	if _run_save_timer == null:
+		_run_save_timer = Timer.new()
+		_run_save_timer.name = "RunSaveTimer"
+		_run_save_timer.one_shot = true
+		_run_save_timer.wait_time = RUN_SAVE_DELAY
+		_run_save_timer.timeout.connect(_flush_run_save)
+		add_child(_run_save_timer)
+	if _run_save_timer.is_stopped():
+		_run_save_timer.start()
+
+
+func _run_save_pending() -> bool:
+	return _run_save_timer != null and not _run_save_timer.is_stopped()
+
+
+func _cancel_pending_run_save() -> void:
+	if _run_save_timer != null:
+		_run_save_timer.stop()
+
+
+func _flush_run_save() -> void:
+	_cancel_pending_run_save()
 	if _assist_used:
 		SaveManager.clear_arrow_hunt_run()
 		return
 	if _grid == null or _grid.remaining_count() <= 0:
 		return
-	SaveManager.save_arrow_hunt_run(_level_index, _grid.removed_ids_sorted(), _move_count, _zen_mode, _is_daily_run, _daily_date_key)
+	SaveManager.save_arrow_hunt_run(_level_index, _grid.removed_ids_sorted(), _move_count, _is_daily_run, _daily_date_key)
 
 
 func _blocked_tap_count() -> int:
@@ -556,14 +582,6 @@ func _on_accessible_clear_move_requested() -> void:
 	_try_remove(free_arrows[0])
 
 
-func _set_zen_mode(enabled: bool) -> void:
-	if _is_daily_run or _zen_mode == enabled:
-		return
-	_zen_mode = enabled
-	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, enabled)
-	_load_level()
-
-
 func _set_skin(skin_index: int) -> void:
 	if not SaveManager.set_arrow_hunt_skin(skin_index):
 		return
@@ -641,19 +659,9 @@ func _on_tutorial_step_changed(step: int) -> void:
 
 
 func _restart_level() -> void:
+	_cancel_pending_run_save()
 	SaveManager.clear_arrow_hunt_run()
 	_load_level()
-
-
-func _continue_in_zen() -> void:
-	if _is_daily_run:
-		return
-	_out_of_stars_pending = false
-	_out_of_stars_shown = false
-	_zen_mode = true
-	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_ZEN, true)
-	_persist_current_run()
-	_hud.continue_in_zen(_move_count)
 
 
 func _show_out_of_stars() -> void:
@@ -661,12 +669,12 @@ func _show_out_of_stars() -> void:
 		return
 	_out_of_stars_pending = false
 	_out_of_stars_shown = true
-	_persist_current_run()
+	_flush_run_save()
 	_hud.set_failed(_blocked_tap_count(), _grid.remaining_count())
 
 
 func _settings_from_pause() -> void:
-	_persist_current_run()
+	_flush_run_save()
 	HOME_MENU_SCRIPT.open_settings_on_next_ready = true
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
@@ -688,6 +696,8 @@ func _next_level() -> void:
 
 
 func _return_home() -> void:
+	if _run_save_pending():
+		_flush_run_save()
 	get_tree().change_scene_to_file("res://scenes/home_menu.tscn")
 
 

@@ -240,13 +240,13 @@ static func _test_scoring_rules(failures: Array[String]) -> void:
 	_check(failures, scoring.stars_for_moves(count, count + 2, 2) == 1, "two blocked taps leave one completion star")
 	_check(failures, scoring.stars_for_moves(count, count + 3, 3) == 0, "three blocked taps leave no completion stars")
 	_check(failures, scoring.stars_for_moves(count, count + 1) == 2, "blocked taps derive from moves minus arrows cleared")
-	_check(failures, scoring.stars_for_completion(count, count, true) == 1, "Zen completion awards one star")
-	_check(failures, scoring.stars_for_completion(count, count, false, 0, true) == 0, "assist use suppresses stars")
-	_check(failures, scoring.stars_for_completion(count, count + 1, false, 1) == 2, "Challenge completion rewards equal mistake stars left")
-	_check(failures, scoring.stars_for_completion(count, count + 2, false, 2) == 1, "two mistakes leave one Challenge completion star")
-	_check(failures, scoring.stars_for_completion(count, count + 1, false) == 2, "completion derives mistake stars from the unchanged move count")
-	_check(failures, scoring.is_out_of_challenge_stars(3, 1, false), "the third blocked tap ends an unfinished Challenge run")
-	_check(failures, not scoring.is_out_of_challenge_stars(3, 1, true), "Zen never fails from blocked taps")
+	_check(failures, scoring.stars_for_completion(count, count) == 3, "a clean completion awards three stars")
+	_check(failures, scoring.stars_for_completion(count, count, 0, true) == 0, "assist use suppresses stars")
+	_check(failures, scoring.stars_for_completion(count, count + 1, 1) == 2, "completion rewards equal mistake stars left")
+	_check(failures, scoring.stars_for_completion(count, count + 2, 2) == 1, "two mistakes leave one completion star")
+	_check(failures, scoring.stars_for_completion(count, count + 1) == 2, "completion derives mistake stars from the unchanged move count")
+	_check(failures, scoring.is_out_of_challenge_stars(3, 1), "the third blocked tap ends an unfinished run")
+	_check(failures, not scoring.is_out_of_challenge_stars(3, 0), "a finished board never fails")
 
 
 static func _has_face_coverage(level: ArrowHuntLevel, minimum_ratio: float) -> bool:
