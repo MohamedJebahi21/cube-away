@@ -28,6 +28,7 @@ Engine: Godot 4.7.2, headless, desktop Linux. No Android device run.
 - [x] Offline tools `tools/level_generator/` (never loaded by the game) — `a1c07e2`.
 - [x] 1,000 candidates measured; CSV at `tools/level_generator/analysis/candidate_metrics.csv` — `a1c07e2`. Raw layouts are git-ignored (`tools/level_generator/out/`).
 - [x] `docs/LEVEL_DIFFICULTY_MODEL.md` with formula, five ranges and blocking findings — `938aa61`.
+- [x] Generator fix (offline `tools/level_generator/partition_generator.gd`): 1,000 new candidates, 0 rejected, no 5×5–10×10 face repeats, chain depth up to 14, size-10 metrics vary. Proof: `docs/LEVEL_DIFFICULTY_MODEL.md` section 5, `analysis/partition_metrics.csv`, `tests/test_partition_generator.gd`.
 - [ ] Human calibration — not done (needs 3–5 players).
 - [ ] **STOP: final 100-level campaign and daily puzzles NOT baked or exported.** Waiting for the owner's explicit approval.
 

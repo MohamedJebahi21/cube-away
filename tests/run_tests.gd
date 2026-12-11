@@ -21,6 +21,7 @@ const TestPlayerRecordsScript = preload("res://tests/test_player_records.gd")
 const TestSaveDurabilityScript = preload("res://tests/test_save_durability.gd")
 const TestRunSaveBatchingScript = preload("res://tests/test_run_save_batching.gd")
 const TestLevelIndependenceScript = preload("res://tests/test_level_independence.gd")
+const TestPartitionGeneratorScript = preload("res://tests/test_partition_generator.gd")
 
 
 func _initialize() -> void:
@@ -33,6 +34,7 @@ func _initialize() -> void:
 	failures.append_array(TestMultiFaceModeScript.run())
 	failures.append_array(TestArrowHuntDataScript.run())
 	failures.append_array(TestLevelIndependenceScript.run())
+	failures.append_array(TestPartitionGeneratorScript.run())
 	failures.append_array(TestArrowHuntGenerationScript.run())
 	failures.append_array(TestFacetedShapesScript.run())
 	failures.append_array(TestLevel01Script.run())

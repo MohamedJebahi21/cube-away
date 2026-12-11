@@ -4,6 +4,8 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/level_generator/bake_levels.gd -- \
 ##       --candidates 1000 --first 0 --count 100 --out res://tools/level_generator/out/c.jsonl
 ##   godot ... -- --current 60      # measure the current levels 1..60 for comparison
+##   add --generator partition       # use partition_generator.gd instead of the
+##                                   # runtime generator (varied large faces)
 ##
 ## Each candidate is built by the existing ArrowHuntGenerator with its own seed
 ## and a size slot spread evenly over levels 1..100, then measured. Output is one
@@ -12,6 +14,7 @@ extends SceneTree
 
 const METRICS := preload("res://tools/level_generator/difficulty_metrics.gd")
 const RULES := preload("res://tools/level_generator/candidate_rules.gd")
+const PARTITION := preload("res://tools/level_generator/partition_generator.gd")
 const PLAYTHROUGHS := 200
 
 
@@ -21,18 +24,31 @@ func _initialize() -> void:
 	if args.has("current"):
 		_measure_current(int(args.current))
 	else:
-		_bake(int(args.get("candidates", 1000)), int(args.get("first", 0)), int(args.get("count", 1)), str(args.get("out", "res://tools/level_generator/out/candidates.jsonl")))
+		_bake(int(args.get("candidates", 1000)), int(args.get("first", 0)), int(args.get("count", 1)), str(args.get("out", "res://tools/level_generator/out/candidates.jsonl")), str(args.get("generator", "runtime")))
 	quit(0)
 
 
-func _bake(total: int, first: int, count: int, out_path: String) -> void:
+func _bake(total: int, first: int, count: int, out_path: String, generator: String) -> void:
 	var file := FileAccess.open(out_path, FileAccess.WRITE)
 	for index in range(first, mini(total, first + count)):
 		var slot := index % 100
 		var seed_value := hash("exitvector-candidate-%d" % index) & 0x7fffffff
 		var started := Time.get_ticks_msec()
-		var level := ArrowHuntGenerator.build_level(slot, seed_value)
+		var params := {}
+		var level: ArrowHuntLevel = null
+		if generator == "partition":
+			var knobs := RandomNumberGenerator.new()
+			knobs.seed = seed_value ^ 0x5bd1e995
+			params = {"mean_length": snappedf(knobs.randf_range(3.2, 5.6), 0.01), "depth_bias": snappedf(knobs.randf(), 0.01)}
+			level = PARTITION.build_level(slot, seed_value, params)
+			if level == null:
+				print("candidate %d slot %d generation failed" % [index, slot])
+				continue
+		else:
+			level = ArrowHuntGenerator.build_level(slot, seed_value)
 		var record := _record(level, seed_value)
+		record["generator"] = generator
+		record["params"] = params
 		record["candidate"] = index
 		record["slot"] = slot
 		record["generate_ms"] = Time.get_ticks_msec() - started
