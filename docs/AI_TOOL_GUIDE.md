@@ -41,7 +41,6 @@ scripts/
   camera/                     Camera rigs and Arrow Hunt trackball math
   ui/                         Menus, HUDs, semantic UI palette
   visuals/                    Arrow Hunt renderer and generated arrow-path geometry
-  monetization/               AdManager stub; no active ad network
   release/                    Signing configuration check and staged release exporter
 tests/                        Godot rule, integration, input, rendering and profiling scripts
 docs/                         Design specs, release docs, audits and implementation status
@@ -67,7 +66,7 @@ HomeMenu → Main/GameManager
                   ├── OrbitCamera + TapOrbitInput
                   ├── HUD
                   ├── SaveManager / PlayerRecords
-                  └── AudioManager / disabled AdManager stub
+                  └── AudioManager
 ```
 
 - `PuzzleGrid` owns cell occupancy, bounds, first-blocker lookup, and legal removal. It does not depend on scenes, colliders, or camera state.
@@ -99,7 +98,7 @@ The daily puzzle uses this same Arrow Hunt scene and seeded cube generator. `Pla
 
 - `SaveManager` stores campaign progress, settings, mode unlocks, Arrow Hunt progression, and the active Arrow Hunt run in local `user://progress.cfg`. Active Arrow Hunt snapshots contain run version, level identity, removed arrow IDs, move count, mode, and daily date where applicable. Version 2 discards old single-tile run snapshots while retaining saved stars and unlocked levels; the progress schema remains version 1. Runs save on successful removals and app pause/window close; only same-date daily snapshots resume. The project uses a stable `exit_vector` custom data-directory name and imports a prior default `Cube Away` save when found.
 - `PlayerRecords` records UTC daily dates, seed inputs, local clear totals, streaks, and achievements. Data is not synced to an account or server.
-- There is no analytics, login, cloud save, ad SDK, or active ad request path in the current source. `AdManager` is a stub; keep ads disabled.
+- There is no analytics, login, cloud save, ad SDK, or active ad request path in the current source. The old `AdManager` placeholder was removed; adding ads would need a real provider integration.
 - The project privacy setting `application/config/privacy_policy_url` is blank. The home-menu policy button is enabled only for an HTTPS URL. The draft policy needs publisher review and publication before a store release.
 - Release preset signing fields are intentionally blank. `scripts/release/export_release.py` stages secrets only in a temporary project copy and expects an external keystore and local Godot/Android export setup.
 

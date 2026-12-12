@@ -19,7 +19,6 @@ const VOLUME_STEPS: Array[float] = [0.35, 0.65, 0.85, 1.0]
 @onready var _world_environment: WorldEnvironment = $WorldEnvironment
 
 var _audio: AudioManager = null
-var _ad_manager: AdManager = null
 var _removal_combo = REMOVAL_COMBO_TRACKER_SCRIPT.new()
 var _blocked_cube_taps := 0
 
@@ -139,7 +138,6 @@ func _handle_back_request() -> void:
 		_hud.show_leave_confirm()
 
 
-
 func _process(delta: float) -> void:
 	if not OS.is_debug_build() or not _performance_debug_enabled:
 		return
@@ -160,11 +158,6 @@ func _setup_subsystems() -> void:
 	_audio = AudioManager.new()
 	_audio.name = "AudioManager"
 	add_child(_audio)
-
-	_ad_manager = AdManager.new()
-	_ad_manager.name = "AdManager"
-	_ad_manager.rewarded_hint_completed.connect(_on_rewarded_hint_completed)
-	add_child(_ad_manager)
 
 
 func _load_saved_progression() -> void:
@@ -310,13 +303,10 @@ func _on_performance_debug_toggled(enabled: bool) -> void:
 func _on_hint_pressed() -> void:
 	if _hud != null and _hud.is_complete_visible():
 		return
-	if _ad_manager != null:
-		_ad_manager.request_rewarded_hint()
-	else:
-		_on_rewarded_hint_completed()
+	_show_hint()
 
 
-func _on_rewarded_hint_completed() -> void:
+func _show_hint() -> void:
 	var cell := _board.show_hint()
 	if cell != PuzzleGrid.NO_BLOCKER:
 		if _hud != null:
@@ -408,7 +398,7 @@ func _on_tutorial_completed() -> void:
 	# Teach by doing: the first campaign move after the tutorial highlights a
 	# cube that can actually leave instead of leaving the player to guess.
 	if not _is_daily_challenge and not _is_multiface_demo and _current_level_index == 0:
-		_on_rewarded_hint_completed()
+		_show_hint()
 
 
 func _on_tutorial_replay_pressed() -> void:
@@ -586,8 +576,6 @@ func _on_board_cleared() -> void:
 		mastery_stars,
 		_blocked_cube_taps
 	)
-	if _ad_manager != null and not _is_daily_challenge:
-		_ad_manager.on_level_completed()
 
 
 func _clear_hover() -> void:

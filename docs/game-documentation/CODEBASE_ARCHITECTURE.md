@@ -17,16 +17,15 @@
 | `scripts/input/` | Tap/drag/pinch classification and physical touch metrics |
 | `scripts/ui/` | Home menu, two HUDs, overlays, shared semantic palette |
 | `scripts/visuals/` | Arrow Hunt batched renderer and generated arrow-path geometry |
-| `scripts/monetization/` | Disabled/incomplete ad adapter |
 | `shaders/` | Sky gradient and UI vignette |
 | `tests/` | Rules, campaign, scene smoke, gestures, and tap stress checks |
 | `docs/` | Puzzle specification, catalog/audit notes, and this knowledge base |
 
-There are no declared third-party GDScript libraries or plugin dependencies in the gameplay path. Android export uses Godot's Android export support and the configured Android SDK/build tools. `AdManager` probes for known engine singletons but does not implement a provider call.
+There are no declared third-party GDScript libraries or plugin dependencies in the gameplay path. Android export uses Godot's Android export support and the configured Android SDK/build tools.
 
 ## Main scene and ownership
 
-`Main` (`scenes/main.tscn`) owns the runtime coordinator `GameManager`. It references `Board`, `OrbitCamera`, `TapOrbitInput`, `HUD`, and `WorldEnvironment`. `GameManager._ready()` creates `AudioManager` and `AdManager` child nodes, connects signals, loads persistence, then starts the saved level.
+`Main` (`scenes/main.tscn`) owns the runtime coordinator `GameManager`. It references `Board`, `OrbitCamera`, `TapOrbitInput`, `HUD`, and `WorldEnvironment`. `GameManager._ready()` creates the `AudioManager` child node, connects signals, loads persistence, then starts the saved level.
 
 `Board` owns one `PuzzleGrid` and a dictionary mapping each live `Vector3i` cell to its `CubeView`. It instantiates `scenes/cube.tscn`, calls `setup(GridCube)`, assigns the centered world position, and calls `play_intro()`. It commits removals through the grid before animating the view.
 
@@ -61,7 +60,7 @@ flowchart TD
 - **Rendering and interaction**: `Board`, `CubeView`, `CubeMesh`, `OrbitCamera`, `TapOrbitInput`.
 - **Coordination**: `GameManager` wires input, raycast, Board events, HUD actions, audio, background, and saves.
 - **Interface**: `HUD` creates the top status card/actions, blocked/missed-tap text, completion dialog, and scrollable five-chapter selector at runtime.
-- **Services**: `SaveManager` is static configuration persistence; `AudioManager` creates PCM cues and handheld haptics; `AdManager` is a disabled stub.
+- **Services**: `SaveManager` is static configuration persistence; `AudioManager` creates PCM cues and handheld haptics.
 
 ## Architectural boundaries
 
