@@ -364,7 +364,7 @@ func _try_remove(arrow_id: int) -> void:
 	if int(outcome.result) in [ArrowHuntGrid.RemovalResult.BLOCKED, ArrowHuntGrid.RemovalResult.REMOVED]:
 		# Count successful assisted clears too, so move_count - removed_ids remains the blocked-tap count.
 		_move_count += 1
-	var line_arrow := outcome.get("line_arrow") as LineArrow
+	var line_arrow := outcome.line_arrow as LineArrow
 	if int(outcome.result) == ArrowHuntGrid.RemovalResult.BLOCKED:
 		if line_arrow == null:
 			return
@@ -390,7 +390,7 @@ func _try_remove(arrow_id: int) -> void:
 	var flight := _renderer.make_line_arrow_instance(_renderer, line_arrow, _renderer.arrow_color(arrow_id))
 	flight.name = "FlyingLineArrow_%d" % arrow_id
 	_line_flights_by_arrow[arrow_id] = flight
-	var path_steps := int(outcome.sweep.get("steps", 0))
+	var path_steps := outcome.sweep.steps
 	var total_distance := float(path_steps + line_arrow.cells.size()) + 0.65
 	var fade_start_distance := minf(total_distance, float(path_steps) + 1.0)
 	var animation_duration := total_distance / LINE_ARROW_SPEED_CELLS_PER_SEC
@@ -495,9 +495,9 @@ func _blocked_tap_count() -> int:
 	return SCORING_SCRIPT.blocked_tap_count(_move_count, _grid.removed_ids_sorted().size())
 
 
-func _play_blocked_bounce(line_arrow: LineArrow, sweep: Dictionary) -> void:
+func _play_blocked_bounce(line_arrow: LineArrow, sweep: ArrowHuntSweep) -> void:
 	var arrow_id := line_arrow.arrow_id
-	var contact_distance := maxf(0.1, float(sweep.get("steps", 1)) - 0.35)
+	var contact_distance := maxf(0.1, float(sweep.steps) - 0.35)
 	_renderer.set_arrow_blocked(arrow_id, true)
 	_renderer.set_arrow_hidden_for_animation(arrow_id, true)
 	var view := _renderer.make_line_arrow_instance(_renderer, line_arrow, BLOCKED_LINE_COLOR)

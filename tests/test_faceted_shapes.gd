@@ -67,9 +67,9 @@ static func _test_faceted_levels_generation_and_solvability() -> void:
 		var solve_result := ArrowHuntSolver.solve(level)
 		assert(solve_result.solvable, "cube level %d must be 100%% solvable by construction" % level_idx)
 		assert(solve_result.remaining == 0, "all arrows of level %d must be eliminated" % level_idx)
-		assert(int(solve_result.get("wave_count", 0)) >= 1, "level %d must clear in at least one wave" % level_idx)
+		assert(solve_result.wave_count >= 1, "level %d must clear in at least one wave" % level_idx)
 		print("  ok   generated cube level %02d: %d lines, %d waves, 100%% solvable" % [
-			level_idx + 1, level.arrow_count(), int(solve_result.get("wave_count", 0))
+			level_idx + 1, level.arrow_count(), solve_result.wave_count
 		])
 
 
