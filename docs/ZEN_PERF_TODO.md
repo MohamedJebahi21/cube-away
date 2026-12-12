@@ -1,6 +1,6 @@
 # Branch `agent/zen-perf` — TODO with evidence
 
-Baseline: `0dc07ac` (main). Commits on this branch: `eaa2f2a` (code + tests), `253584b` / `ed338bf` / `1c152eb` (cleanup),
+Baseline: `0dc07ac` (main). Commits on this branch: `eaa2f2a` (code + tests), `4458b38` / `3e6b577` / `2f23076` (cleanup),
 `a1c07e2` (offline level tools + metrics), `938aa61` (docs), this file.
 Engine: Godot 4.7.2, headless, desktop Linux. No Android device run.
 
@@ -24,9 +24,9 @@ Engine: Godot 4.7.2, headless, desktop Linux. No Android device run.
 - [x] Developer-only save note removed from level map; empty HUD stars higher contrast — `eaa2f2a`.
 - [x] Audio fallback synthesis guard — `eaa2f2a`. Fallback cues are Callables run only when no recorded file ships, cached across scene reloads (`scripts/game/audio_manager.gd`).
 - [x] Home cube idle spin — `eaa2f2a`. Spin and hero-viewport rendering stop while a page covers Home and while the app is backgrounded (`scripts/ui/home_menu.gd`).
-- [x] Typed result classes — `253584b`. `ArrowHuntSweep`, `ArrowHuntRemoval`, `ArrowHuntSolveResult` replace the gameplay-path dictionaries. Proof: full suite passes; `tests/test_arrow_hunt_data.gd` reads the typed fields.
-- [x] Unused ad stub removed — `ed338bf`. `scripts/monetization/ad_manager.gd` deleted; Hint calls the hint directly. The 6-SIDE demo catalog is not unused (it drives the 6-SIDE mode) and stays.
-- [x] Largest script split — `1c152eb`. `hud.gd` 1,821 → 1,454 lines plus `hud_style.gd` (78) and `hud_level_select.gd` (305); a script check confirmed every function, var, const and signal moved exactly once.
+- [x] Typed result classes — `4458b38`. `ArrowHuntSweep`, `ArrowHuntRemoval`, `ArrowHuntSolveResult` replace the gameplay-path dictionaries. Proof: full suite passes; `tests/test_arrow_hunt_data.gd` reads the typed fields.
+- [x] Unused ad stub removed — `3e6b577`. `scripts/monetization/ad_manager.gd` deleted; Hint calls the hint directly. The 6-SIDE demo catalog is not unused (it drives the 6-SIDE mode) and stays.
+- [x] Largest script split — `2f23076`. `hud.gd` 1,821 → 1,454 lines plus `hud_style.gd` (78) and `hud_level_select.gd` (305); a script check confirmed every function, var, const and signal moved exactly once.
 - [ ] Still large, left as is: `arrow_hunt_generator.gd` (1,369), `arrow_hunt_hud.gd` (1,201), `home_menu.gd` (979). Splitting them is cosmetic and riskier than its value before launch.
 
 ## Difficulty analysis (checkpoint)
