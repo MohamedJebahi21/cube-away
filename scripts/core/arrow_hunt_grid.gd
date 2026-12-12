@@ -92,15 +92,15 @@ func line_arrow_for_id(arrow_id: int):
 	return _arrows_by_id.get(arrow_id, null) if _uses_line_arrows else null
 
 
-func sweep(arrow_id: int, active_override: Dictionary = {}) -> Dictionary:
+func sweep(arrow_id: int, active_override: Dictionary = {}) -> ArrowHuntSweep:
 	if _uses_line_arrows:
 		return _sweep_line(arrow_id, _active_ids if active_override.is_empty() else active_override)
 	var arrow: Variant = arrow_for_id(arrow_id)
 	if arrow == null:
-		return {"found": false, "blocker_id": -1, "steps": 0, "exit_cell": Vector2i.ZERO}
+		return ArrowHuntSweep.missing()
 	var region := _region_for_id(arrow.region_id)
 	if region == null:
-		return {"found": false, "blocker_id": -1, "steps": 0, "exit_cell": arrow.cell_2d}
+		return ArrowHuntSweep.missing(arrow.cell_2d)
 	var active := _active_ids if active_override.is_empty() else active_override
 	if arrow.arrow_type == SurfaceArrow.ArrowType.DOUBLE_ENDED:
 		var primary := _sweep_straight(arrow, arrow.direction_2d, active)
@@ -115,50 +115,42 @@ func sweep(arrow_id: int, active_override: Dictionary = {}) -> Dictionary:
 	return _sweep_straight(arrow, arrow.direction_2d, active)
 
 
-func _sweep_line(arrow_id: int, active: Dictionary) -> Dictionary:
+func _sweep_line(arrow_id: int, active: Dictionary) -> ArrowHuntSweep:
 	var arrow: Variant = _arrows_by_id.get(arrow_id, null)
 	if arrow == null:
-		return {"found": false, "blocker_id": -1, "steps": 0, "exit_cell": Vector2i.ZERO}
+		return ArrowHuntSweep.missing()
 	var head: Vector2i = arrow.head_cell()
 	var direction: Vector2i = arrow.exit_direction()
 	var region := _region_for_id(arrow.region_id)
 	if region == null or absi(direction.x) + absi(direction.y) != 1:
-		return {"found": false, "blocker_id": -1, "steps": 0, "exit_cell": head, "direction_2d": direction}
+		return ArrowHuntSweep.missing(head, direction)
 	var cursor := head + direction
 	var steps := 0
 	while region.contains_cell(cursor):
 		steps += 1
 		var blocker_id := int(_arrows_by_region_cell.get(_cell_key(arrow.region_id, cursor), -1))
 		if blocker_id >= 0 and blocker_id != arrow_id and active.has(blocker_id):
-			return {
-				"found": true, "blocker_id": blocker_id, "steps": steps,
-				"exit_cell": cursor, "direction_2d": direction,
-				"exit_region_id": arrow.region_id, "wrapped": false,
-			}
+			return ArrowHuntSweep.on_face(blocker_id, steps, cursor, direction, arrow.region_id)
 		cursor += direction
-	return {
-		"found": true, "blocker_id": -1, "steps": steps,
-		"exit_cell": cursor, "direction_2d": direction,
-		"exit_region_id": arrow.region_id, "wrapped": false,
-	}
+	return ArrowHuntSweep.on_face(-1, steps, cursor, direction, arrow.region_id)
 
 
-func _sweep_straight(arrow: SurfaceArrow, direction: Vector2i, active: Dictionary) -> Dictionary:
+func _sweep_straight(arrow: SurfaceArrow, direction: Vector2i, active: Dictionary) -> ArrowHuntSweep:
 	var region := _region_for_id(arrow.region_id)
 	if region == null:
-		return {"found": false, "blocker_id": -1, "steps": 0, "exit_cell": arrow.cell_2d, "direction_2d": direction}
+		return ArrowHuntSweep.missing(arrow.cell_2d, direction)
 	var cursor := arrow.cell_2d + direction
 	var steps := 0
 	while region.contains_cell(cursor):
 		steps += 1
 		var blocker_id := int(_arrows_by_region_cell.get(_cell_key(arrow.region_id, cursor), -1))
 		if blocker_id >= 0 and active.has(blocker_id) and blocker_id != arrow.arrow_id:
-			return {"found": true, "blocker_id": blocker_id, "steps": steps, "exit_cell": cursor, "direction_2d": direction, "exit_region_id": arrow.region_id, "wrapped": false}
+			return ArrowHuntSweep.on_face(blocker_id, steps, cursor, direction, arrow.region_id)
 		cursor += direction
-	return {"found": true, "blocker_id": -1, "steps": steps, "exit_cell": cursor, "direction_2d": direction, "exit_region_id": arrow.region_id, "wrapped": false}
+	return ArrowHuntSweep.on_face(-1, steps, cursor, direction, arrow.region_id)
 
 
-func _sweep_wrap(arrow: SurfaceArrow, region: ArrowFaceRegion, active: Dictionary) -> Dictionary:
+func _sweep_wrap(arrow: SurfaceArrow, region: ArrowFaceRegion, active: Dictionary) -> ArrowHuntSweep:
 	var path := _sweep_straight(arrow, arrow.direction_2d, active)
 	if int(path.blocker_id) >= 0:
 		return path
@@ -169,20 +161,14 @@ func _sweep_wrap(arrow: SurfaceArrow, region: ArrowFaceRegion, active: Dictionar
 	var next_region := neighbor.region as ArrowFaceRegion
 	var next_cell: Vector2i = neighbor.cell
 	var blocker_id := int(_arrows_by_region_cell.get(_cell_key(next_region.region_id, next_cell), -1))
-	if blocker_id >= 0 and active.has(blocker_id) and blocker_id != arrow.arrow_id:
-		return {
-			"found": true, "blocker_id": blocker_id, "steps": int(path.steps) + 1,
-			"exit_cell": next_cell, "direction_2d": path.direction_2d,
-			"exit_region_id": next_region.region_id, "wrapped": true,
-			"wrap_region_id": next_region.region_id, "wrap_cell": next_cell,
-		}
-	return {
-		"found": true, "blocker_id": -1, "steps": int(path.steps) + 1,
-		"exit_cell": next_cell, "direction_2d": path.direction_2d,
-		"exit_region_id": next_region.region_id, "wrapped": true,
-		"wrap_region_id": next_region.region_id, "wrap_cell": next_cell,
-		"exit_direction_3d": _region_normal(next_region),
-	}
+	var blocked := blocker_id >= 0 and active.has(blocker_id) and blocker_id != arrow.arrow_id
+	var wrapped_path := ArrowHuntSweep.on_face(blocker_id if blocked else -1, path.steps + 1, next_cell, path.direction_2d, next_region.region_id)
+	wrapped_path.wrapped = true
+	wrapped_path.wrap_region_id = next_region.region_id
+	wrapped_path.wrap_cell = next_cell
+	if not blocked:
+		wrapped_path.exit_direction_3d = _region_normal(next_region)
+	return wrapped_path
 
 
 func is_free(arrow_id: int) -> bool:
@@ -266,25 +252,19 @@ func _region_normal(region: ArrowFaceRegion) -> Vector3:
 
 
 ## Checks the path and removes the arrow ID before any visual effect.
-func try_remove(arrow_id: int) -> Dictionary:
+func try_remove(arrow_id: int) -> ArrowHuntRemoval:
 	if not is_active(arrow_id):
-		return {"result": RemovalResult.MISSING, "arrow": null, "sweep": {}}
+		return ArrowHuntRemoval.make(RemovalResult.MISSING, null, null, ArrowHuntSweep.missing())
 	var path := sweep(arrow_id)
-	if int(path.blocker_id) >= 0:
-		return {
-			"result": RemovalResult.BLOCKED,
-			"arrow": arrow_for_id(arrow_id),
-			"line_arrow": line_arrow_for_id(arrow_id),
-			"sweep": path,
-			"completed": false,
-		}
+	if path.blocker_id >= 0:
+		return ArrowHuntRemoval.make(RemovalResult.BLOCKED, arrow_for_id(arrow_id), line_arrow_for_id(arrow_id), path)
 	var removed_arrow: Variant = arrow_for_id(arrow_id)
 	var removed_line: Variant = line_arrow_for_id(arrow_id)
 	_active_ids.erase(arrow_id)
 	var completed := _active_ids.is_empty() and not _completion_emitted
 	if completed:
 		_completion_emitted = true
-	return {"result": RemovalResult.REMOVED, "arrow": removed_arrow, "line_arrow": removed_line, "sweep": path, "completed": completed}
+	return ArrowHuntRemoval.make(RemovalResult.REMOVED, removed_arrow, removed_line, path, completed)
 
 
 func free_arrows_sorted() -> Array[int]:

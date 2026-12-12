@@ -89,7 +89,7 @@ static func measure(level: ArrowHuntLevel, playthroughs: int = 200, seed_value: 
 		"start_move_share": float(start_free) / float(maxi(1, arrow_count)),
 		"blocked_share": 1.0 - float(start_free) / float(maxi(1, arrow_count)),
 		"chain_depth": int(solve.chain_depth),
-		"wave_count": int(solve.get("wave_count", 0)),
+		"wave_count": solve.wave_count,
 		"avg_choices": choice_sum / float(maxi(1, choice_steps)),
 		"min_choices": min_choices,
 		"forced_share": float(forced_steps) / float(maxi(1, choice_steps)),

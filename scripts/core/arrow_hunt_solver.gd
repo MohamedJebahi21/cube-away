@@ -3,25 +3,24 @@ extends RefCounted
 ## Solveur indépendant de la caméra et de la présentation.
 
 
-static func solve(level: ArrowHuntLevel) -> Dictionary:
+static func solve(level: ArrowHuntLevel) -> ArrowHuntSolveResult:
+	var result := ArrowHuntSolveResult.new()
 	if level == null:
-		return {"solvable": false, "waves": [], "chain_depth": 0, "remaining": 0}
+		return result
 	var grid := ArrowHuntGrid.new(level)
-	var waves: Array[Array] = []
 	while grid.remaining_count() > 0:
 		var free_now := grid.free_arrows_sorted()
 		if free_now.is_empty():
-			return {"solvable": false, "waves": waves, "chain_depth": grid.remaining_count(), "remaining": grid.remaining_count()}
-		waves.append(free_now.duplicate())
+			result.chain_depth = grid.remaining_count()
+			result.remaining = grid.remaining_count()
+			return result
+		result.waves.append(free_now.duplicate())
 		for arrow_id in free_now:
 			grid.try_remove(arrow_id)
-	return {
-		"solvable": true,
-		"waves": waves,
-		"chain_depth": _longest_dependency_chain(level),
-		"remaining": 0,
-		"wave_count": waves.size(),
-	}
+	result.solvable = true
+	result.chain_depth = _longest_dependency_chain(level)
+	result.wave_count = result.waves.size()
+	return result
 
 
 static func _longest_dependency_chain(level: ArrowHuntLevel) -> int:

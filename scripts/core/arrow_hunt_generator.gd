@@ -147,7 +147,7 @@ static func measure(level: ArrowHuntLevel) -> Dictionary:
 			side_counts[normal_key] = int(side_counts.get(normal_key, 0)) + 1
 	return {
 		"solvable": bool(result.solvable),
-		"wave_count": int(result.get("wave_count", 0)),
+		"wave_count": result.wave_count,
 		"chain_depth": int(result.chain_depth),
 		"density": float(occupied_cells) / float(maxi(1, surface_cells)),
 		"region_count": level.face_regions.size(),
@@ -157,7 +157,7 @@ static func measure(level: ArrowHuntLevel) -> Dictionary:
 		"shape_cells": level.shape.cells.size(),
 		"measured_difficulty": float(level.arrow_count()) + float(level.shape.cells.size()) * 0.15
 			+ float(level.face_regions.size()) * 3.0 + float(result.chain_depth) * 8.0
-			+ float(result.get("wave_count", 0)) * 2.0,
+			+ float(result.wave_count) * 2.0,
 	}
 
 

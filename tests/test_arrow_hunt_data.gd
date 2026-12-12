@@ -307,7 +307,7 @@ static func _test_arrow_hunt_grid_and_solver(failures: Array[String]) -> void:
 	var first := grid.try_remove(10)
 	_check(failures, int(first.result) == ArrowHuntGrid.RemovalResult.REMOVED and bool(first.completed), "final removal signals victory exactly once")
 	var duplicate := grid.try_remove(10)
-	_check(failures, int(duplicate.result) == ArrowHuntGrid.RemovalResult.MISSING and not bool(duplicate.get("completed", false)), "removed id does not signal second victory")
+	_check(failures, int(duplicate.result) == ArrowHuntGrid.RemovalResult.MISSING and not duplicate.completed, "removed id does not signal second victory")
 	var solution := ArrowHuntSolver.solve(level)
 	_check(failures, bool(solution.solvable) and solution.wave_count == 2, "solver clears level in deterministic waves")
 	_check(failures, solution.waves[0] == [20] and solution.waves[1] == [10], "waves preserve legal dependency order")
@@ -563,7 +563,7 @@ static func _test_special_arrow_types(failures: Array[String]) -> void:
 	]
 	var wrap_grid := ArrowHuntGrid.new(wrap_level)
 	var wrapped_path := wrap_grid.sweep(0)
-	_check(failures, bool(wrapped_path.get("wrapped", false)), "wrap arrow crosses from a cube side onto the adjacent top face")
+	_check(failures, wrapped_path.wrapped, "wrap arrow crosses from a cube side onto the adjacent top face")
 	_check(failures, int(wrapped_path.blocker_id) == 1 and not wrap_grid.is_free(0), "an arrow on the adjacent face blocks a wrap arrow")
 	_check(failures, bool(ArrowHuntSolver.solve(wrap_level).solvable), "solver removes the adjacent-face blocker before the wrap arrow")
 	wrap_grid.try_remove(1)
