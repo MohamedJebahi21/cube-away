@@ -47,7 +47,9 @@ const KEY_DAILY_STREAK_DATE := "daily_streak_date"
 const KEY_DAILY_ARROWS_REMOVED := "daily_arrows_removed"
 const ARROW_HUNT_LEVEL_COUNT := 36
 ## v3: the removed second mode is gone; older in-progress runs are discarded.
-const ARROW_HUNT_RUN_VERSION := 3
+## v4: generated faces now come from the partition generator, so saved runs
+## from the old layouts are discarded (stars and unlocks are kept).
+const ARROW_HUNT_RUN_VERSION := 4
 const ARROW_HUNT_SKIN_UNLOCKS: Array[int] = [0, 5, 20, 45]
 
 
