@@ -35,3 +35,15 @@ Use this page to choose the current source of truth. Older audit and reconstruct
 `project-reconstruction/`, phase reports, and dated visual-validation artifacts preserve the reasoning and evidence from earlier work. Some use the former product name or Android application ID because they describe that dated build. Treat their results as snapshots, not a claim that the current working tree was rerun or re-profiled.
 
 The dated [codebase audit](CODEBASE_AUDIT.md), [final technical report](FINAL_TECHNICAL_REPORT.md), [technical audit](game-documentation/TECHNICAL_AUDIT.md), and Arrow Hunt design/TODO documents also contain historical findings or design targets. Their headers point to current source documents where a later change superseded them.
+
+
+## AI Android game development environment
+
+- [Environment audit](ai-game-development/environment-audit.md)
+- [Installed upstream and custom skills](ai-game-development/installed-skills.md)
+- [Custom skills](ai-game-development/custom-skills.md)
+- [MCP configuration](ai-game-development/mcp-configuration.md)
+- [Android toolchain](ai-game-development/android-toolchain.md)
+- [Reusable Godot workflows](ai-game-development/godot-workflows.md)
+- [Troubleshooting](ai-game-development/troubleshooting.md)
+- [Installation report](ai-game-development/installation-report.md)
