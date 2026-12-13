@@ -14,6 +14,12 @@ const FACE_FILL_COVERAGE_TARGET := 0.95
 const FACE_LAYOUT_RESTARTS := 8
 const MAX_PATH_HEAD_CANDIDATES := 8
 const MAX_PATH_SEARCH_NODES := 256
+const PARTITION_SCRIPT_PATH := "res://scripts/core/arrow_hunt_partition.gd"
+const PARTITION_MEAN_LENGTH_MIN := 3.4
+const PARTITION_MEAN_LENGTH_MAX := 4.8
+const PARTITION_DEPTH_BIAS_MAX := 0.6
+## Retries when a face comes out the same as another face of the same cube.
+const FACE_REPEAT_RETRIES := 12
 const RECIPE_NAMES: Array[String] = [
 	"cube", "elbow", "staircase", "cross", "bridge", "towers",
 	"heart", "duck", "cup",
@@ -24,6 +30,7 @@ const DIRECTIONS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP,
 ## Campaign levels built this session, by index. Each level depends only on its
 ## own index and seed, so opening level N no longer builds levels 1..N-1 first.
 static var _default_levels: Dictionary = {}
+static var _partition_script_cache: GDScript = null
 
 
 static func build_level(level_index: int, seed_value: int = -1) -> ArrowHuntLevel:
@@ -171,13 +178,40 @@ static func _generate_line_arrows(level: ArrowHuntLevel, seed_value: int) -> Arr
 		var swap_region: ArrowFaceRegion = regions[index]
 		regions[index] = regions[swap_index]
 		regions[swap_index] = swap_region
+	var used_face_keys: Dictionary = {}
 	for region in regions:
 		if line_arrows.size() >= ArrowHuntLevel.MAX_ARROWS:
 			break
-		var target_coverage := FACE_FILL_COVERAGE_TARGET if level.level_index >= 5 else FACE_MAIN_COVERAGE_TARGET
-		var face_lines := _generate_face_line_arrows(region, rng, line_arrows.size(), ArrowHuntLevel.MAX_ARROWS - line_arrows.size(), target_coverage)
+		var face_cap := mini(ArrowHuntLevel.MAX_ARROWS - line_arrows.size(), ArrowHuntLevel.MAX_ARROWS / maxi(1, regions.size()))
+		# Each face gets its own average arrow length so faces of one cube differ.
+		var mean_length := rng.randf_range(PARTITION_MEAN_LENGTH_MIN, PARTITION_MEAN_LENGTH_MAX)
+		var partition := _partition_script()
+		var face_lines: Array = []
+		for _retry in FACE_REPEAT_RETRIES:
+			face_lines = partition.generate_face(region, rng, line_arrows.size(), face_cap, mean_length, _partition_depth_bias(level.level_index))
+			if face_lines.is_empty():
+				break
+			var key: String = partition.face_key(face_lines)
+			if not used_face_keys.has(key):
+				used_face_keys[key] = true
+				break
+		if face_lines.is_empty():
+			var target_coverage := FACE_FILL_COVERAGE_TARGET if level.level_index >= 5 else FACE_MAIN_COVERAGE_TARGET
+			face_lines = _generate_face_line_arrows(region, rng, line_arrows.size(), ArrowHuntLevel.MAX_ARROWS - line_arrows.size(), target_coverage)
 		line_arrows.append_array(face_lines)
 	return line_arrows
+
+
+static func _partition_script() -> GDScript:
+	# Loaded lazily: arrow_hunt_partition.gd preloads this script.
+	if _partition_script_cache == null:
+		_partition_script_cache = load(PARTITION_SCRIPT_PATH)
+	return _partition_script_cache
+
+
+## Later levels search harder for long "this arrow waits for that one" chains.
+static func _partition_depth_bias(level_index: int) -> float:
+	return clampf(float(level_index) / 60.0, 0.0, PARTITION_DEPTH_BIAS_MAX)
 
 
 static func _generate_face_line_arrows(
