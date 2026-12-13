@@ -3,6 +3,12 @@ extends RefCounted
 ## Tracks Challenge mistake stars and completion rewards without changing puzzle rules.
 
 const CHALLENGE_MISTAKE_STARS := 3
+## Free hints per level attempt (Arrow Hunt and Classic). Restart refills them.
+const HINTS_PER_LEVEL := 3
+
+
+static func hints_left(hints_used: int) -> int:
+	return maxi(0, HINTS_PER_LEVEL - maxi(0, hints_used))
 
 
 static func blocked_tap_count(move_count: int, removed_count: int) -> int:

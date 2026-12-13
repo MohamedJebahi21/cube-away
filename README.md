@@ -11,7 +11,7 @@ The modes have separate rule grids and progression. A clear path removes an arro
 
 ## Player features
 
-- One-finger orbit, two-finger pinch zoom, tap selection, hints, and a clear-move action.
+- One-finger orbit, two-finger pinch zoom, tap selection, three free hints per level (Restart refills them), and a clear-move action.
 - Three-mistake-star Challenge play, unlockable arrow styles, and daily streaks in Arrow Hunt.
 - Sound, haptics, reduced-motion, high-contrast colors, and larger text settings.
 - Local save backups and Android platform backup. No accounts, cloud sync, analytics, or active ads are implemented.
@@ -51,6 +51,12 @@ Read [AGENTS.md](AGENTS.md) and [docs/AI_TOOL_GUIDE.md](docs/AI_TOOL_GUIDE.md) b
 
 Progress and settings are stored in `user://progress.cfg` under the stable custom user-data directory `exit_vector`. On the first run after the rename, `SaveManager` imports an existing save from the previous default project-name directory if one is present. Saves remain on-device; Android backup is enabled in both export presets.
 
+## Playtest pack
+
+Settings → Playtest opens 10 pre-made levels, from easy to hard, for calibrating the difficulty model before the campaign is made. Testers play them in order, tap how hard each felt (1–5), then tap **Copy results** and send the text. Playtest runs never change campaign stars, unlocks or the saved campaign run. See [docs/PLAYTEST.md](docs/PLAYTEST.md).
+
+The levels live in `data/playtest/playtest_levels.json` and are rebuilt on the phone from stored arrow paths, with no generation. Turn the page off before a store release with `config/playtest_enabled=false` in `project.godot`; `scripts/release/preflight.py` fails while it is on.
+
 ## Run and test
 
 Open the project in Godot 4.7.2 or run it from the project root:
@@ -86,4 +92,4 @@ python scripts/release/export_release.py
 
 The script prompts for key details locally and stages them in a temporary project. Never place signing passwords or keystores in the repository, command history, or chat. Run `python scripts/release/preflight.py` and review [docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md](docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md) before release. A successful desktop export is not a substitute for physical-device testing or Play Console review.
 
-The public privacy-policy URL remains blank until the publisher provides a finalized HTTPS policy. Ads are a disabled stub. The repository contains Android export presets only; it has no iOS or desktop export presets.
+The public privacy-policy URL remains blank until the publisher provides a finalized HTTPS policy. The game has no ads. The repository contains Android export presets only; it has no iOS or desktop export presets.

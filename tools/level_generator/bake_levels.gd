@@ -32,14 +32,12 @@ func _bake(total: int, first: int, count: int, out_path: String, generator: Stri
 	var file := FileAccess.open(out_path, FileAccess.WRITE)
 	for index in range(first, mini(total, first + count)):
 		var slot := index % 100
-		var seed_value := hash("exitvector-candidate-%d" % index) & 0x7fffffff
+		var seed_value := candidate_seed(index)
 		var started := Time.get_ticks_msec()
 		var params := {}
 		var level: ArrowHuntLevel = null
 		if generator == "partition":
-			var knobs := RandomNumberGenerator.new()
-			knobs.seed = seed_value ^ 0x5bd1e995
-			params = {"mean_length": snappedf(knobs.randf_range(3.2, 5.6), 0.01), "depth_bias": snappedf(knobs.randf(), 0.01)}
+			params = partition_params(seed_value)
 			level = PARTITION.build_level(slot, seed_value, params)
 			if level == null:
 				print("candidate %d slot %d generation failed" % [index, slot])
@@ -55,6 +53,18 @@ func _bake(total: int, first: int, count: int, out_path: String, generator: Stri
 		file.store_line(JSON.stringify(record))
 		print("candidate %d slot %d arrows %d rejected=%d" % [index, slot, level.arrow_count(), record.rejections.size()])
 	file.close()
+
+
+## Seed and knobs of partition candidate `index`; export_pack.gd rebuilds
+## the same level from these.
+static func candidate_seed(index: int) -> int:
+	return hash("exitvector-candidate-%d" % index) & 0x7fffffff
+
+
+static func partition_params(seed_value: int) -> Dictionary:
+	var knobs := RandomNumberGenerator.new()
+	knobs.seed = seed_value ^ 0x5bd1e995
+	return {"mean_length": snappedf(knobs.randf_range(3.2, 5.6), 0.01), "depth_bias": snappedf(knobs.randf(), 0.01)}
 
 
 func _measure_current(count: int) -> void:

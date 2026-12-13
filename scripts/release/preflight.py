@@ -47,6 +47,17 @@ def check_privacy_policy() -> None:
     notes.append(f"privacy policy URL: {url}")
 
 
+def check_playtest_disabled() -> None:
+    text = read(PROJECT)
+    if re.search(r"^config/playtest_enabled=true$", text, re.MULTILINE):
+        fail(
+            "application/config/playtest_enabled is true; set it to false so the "
+            "Playtest page is not in the store build"
+        )
+        return
+    notes.append("playtest page disabled")
+
+
 def preset_block(text: str, name: str) -> str:
     pattern = re.compile(r'\[preset\.\d+\]\s*name="' + re.escape(name) + r'".*?(?=\n\[preset\.\d+\]|\Z)', re.DOTALL)
     match = pattern.search(text)
@@ -94,6 +105,7 @@ def check_assets() -> None:
 
 def main() -> int:
     check_privacy_policy()
+    check_playtest_disabled()
     check_release_preset()
     check_assets()
     for note in notes:

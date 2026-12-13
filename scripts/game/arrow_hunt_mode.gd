@@ -13,6 +13,8 @@ const TOUCH_METRICS := preload("res://scripts/input/touch_metrics.gd")
 const PLAYER_RECORDS := preload("res://scripts/core/player_records.gd")
 const HOME_MENU_SCRIPT := preload("res://scripts/ui/home_menu.gd")
 const ARROW_HUNT_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
+const LEVEL_PACK := preload("res://scripts/core/arrow_hunt_level_pack.gd")
+const PLAYTEST_LOG := preload("res://scripts/core/playtest_log.gd")
 const CAMERA_CENTER_Y := 5.5
 const CAMERA_SPEED := 0.34
 const TOUCH_TAP_FALLBACK_PX := 12.0
@@ -68,6 +70,12 @@ var _hint_view: MeshInstance3D
 # ignore the duplicates the same way the campaign input path does.
 var _ignore_mouse_until_msec := 0
 var _resume_run: Dictionary = {}
+var _hints_used := 0
+## Playtest: plays the shipped pack, logs each attempt, and never reads or
+## writes campaign progress or the saved campaign run.
+var _is_playtest := false
+var _attempt_open := false
+var _attempt_start_msec := 0
 
 
 func _touch_tap_threshold() -> float:
@@ -84,8 +92,13 @@ func _ready() -> void:
 	_total_stars = int(progress.get("arrow_hunt_total_stars", 0))
 	_selected_skin = int(progress.get("arrow_hunt_skin", 0))
 	_level_index = _unlocked_level
-	var saved_run := SaveManager.load_arrow_hunt_run()
-	if not _is_daily_run and SaveManager.pending_arrow_hunt_level >= 0:
+	_is_playtest = SaveManager.pending_launch_mode == "playtest" and LEVEL_PACK.level_count() > 0
+	var saved_run := {} if _is_playtest else SaveManager.load_arrow_hunt_run()
+	if _is_playtest:
+		SaveManager.pending_launch_mode = ""
+		_level_index = clampi(SaveManager.pending_arrow_hunt_level, 0, LEVEL_PACK.level_count() - 1)
+		SaveManager.pending_arrow_hunt_level = -1
+	elif not _is_daily_run and SaveManager.pending_arrow_hunt_level >= 0:
 		_level_index = clampi(SaveManager.pending_arrow_hunt_level, 0, _unlocked_level)
 		SaveManager.pending_arrow_hunt_level = -1
 		SaveManager.clear_arrow_hunt_run()
@@ -160,6 +173,7 @@ func _notification(what: int) -> void:
 			_ignore_mouse_until_msec = 0
 			_flush_run_save()
 		NOTIFICATION_EXIT_TREE:
+			_close_playtest_attempt("left")
 			if _run_save_pending():
 				_flush_run_save()
 
@@ -280,8 +294,15 @@ func _load_level(resume_state: Dictionary = {}) -> void:
 	_out_of_stars_shown = false
 	_assist_used = false
 	_assist_removal_in_progress = false
-	_level = GENERATOR_SCRIPT.build_daily_level(_daily_date_key) if _is_daily_run else GENERATOR_SCRIPT.build_level(_level_index)
+	if _is_playtest:
+		_level = LEVEL_PACK.build_level(_level_index)
+		if _level == null:
+			push_error("Playtest level %d could not be loaded." % (_level_index + 1))
+			return
+	else:
+		_level = GENERATOR_SCRIPT.build_daily_level(_daily_date_key) if _is_daily_run else GENERATOR_SCRIPT.build_level(_level_index)
 	_move_count = int(resume_state.get("move_count", 0))
+	_hints_used = int(resume_state.get("hints_used", 0))
 	var validation := _level.validate()
 	if not validation.is_empty():
 		for issue in validation: push_error("Arrow Hunt content: %s" % issue)
@@ -291,6 +312,9 @@ func _load_level(resume_state: Dictionary = {}) -> void:
 		push_warning("Ignored an Arrow Hunt run snapshot that does not match its generated level.")
 		SaveManager.clear_arrow_hunt_run()
 		_move_count = 0
+		_hints_used = 0
+	_attempt_open = _is_playtest
+	_attempt_start_msec = Time.get_ticks_msec()
 	_renderer.setup(_level, _grid)
 	_renderer.set_skin(_selected_skin)
 	_fit_camera_to_play_area()
@@ -299,7 +323,9 @@ func _load_level(resume_state: Dictionary = {}) -> void:
 		viewport.size_changed.connect(_on_viewport_size_changed)
 	set_process(false)
 	var blocked_taps := _blocked_tap_count()
-	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _move_count, _is_daily_run, _daily_date_key, _level.shape.display_name, blocked_taps)
+	_hud.set_playtest_total(LEVEL_PACK.level_count() if _is_playtest else 0)
+	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _hud_unlocked_level(), _move_count, _is_daily_run, _daily_date_key, _level.shape.display_name, blocked_taps)
+	_hud.set_hints_left(SCORING_SCRIPT.hints_left(_hints_used))
 	_hud.set_assist_clear_enabled(HOME_MENU_SCRIPT.is_assist_remove_arrow_enabled())
 	_hud.set_style_progress(_total_stars, _selected_skin)
 	_maybe_show_arrow_type_intro()
@@ -426,10 +452,16 @@ func _finish_free_line_animation(flight: MeshInstance3D, arrow_id: int, complete
 
 func _complete_level() -> void:
 	_cancel_pending_run_save()
-	SaveManager.clear_arrow_hunt_run()
 	# Stars reflect the mistake stars left; Assist forfeits them.
 	var blocked_taps := _blocked_tap_count()
 	var awarded_stars := SCORING_SCRIPT.stars_for_completion(_level.arrows.size(), _move_count, blocked_taps, _assist_used)
+	if _is_playtest:
+		_close_playtest_attempt("cleared", awarded_stars)
+		_hud.set_level(_level_index, _level.arrows.size(), 0, _hud_unlocked_level(), _move_count, false, "", _level.shape.display_name, blocked_taps)
+		_hud.set_completion(awarded_stars, _total_stars, false, 0, _move_count, 0, false)
+		_audio.play_complete()
+		return
+	SaveManager.clear_arrow_hunt_run()
 	var daily_streak := 0
 	var new_best := false
 	var gained_stars := 0
@@ -481,12 +513,14 @@ func _cancel_pending_run_save() -> void:
 
 func _flush_run_save() -> void:
 	_cancel_pending_run_save()
+	if _is_playtest:
+		return
 	if _assist_used:
 		SaveManager.clear_arrow_hunt_run()
 		return
 	if _grid == null or _grid.remaining_count() <= 0:
 		return
-	SaveManager.save_arrow_hunt_run(_level_index, _grid.removed_ids_sorted(), _move_count, _is_daily_run, _daily_date_key)
+	SaveManager.save_arrow_hunt_run(_level_index, _grid.removed_ids_sorted(), _move_count, _is_daily_run, _daily_date_key, _hints_used)
 
 
 func _blocked_tap_count() -> int:
@@ -527,15 +561,18 @@ func _finish_blocked_bounce(arrow_id: int, view: MeshInstance3D) -> void:
 
 
 func _on_hint_requested() -> void:
-	_clear_hint_presentation()
-	if _grid == null:
+	if _grid == null or SCORING_SCRIPT.hints_left(_hints_used) <= 0:
 		return
+	_clear_hint_presentation()
 	var free_ids := _grid.free_arrows_sorted()
 	if free_ids.is_empty():
 		return
 	var arrow := _grid.line_arrow_for_id(free_ids[0]) as LineArrow
 	if arrow == null:
 		return
+	_hints_used += 1
+	_hud.set_hints_left(SCORING_SCRIPT.hints_left(_hints_used))
+	_persist_current_run()
 	var region := _renderer.region(arrow.region_id)
 	var face_normal := region.normal_3d if region.is_faceted else Vector3(region.normal)
 	var up := Vector3.UP if absf(face_normal.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
@@ -660,7 +697,10 @@ func _on_tutorial_step_changed(step: int) -> void:
 
 func _restart_level() -> void:
 	_cancel_pending_run_save()
-	SaveManager.clear_arrow_hunt_run()
+	if _is_playtest:
+		_close_playtest_attempt("left")
+	else:
+		SaveManager.clear_arrow_hunt_run()
 	_load_level()
 
 
@@ -669,6 +709,8 @@ func _show_out_of_stars() -> void:
 		return
 	_out_of_stars_pending = false
 	_out_of_stars_shown = true
+	if _is_playtest:
+		_close_playtest_attempt("failed")
 	_flush_run_save()
 	_hud.set_failed(_blocked_tap_count(), _grid.remaining_count())
 
@@ -688,6 +730,14 @@ func _line_arrow_world_direction(arrow: LineArrow) -> Vector3:
 
 
 func _next_level() -> void:
+	if _is_playtest:
+		if _level_index + 1 >= LEVEL_PACK.level_count():
+			return
+		_close_playtest_attempt("left")
+		_level_index += 1
+		_combo.reset()
+		_load_level()
+		return
 	if _is_daily_run or _level_index + 1 > _unlocked_level:
 		return
 	_level_index += 1
@@ -696,9 +746,28 @@ func _next_level() -> void:
 
 
 func _return_home() -> void:
+	if _is_playtest:
+		_close_playtest_attempt("left")
+		HOME_MENU_SCRIPT.open_playtest_on_next_ready = true
 	if _run_save_pending():
 		_flush_run_save()
 	get_tree().change_scene_to_file("res://scenes/home_menu.tscn")
+
+
+## Highest level the HUD may offer "Next" for.
+func _hud_unlocked_level() -> int:
+	return LEVEL_PACK.level_count() - 1 if _is_playtest else _unlocked_level
+
+
+## Logs the current playtest attempt once. A level left untouched is not a try.
+func _close_playtest_attempt(outcome: String, stars: int = 0) -> void:
+	if not _is_playtest or not _attempt_open or _grid == null:
+		return
+	if outcome == "left" and _move_count == 0 and _hints_used == 0:
+		return
+	_attempt_open = false
+	var seconds := int((Time.get_ticks_msec() - _attempt_start_msec) / 1000)
+	PLAYTEST_LOG.record_attempt(_level_index, outcome, stars, _blocked_tap_count(), _hints_used, _assist_used, seconds)
 
 
 func _on_daily_share_requested() -> void:

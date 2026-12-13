@@ -28,6 +28,7 @@ The exported debug APK declares the vibration permission. Recheck the release AA
 - [ ] Confirm the app name, package ID, version name/code, content rating, target audience, and ads declaration.
 - [ ] Review the current build and every included third-party SDK/plugin; make Data safety declarations match what the shipped binary actually does.
 - [ ] Publish a public, non-PDF privacy policy and link it in the store listing and in the app. Add the responsible publisher’s name and contact details to the policy.
+- [ ] Set `application/config/playtest_enabled=false` in `project.godot` so the Playtest page is not in the store build (preflight fails while it is on).
 - [ ] Set `application/config/privacy_policy_url` in `project.godot` to that public HTTPS URL; the home-screen policy button remains disabled while the setting is empty or not HTTPS.
 - [ ] Complete the Play Console Data safety form, content rating questionnaire, app access details, and any required declarations.
 - [ ] Complete the store listing text, contact details, 512 px store icon, feature graphic, and genuine phone/tablet screenshots. Capture screenshots from the final build; the feature graphic is not a substitute for screenshots.

@@ -9,6 +9,9 @@ const CUBE_COLLISION_LAYER := 1
 const RAY_LENGTH := 500.0
 const REMOVAL_COMBO_TRACKER_SCRIPT: Script = preload("res://scripts/game/removal_combo_tracker.gd")
 const MASTERY_RATING_SCRIPT: Script = preload("res://scripts/game/mastery_rating.gd")
+const SCORING_SCRIPT := preload("res://scripts/core/arrow_hunt_scoring.gd")
+## Hints used this level attempt; restart or a new level gives three again.
+var _hints_used := 0
 ## Cycled by the accessibility volume control. The last value is full volume.
 const VOLUME_STEPS: Array[float] = [0.35, 0.65, 0.85, 1.0]
 
@@ -192,6 +195,9 @@ func _load_saved_progression() -> void:
 func _start_level() -> void:
 	_removal_combo.reset()
 	_blocked_cube_taps = 0
+	_hints_used = 0
+	if _hud != null:
+		_hud.set_hints_left(SCORING_SCRIPT.hints_left(_hints_used))
 	var active_level_index := _daily_level_index if _is_daily_challenge else _current_level_index
 	var level: LevelDefinition
 	if _is_multiface_demo:
@@ -303,10 +309,16 @@ func _on_performance_debug_toggled(enabled: bool) -> void:
 func _on_hint_pressed() -> void:
 	if _hud != null and _hud.is_complete_visible():
 		return
-	_show_hint()
+	if SCORING_SCRIPT.hints_left(_hints_used) <= 0:
+		return
+	# The tutorial's automatic first hint calls _show_hint() directly and is free.
+	if _show_hint():
+		_hints_used += 1
+		_hud.set_hints_left(SCORING_SCRIPT.hints_left(_hints_used))
 
 
-func _show_hint() -> void:
+## Returns true when a cube was highlighted.
+func _show_hint() -> bool:
 	var cell := _board.show_hint()
 	if cell != PuzzleGrid.NO_BLOCKER:
 		if _hud != null:
@@ -316,9 +328,10 @@ func _show_hint() -> void:
 			)
 		if _audio != null:
 			_audio.play_hint()
-	else:
-		if _hud != null:
-			_hud.show_no_hint_feedback()
+		return true
+	if _hud != null:
+		_hud.show_no_hint_feedback()
+	return false
 
 
 func _on_level_select_pressed() -> void:
