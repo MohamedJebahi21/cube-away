@@ -3,6 +3,8 @@ extends Control
 ## Soft Toy home and progression pages. The existing game models remain authoritative.
 
 static var open_settings_on_next_ready := false
+## Set by a playtest run going Home, so testers land back on the Playtest page.
+static var open_playtest_on_next_ready := false
 ## Session-only assist toggle. It deliberately stays outside the save schema.
 static var _assist_remove_arrow_enabled := false
 
@@ -15,6 +17,9 @@ const ARROW_GLYPH_MESH := preload("res://scripts/visuals/arrow_glyph_mesh.gd")
 const ARROW_GRID := preload("res://scripts/core/arrow_hunt_grid.gd")
 const ARROW_RENDERER := preload("res://scripts/visuals/arrow_hunt_renderer.gd")
 const ARROW_HUNT_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
+const LEVEL_PACK := preload("res://scripts/core/arrow_hunt_level_pack.gd")
+const PLAYTEST_LOG := preload("res://scripts/core/playtest_log.gd")
+const RATING_WORDS: Array[String] = ["", "Easy", "OK", "Tricky", "Hard", "Too hard"]
 
 const SKIN_NAMES: Array[String] = ["Classic", "Mint", "Coral", "Gold"]
 const SKIN_COLORS: Array[Color] = [Color("#4A3A33"), P.MINT, P.CORAL, P.BUTTER]
@@ -53,6 +58,10 @@ func _ready() -> void:
 	if open_settings_on_next_ready:
 		open_settings_on_next_ready = false
 		call_deferred("_open_settings")
+	elif open_playtest_on_next_ready:
+		open_playtest_on_next_ready = false
+		if _playtest_enabled():
+			call_deferred("_open_playtest")
 
 
 func _process(delta: float) -> void:
@@ -806,6 +815,12 @@ func _open_settings() -> void:
 	_add_toggle_card(content, "Larger text", "large_text_enabled", false)
 	_add_toggle_card(content, "Reduce motion", "reduced_motion_enabled", false)
 	_add_assist_toggle_card(content)
+	if _playtest_enabled():
+		content.add_child(UI.heading("Testing", P.SIZE_H2))
+		var playtest := UI.button("Playtest · %d / %d played" % [PLAYTEST_LOG.played_count(), LEVEL_PACK.level_count()], &"SecondaryButton", Callable(self, "_open_playtest"), Vector2(0, P.LARGE_TOUCH_TARGET))
+		playtest.name = "PlaytestButton"
+		playtest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		content.add_child(playtest)
 	content.add_child(UI.heading("About", P.SIZE_H2))
 	var privacy_url := str(ProjectSettings.get_setting("application/config/privacy_policy_url", "")).strip_edges()
 	if privacy_url.begins_with("https://"):
@@ -871,6 +886,94 @@ func _add_assist_toggle_card(parent: Control) -> void:
 	row.add_child(toggle)
 	card.add_child(row)
 	parent.add_child(card)
+
+
+## The Playtest page exists only while application/config/playtest_enabled is
+## true. Release builds turn it off; scripts/release/preflight.py checks.
+static func _playtest_enabled() -> bool:
+	return bool(ProjectSettings.get_setting("application/config/playtest_enabled", false)) and LEVEL_PACK.level_count() > 0
+
+
+func _open_playtest() -> void:
+	var content := _build_page("Playtest")
+	var intro := UI.meta("Play levels 1 to 10 in order. After each one, tap how hard it felt. When you're done, tap Copy results and send the text to the developer. Nothing here changes your stars.")
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(intro)
+	for index in LEVEL_PACK.level_count():
+		content.add_child(_playtest_card(index))
+	var copy := UI.button("Copy results", &"PrimaryButton", Callable(self, "_copy_playtest_results"), Vector2(0, P.LARGE_TOUCH_TARGET))
+	copy.name = "CopyPlaytestResults"
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(copy)
+	var reset := UI.button("Reset results", &"SecondaryButton", Callable(self, "_reset_playtest_results"), Vector2(0, P.TOUCH_TARGET))
+	reset.name = "ResetPlaytestResults"
+	reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(reset)
+
+
+func _playtest_card(index: int) -> PanelContainer:
+	var info := LEVEL_PACK.entry(index)
+	var entry := PLAYTEST_LOG.summary(index)
+	var played := int(entry.tries) > 0
+	var card := UI.panel(P.MINT if int(entry.clears) > 0 else P.SURFACE, P.MINT_EDGE if int(entry.clears) > 0 else P.EDGE_SOFT, P.RADIUS_CARD, true)
+	card.name = "PlaytestLevel%d" % (index + 1)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	var title := UI.heading("Level %d · %d×%d · %d arrows" % [index + 1, int(info.get("cube_size", 0)), int(info.get("cube_size", 0)), int(info.get("arrow_count", 0))], P.SIZE_META, P.INK)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	top.add_child(title)
+	var play := UI.button("Play" if not played else "Replay", &"PrimaryButton" if not played else &"SecondaryButton", Callable(self, "_start_playtest_level").bind(index), Vector2(150, P.TOUCH_TARGET))
+	play.accessibility_name = "Play playtest level %d" % (index + 1)
+	top.add_child(play)
+	column.add_child(top)
+	var status := "Not played yet"
+	if played:
+		status = ("Cleared · %d★ best" % int(entry.best_stars)) if int(entry.clears) > 0 else "Not cleared yet"
+		status += " · %d tries · %d hints" % [int(entry.tries), int(entry.hints)]
+	column.add_child(UI.meta(status))
+	if played:
+		var rating_row := HBoxContainer.new()
+		rating_row.add_theme_constant_override("separation", 8)
+		rating_row.add_child(UI.meta("Felt"))
+		for value in range(1, 6):
+			var chosen := int(entry.rating) == value
+			var chip := UI.button(str(value), &"SecondaryButton", Callable(self, "_rate_playtest_level").bind(index, value), Vector2(P.TOUCH_TARGET, P.TOUCH_TARGET))
+			chip.accessibility_name = "Level %d felt %s" % [index + 1, RATING_WORDS[value]]
+			if chosen:
+				chip.add_theme_stylebox_override("normal", UI.block_style(P.BUTTER, P.BUTTER_EDGE, P.RADIUS_PILL, P.EDGE_BUTTON))
+			rating_row.add_child(chip)
+		var word := UI.meta(RATING_WORDS[int(entry.rating)] if int(entry.rating) > 0 else "1 easy · 5 too hard")
+		rating_row.add_child(word)
+		column.add_child(rating_row)
+	card.add_child(column)
+	return card
+
+
+func _start_playtest_level(index: int) -> void:
+	SaveManager.pending_launch_mode = "playtest"
+	SaveManager.pending_arrow_hunt_level = index
+	get_tree().change_scene_to_file("res://scenes/arrow_hunt.tscn")
+
+
+func _rate_playtest_level(index: int, value: int) -> void:
+	PLAYTEST_LOG.set_rating(index, value)
+	_open_playtest()
+
+
+func _copy_playtest_results() -> void:
+	DisplayServer.clipboard_set(PLAYTEST_LOG.results_text(_export_version()))
+	var copy := find_child("CopyPlaytestResults", true, false) as Button
+	if copy != null:
+		copy.text = "Copied ✓"
+
+
+func _reset_playtest_results() -> void:
+	PLAYTEST_LOG.reset()
+	_open_playtest()
 
 
 func _open_privacy_policy() -> void:

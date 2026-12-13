@@ -70,6 +70,10 @@ var _fail_content: VBoxContainer
 var _style_overlay: Control
 var _style_buttons: Array[Button] = []
 var _hint_button: Button
+var _hint_caption: Label
+## Playtest pack size; 0 outside playtest. Changes the level title and hides
+## campaign rewards on the completion card.
+var _playtest_total := 0
 var _bottom_actions: HBoxContainer
 var _assist_clear_action: Control
 var _top_panel: PanelContainer
@@ -158,7 +162,10 @@ func set_level(level_index: int, total: int, remaining: int, unlocked_level: int
 	_is_daily = daily
 	_arrows_total = total
 	_shape_name = shape_name
-	_level_label.text = "DAILY ARROW HUNT  ·  %s" % date_key if daily else "Level %d · %s" % [level_index + 1, shape_name]
+	if _playtest_total > 0:
+		_level_label.text = "Playtest %d / %d" % [level_index + 1, _playtest_total]
+	else:
+		_level_label.text = "DAILY ARROW HUNT  ·  %s" % date_key if daily else "Level %d · %s" % [level_index + 1, shape_name]
 	_progress_copy.text = "Arrows"
 	_complete_panel.visible = remaining <= 0
 	if _complete_overlay != null: _complete_overlay.visible = remaining <= 0
@@ -288,16 +295,33 @@ func set_completion(stars: int, total_stars: int, daily: bool = false, daily_str
 		_completion_moves.text = "%d moves · par %d" % [move_count, _arrows_total]
 	if _completion_reward != null:
 		_completion_reward.text = "+%d ★" % gained_stars
-		_completion_reward_chip.visible = not daily
+		_completion_reward_chip.visible = not daily and _playtest_total == 0
 	if _completion_best != null:
-		_completion_best_chip.visible = new_best and not daily
+		_completion_best_chip.visible = new_best and not daily and _playtest_total == 0
 	if _completion_copy != null:
-		_completion_copy.text = ("A new daily arrives at 00:00 UTC · %d-day streak" % daily_streak) if daily else "Every route is clear."
+		if _playtest_total > 0:
+			_completion_copy.text = "Rate it on the Playtest page."
+		else:
+			_completion_copy.text = ("A new daily arrives at 00:00 UTC · %d-day streak" % daily_streak) if daily else "Every route is clear."
 	if _complete_title != null:
 		_complete_title.text = "Daily cleared!" if daily else "Cleared!"
 	_daily_share_button.visible = daily
 	_refresh_styles()
 	_schedule_overlay_panel_layout()
+
+
+func set_playtest_total(total: int) -> void:
+	_playtest_total = maxi(0, total)
+
+
+## Shows the hints left on the Hint button and disables it at 0.
+func set_hints_left(hints_left: int) -> void:
+	var left := maxi(0, hints_left)
+	if _hint_caption != null:
+		_hint_caption.text = "HINT · %d" % left
+	if _hint_button != null:
+		_hint_button.disabled = left == 0
+		_hint_button.accessibility_description = "Highlight a free arrow. %d of %d hints left." % [left, SCORING.HINTS_PER_LEVEL] if left > 0 else "No hints left. Restart the level for three more."
 
 
 func show_daily_share_feedback() -> void:
@@ -476,6 +500,7 @@ func _build() -> void:
 	_assist_clear_action.visible = false
 	var hint_action := _action_column("✦", "HINT", "Highlight a free arrow", func() -> void: hint_requested.emit())
 	_hint_button = hint_action.get_node("ActionButton") as Button
+	_hint_caption = hint_action.get_child(1) as Label
 	bottom.add_child(hint_action)
 	var reset_action := _action_column("⟳", "RESET", "Return the shape to its starting view", func() -> void: reset_view_requested.emit())
 	reset_action.name = "ResetAction"

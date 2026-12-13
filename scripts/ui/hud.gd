@@ -34,6 +34,7 @@ signal leave_cancelled
 var _level_label: Label = null
 var _progress_copy_label: Label = null
 var _hint_button: Button = null
+var _hint_caption: Label = null
 var _pause_button: Button = null
 var _counter_label: Label = null
 var _move_counter_label: Label = null
@@ -452,6 +453,16 @@ func show_missed_tap_feedback() -> void:
 	)
 
 
+## Shows the hints left on the Hint button and disables it at 0.
+func set_hints_left(hints_left: int) -> void:
+	var left := maxi(0, hints_left)
+	if _hint_caption != null:
+		_hint_caption.text = "HINT · %d" % left
+	if _hint_button != null:
+		_hint_button.disabled = left == 0
+		_hint_button.accessibility_description = "Highlight a cube with a clear exit. %d hints left." % left if left > 0 else "No hints left. Restart the level for three more."
+
+
 func show_hint_feedback(direction: String = "", face_name: String = "") -> void:
 	if _instruction_label == null:
 		return
@@ -724,6 +735,7 @@ func _build_top_bar() -> void:
 
 	_hint_action = _make_bottom_action("✦", "HINT", "Highlight a cube with a clear exit", func() -> void: hint_pressed.emit())
 	_hint_button = _hint_action.get_node("ActionButton") as Button
+	_hint_caption = _hint_action.get_child(1) as Label
 	_bottom_actions.add_child(_hint_action)
 	_reset_action = _make_bottom_action("⟳", "RESET", "Return the camera to its starting view", func() -> void: reset_camera_pressed.emit())
 	_bottom_actions.add_child(_reset_action)

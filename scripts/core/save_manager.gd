@@ -37,6 +37,8 @@ const KEY_DAILY_CHALLENGE_LEVEL := "daily_challenge_level"
 const KEY_ARROW_HUNT_UNLOCKED_LEVEL := "arrow_hunt_unlocked_level"
 const SECTION_ARROW_HUNT := "arrow_hunt"
 const SECTION_ARROW_HUNT_RUN := "arrow_hunt_run"
+## Playtest results (Settings → Playtest). Kept apart from campaign progress.
+const SECTION_PLAYTEST := "playtest"
 const KEY_ARROW_HUNT_SKIN := "arrow_hunt_skin"
 const KEY_MASTER_VOLUME := "master_volume"
 const DEFAULT_MASTER_VOLUME := 0.8
@@ -132,7 +134,8 @@ static func save_arrow_hunt_progress(unlocked_level: int) -> void:
 
 
 ## Persists the deterministic level identity and removed IDs for an active run.
-static func save_arrow_hunt_run(level_index: int, removed_ids: Array[int], move_count: int, is_daily: bool = false, daily_date: String = "") -> void:
+## hints_used was added inside v3; older v3 runs load with 0 hints used.
+static func save_arrow_hunt_run(level_index: int, removed_ids: Array[int], move_count: int, is_daily: bool = false, daily_date: String = "", hints_used: int = 0) -> void:
 	var config := _load_config()
 	config.set_value(SECTION_ARROW_HUNT_RUN, "run_version", ARROW_HUNT_RUN_VERSION)
 	config.set_value(SECTION_ARROW_HUNT_RUN, "level_index", maxi(0, level_index))
@@ -140,6 +143,7 @@ static func save_arrow_hunt_run(level_index: int, removed_ids: Array[int], move_
 	config.set_value(SECTION_ARROW_HUNT_RUN, "move_count", maxi(0, move_count))
 	config.set_value(SECTION_ARROW_HUNT_RUN, "is_daily", is_daily)
 	config.set_value(SECTION_ARROW_HUNT_RUN, "daily_date", daily_date if is_daily else "")
+	config.set_value(SECTION_ARROW_HUNT_RUN, "hints_used", maxi(0, hints_used))
 	_save_config(config, "Arrow Hunt run")
 
 
@@ -165,7 +169,9 @@ static func load_arrow_hunt_run() -> Dictionary:
 			clear_arrow_hunt_run()
 			return {}
 		removed_ids.append(value)
-	return {"run_version": ARROW_HUNT_RUN_VERSION, "level_index": maxi(0, level_value), "removed_ids": removed_ids, "move_count": maxi(0, moves_value), "is_daily": daily_value, "daily_date": date_value}
+	var hints_value: Variant = config.get_value(SECTION_ARROW_HUNT_RUN, "hints_used", 0)
+	var hints_used := maxi(0, int(hints_value)) if typeof(hints_value) == TYPE_INT else 0
+	return {"run_version": ARROW_HUNT_RUN_VERSION, "level_index": maxi(0, level_value), "removed_ids": removed_ids, "move_count": maxi(0, moves_value), "is_daily": daily_value, "daily_date": date_value, "hints_used": hints_used}
 
 
 static func clear_arrow_hunt_run() -> void:
@@ -173,6 +179,32 @@ static func clear_arrow_hunt_run() -> void:
 	if config.has_section(SECTION_ARROW_HUNT_RUN):
 		config.erase_section(SECTION_ARROW_HUNT_RUN)
 		_save_config(config, "Arrow Hunt run cleanup")
+
+
+## Playtest results: one Dictionary per pack level, keyed "level_<index>".
+static func load_playtest_results() -> Dictionary:
+	var config := _load_config()
+	var out := {}
+	if not config.has_section(SECTION_PLAYTEST):
+		return out
+	for key in config.get_section_keys(SECTION_PLAYTEST):
+		var value: Variant = config.get_value(SECTION_PLAYTEST, key, {})
+		if typeof(value) == TYPE_DICTIONARY:
+			out[key] = value
+	return out
+
+
+static func save_playtest_result(level_index: int, entry: Dictionary) -> void:
+	var config := _load_config()
+	config.set_value(SECTION_PLAYTEST, "level_%d" % maxi(0, level_index), entry.duplicate())
+	_save_config(config, "playtest result")
+
+
+static func clear_playtest_results() -> void:
+	var config := _load_config()
+	if config.has_section(SECTION_PLAYTEST):
+		config.erase_section(SECTION_PLAYTEST)
+		_save_config(config, "playtest reset")
 
 
 static func record_arrow_hunt_result(level_index: int, stars: int) -> int:

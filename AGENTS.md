@@ -22,7 +22,7 @@ This is a Godot 4.7.2 GDScript Android puzzle game. The audience is a broad Goog
 - Android export settings are in `export_presets.cfg`; min SDK is 24 and target SDK is 36 in the current preset. Confirm current Play requirements before submission.
 - `application/config/privacy_policy_url` is intentionally blank until the publisher provides a finalized public HTTPS policy. Keep the in-app policy control behavior aligned with that setting.
 - Keep upload keystores and passwords outside version control. Use `python scripts/release/export_release.py` to stage secrets in a temporary project; never put passwords in chat, source, command-line arguments, or tracked presets.
-- Ads are not integrated. `AdManager` is a stub and must remain disabled until a real provider, consent flow, and store disclosures are implemented.
+- Ads are not integrated (the old `AdManager` placeholder was removed). Adding ads needs a real provider, consent flow, and store disclosures.
 - Do not claim Android screen-reader support from focus navigation or accessibility labels alone. Validate TalkBack on a device and the selected production Godot version.
 
 ## Validation commands

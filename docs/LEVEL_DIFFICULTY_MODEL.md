@@ -176,3 +176,11 @@ level to the next within a world; levels 1–5 stay 4×4 tutorials.
    time, blocked taps, quits. Re-fit weights if needed.
 2. Owner approval of this formula and these ranges. **Nothing is baked or
    exported until then.**
+
+### Playtest (2026-12-12)
+The owner chose to playtest before approving. A 10-level pack (two levels per
+proposed world, at the 5th–95th score percentiles) ships in the debug build
+under Settings → Playtest and records tries, fails, mistakes, hints, time and a
+1–5 felt-difficulty rating per level. How to run it and read the results:
+[PLAYTEST.md](PLAYTEST.md). The model stays unapproved and the campaign
+unbaked until the owner reviews the results.
