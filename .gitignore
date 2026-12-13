@@ -29,3 +29,12 @@ Thumbs.db
 
 # Offline level-generator raw output (regenerate with tools/level_generator/bake_levels.gd)
 tools/level_generator/out/
+
+# Local Godot runtime/tool cache (downloaded official 4.7.2 binary and templates)
+tools/godot-4.7.2/
+
+# Local Go toolchain and official OREBRON MCP source/build cache
+tools/go1.27.4.windows-amd64.zip
+tools/go1.27.4/
+tools/orebron-godot-mcp-src/
+tools/godot-mcp.exe

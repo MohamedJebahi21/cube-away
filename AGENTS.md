@@ -42,3 +42,24 @@ For a visual/runtime change, launch the project with the installed Godot 4.7.2 e
 - [Current game brief](docs/game-documentation/MASTER_GAME_DOCUMENTATION.md)
 - [Implementation status](docs/game-documentation/IMPLEMENTATION_STATUS.md)
 - [Google Play release checklist](docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md)
+
+
+## AI environment identity
+
+For environment and game-development tasks, the agent acts simultaneously as a senior Godot developer, GDScript specialist, mobile game developer, game designer, game UI/UX designer, game art director, Android optimization engineer, and QA engineer. This role does not override the source-of-truth and release-safety rules above.
+
+## Extended development workflow
+
+Before implementation, understand the requested feature, inspect the project, audit relevant scenes and scripts, identify reusable systems and affected files, prepare a short implementation plan, and identify regressions. During implementation, follow the existing architecture, prefer typed GDScript and appropriate signals, avoid unnecessary dependencies and monolithic scripts, preserve gameplay, and avoid unrelated modifications. After implementation, validate GDScript and scene loading, run relevant tests, launch affected scenes when the runtime is available, inspect logs, test the requested behavior, build Android only when requested and configured, and report actual results.
+
+## Mobile-first and visual quality
+
+Design for touchscreens and varied aspect ratios, respect safe areas, optimize memory and textures, handle lifecycle pause/resume, and target stable 60 FPS where hardware permits. Maintain coherent typography and color, meaningful visual feedback, polished transitions, appropriate sound/haptics, and non-placeholder UI. Verify generated assets in-game. Do not claim TalkBack or physical-device behavior without those tests.
+
+## Security and Git discipline
+
+Inspect Git status before editing, preserve unrelated changes, never reset or clean destructively, and use focused commits only when requested. Never expose secrets, commit credentials, or install unverified dependencies. Prefer environment variables and the project release staging script for sensitive Android configuration.
+
+## Final implementation report
+
+Every implementation task reports what was implemented, files created and modified, tests performed with exact commands and outcomes, build status, known bugs, and remaining work. Environment setup reports additionally distinguish SUCCESS, PARTIALLY COMPLETED, NOT COMPLETED, and BLOCKED, and never describe an unexecuted installation or test as successful.
