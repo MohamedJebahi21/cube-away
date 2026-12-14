@@ -1,4 +1,9 @@
-# Arrow Hunt difficulty model — checkpoint (not approved)
+# Arrow Hunt difficulty model — approved and baked
+
+> **2026-12-14:** the owner approved the section 5 model without waiting for
+> playtest results ("Approve model, bake levels"). The campaign and dailies are
+> baked; see section 6. Sections 1–5 are kept as the record of how the model
+> was reached.
 
 > **Update 2026-12-11:** step 1 below (generator fix) is done offline, see
 > section 5. Sections 1–4 describe the first analysis of the runtime generator
@@ -184,3 +189,55 @@ under Settings → Playtest and records tries, fails, mistakes, hints, time and 
 1–5 felt-difficulty rating per level. How to run it and read the results:
 [PLAYTEST.md](PLAYTEST.md). The model stays unapproved and the campaign
 unbaked until the owner reviews the results.
+
+
+## 6. Baked content (2026-12-14)
+
+Approved by the owner on 2026-12-14 without human calibration; re-fit the
+weights once playtest results come in (Settings → Playtest still ships in debug
+builds).
+
+**What the game ships**
+- `data/campaign/campaign_levels.json`: 100 levels, 5 worlds of 20, IDs `w1-01`…`w5-20`.
+- `data/daily/daily_levels.json`: 366 puzzles, IDs `d-001`…`d-366`. A date
+  plays entry `day_number % 366`, so two days in a row always differ and the
+  list repeats yearly.
+- `ArrowHuntGenerator.build_level(i)` and `build_daily_level(date)` read these
+  packs. The phone never generates a campaign or daily level. The generator is
+  only used for explicit seeds (tests and tools), and as a backup if a pack is missing.
+- `SaveManager.ARROW_HUNT_LEVEL_COUNT` is 100 (was 36). Progress stops at level
+  100. Run snapshots moved to version 5, so a level that was in progress starts
+  fresh once. Stars and unlocks are kept.
+
+**How it was made (reproducible)**
+1. `bake_levels.gd -- --generator partition` rebuilt the 1,000 scored
+   candidates. They matched `analysis/partition_metrics.csv` exactly.
+2. `curate_campaign.py` picks levels with the section 5 rules. It drops
+   candidates with two identical faces, makes levels 1–5 4×4 tutorials, spreads
+   20 levels evenly over each world's score range (preferring the smaller cube
+   at similar scores, for bigger taps), and allows no shared face anywhere.
+   Dailies are 366 unused 6×6–10×10 candidates with scores 15–65, spread over
+   that band and shuffled so neighbouring days never repeat a cube size.
+   Output: `analysis/curation.json`.
+3. `export_pack.gd -- --balance` rebuilds each pick and re-heads arrows so no
+   face has more than 35% of its arrows pointing one way. A third of the raw
+   candidate faces broke that rule, up to 77% one way. It then checks the hard
+   rules and the solver.
+4. `finalize_packs.py` re-scores each level against the original pool. Head
+   balancing moves blocked share a little, which shifts some scores by up to
+   about 10. It keeps the tutorials first, sorts levels 6–100 by score, cuts
+   them into worlds, and fails on any repeated face.
+
+| World | Levels | Score | Arrows | Cube sizes |
+| --- | --- | --- | --- | --- |
+| 1 | 1–20 | 1–20 | 21–63 | 4, 5, 6 |
+| 2 | 21–40 | 20–40 | 36–105 | 5, 6, 7, 8 |
+| 3 | 41–60 | 40–54 | 54–113 | 7, 8 |
+| 4 | 61–80 | 55–70 | 84–119 | 8, 9 |
+| 5 | 81–100 | 71–93 | 101–120 | 8, 9, 10 |
+
+Checked by `tests/test_campaign_packs.gd`. Every entry loads, validates and is
+solver-solvable, scores never drop, no face is used twice across all 466
+levels, a date always gets the same daily, and neighbouring dates differ.
+`scripts/release/preflight.py` checks both packs and that the release preset
+exports `data/*.json`.

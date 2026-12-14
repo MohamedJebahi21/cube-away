@@ -31,20 +31,59 @@ const DIRECTIONS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP,
 ## own index and seed, so opening level N no longer builds levels 1..N-1 first.
 static var _default_levels: Dictionary = {}
 static var _partition_script_cache: GDScript = null
+static var _level_pack_script_cache: GDScript = null
+const LEVEL_PACK_SCRIPT_PATH := "res://scripts/core/arrow_hunt_level_pack.gd"
 
 
+## Campaign level `level_index`. Without a seed it comes from the shipped
+## campaign pack, so the phone never searches for a level; an explicit seed (or
+## an index past the pack, which the game never opens) uses the generator.
 static func build_level(level_index: int, seed_value: int = -1) -> ArrowHuntLevel:
 	var safe_index := maxi(0, level_index)
 	if seed_value >= 0:
 		return _build_level_with_seed(safe_index, seed_value)
 	if not _default_levels.has(safe_index):
-		var level := _build_level_with_seed(safe_index, 7919 + safe_index * 104729, false)
+		var level: ArrowHuntLevel = null
+		var pack := _level_pack_script()
+		if safe_index < pack.level_count(pack.CAMPAIGN_PACK_PATH):
+			level = pack.build_level(safe_index, pack.CAMPAIGN_PACK_PATH)
+		if level == null:
+			level = _build_level_with_seed(safe_index, 7919 + safe_index * 104729, false)
 		_default_levels[safe_index] = level
 	return _default_levels[safe_index]
 
 
+## Number of campaign levels the game offers (the shipped pack's size).
+static func campaign_level_count() -> int:
+	var pack := _level_pack_script()
+	return pack.level_count(pack.CAMPAIGN_PACK_PATH)
+
+
+## Cube size of a campaign level without building it (level map labels).
+static func campaign_cube_size(level_index: int) -> int:
+	var pack := _level_pack_script()
+	var size := int(pack.entry(level_index, pack.CAMPAIGN_PACK_PATH).get("cube_size", 0))
+	return size if size > 0 else _cube_grid_size(level_index + 1)
+
+
+## Today's daily puzzle: entry (day number mod pack size) of the daily pack, so
+## consecutive days get different puzzles and the list repeats after 366 days.
 static func build_daily_level(utc_date_key: String) -> ArrowHuntLevel:
+	var pack := _level_pack_script()
+	var count: int = pack.level_count(pack.DAILY_PACK_PATH)
+	var day := PLAYER_RECORDS.day_number(utc_date_key)
+	if count > 0 and day >= 0:
+		var level: ArrowHuntLevel = pack.from_entry(pack.entry(day % count, pack.DAILY_PACK_PATH), 8)
+		if level != null:
+			return level
 	return _build_level_with_seed(8, PLAYER_RECORDS.daily_seed(utc_date_key))
+
+
+static func _level_pack_script() -> GDScript:
+	# Loaded lazily: arrow_hunt_level_pack.gd preloads this script.
+	if _level_pack_script_cache == null:
+		_level_pack_script_cache = load(LEVEL_PACK_SCRIPT_PATH)
+	return _level_pack_script_cache
 
 
 static func _build_level_with_seed(safe_index: int, seed_value: int, _apply_special_types: bool = true) -> ArrowHuntLevel:

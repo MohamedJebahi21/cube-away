@@ -35,7 +35,7 @@ Engine: Godot 4.7.2, headless, desktop Linux. No Android device run.
 - [x] `docs/LEVEL_DIFFICULTY_MODEL.md` with formula, five ranges and blocking findings — `938aa61`.
 - [x] Generator fix (offline `tools/level_generator/partition_generator.gd`): 1,000 new candidates, 0 rejected, no 5×5–10×10 face repeats, chain depth up to 14, size-10 metrics vary. Proof: `docs/LEVEL_DIFFICULTY_MODEL.md` section 5, `analysis/partition_metrics.csv`, `tests/test_partition_generator.gd`.
 - [ ] Human calibration — not done (needs 3–5 players).
-- [ ] **STOP: final 100-level campaign and daily puzzles NOT baked or exported.** Waiting for the owner's explicit approval.
+- [x] **Final 100-level campaign and 366 daily puzzles baked** after the owner approved the model on 2026-12-14. Evidence: `data/campaign/campaign_levels.json`, `data/daily/daily_levels.json`, `tests/test_campaign_packs.gd`, LEVEL_DIFFICULTY_MODEL.md section 6.
 
 ## Verification (on the final tree)
 - `godot --headless --script res://tests/run_tests.gd` → `RESULT: all ... tests passed`.

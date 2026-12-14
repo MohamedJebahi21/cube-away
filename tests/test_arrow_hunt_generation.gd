@@ -174,7 +174,8 @@ static func _test_tutorials_and_fixtures(failures: Array[String]) -> void:
 
 static func _test_cube_grid_bands(failures: Array[String]) -> void:
 	for level_number in [1, 5, 6, 15, 16, 30, 31, 45, 46, 60, 61, 300]:
-		var level := ArrowHuntGenerator.build_level(level_number - 1)
+		# The generator's size curve (campaign levels now come from the pack).
+		var level := ArrowHuntGenerator._build_level_with_seed(level_number - 1, 7919 + (level_number - 1) * 104729, false)
 		var size := ArrowHuntGenerator._cube_grid_size(level_number)
 		_check(failures, not level.shape.is_faceted, "level %d generates a cube" % level_number)
 		_check(failures, level.shape.dimensions() == Vector3i(size, size, size), "level %d cube uses a %dx%d face grid" % [level_number, size, size])

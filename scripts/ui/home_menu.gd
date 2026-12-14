@@ -18,6 +18,7 @@ const ARROW_GRID := preload("res://scripts/core/arrow_hunt_grid.gd")
 const ARROW_RENDERER := preload("res://scripts/visuals/arrow_hunt_renderer.gd")
 const ARROW_HUNT_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
 const LEVEL_PACK := preload("res://scripts/core/arrow_hunt_level_pack.gd")
+const LEVELS_PER_WORLD := 20
 const PLAYTEST_LOG := preload("res://scripts/core/playtest_log.gd")
 const RATING_WORDS: Array[String] = ["", "Easy", "OK", "Tricky", "Hard", "Too hard"]
 
@@ -534,17 +535,23 @@ func _open_level_map() -> void:
 	var stars: Array = _progress.get("arrow_hunt_stars", [])
 	var banner := _colored_info_card("Arrow Hunt", "%d / %d shapes unlocked" % [unlocked + 1, SaveManager.ARROW_HUNT_LEVEL_COUNT], P.SKY, P.SKY_EDGE)
 	content.add_child(banner)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 14)
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_child(grid)
+	var grid: GridContainer = null
 	var first_visible := maxi(0, unlocked - 8)
 	for index in range(first_visible, SaveManager.ARROW_HUNT_LEVEL_COUNT):
-		# Every campaign level is a cube; label it from its size instead of
-		# generating the level (generation is seconds per level on phones).
-		var cube_size := ARROW_GENERATOR._cube_grid_size(index + 1)
+		# The campaign is 5 worlds of 20; each world gets a heading and its own grid.
+		if grid == null or index % LEVELS_PER_WORLD == 0:
+			var world_heading := UI.heading("World %d" % (index / LEVELS_PER_WORLD + 1), P.SIZE_H2, P.INK)
+			world_heading.name = "World%dHeading" % (index / LEVELS_PER_WORLD + 1)
+			content.add_child(world_heading)
+			grid = GridContainer.new()
+			grid.columns = 3
+			grid.add_theme_constant_override("h_separation", 14)
+			grid.add_theme_constant_override("v_separation", 14)
+			grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			content.add_child(grid)
+		# Every campaign level is a cube; the size comes from the campaign pack
+		# entry, so the map never builds a level.
+		var cube_size := ARROW_GENERATOR.campaign_cube_size(index)
 		var is_locked := index > unlocked
 		var is_current := index == unlocked
 		var kind: StringName = &"TileLocked" if is_locked else (&"TileCurrent" if is_current else &"Tile")

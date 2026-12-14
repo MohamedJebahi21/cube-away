@@ -117,6 +117,30 @@ static func face_paths(region: ArrowFaceRegion, rng: RandomNumberGenerator, targ
 	return result
 
 
+## Re-heads finished paths of one face so no direction passes 35%, flipping a
+## path only while the face stays free of blocking loops. Used by the offline
+## level exporter on curated levels; returns the paths unchanged when it can't.
+static func balance_paths(region: ArrowFaceRegion, paths: Array, rng: RandomNumberGenerator) -> Array:
+	var options: Array = []
+	var pick: Array[int] = []
+	for path in paths:
+		var typed: Array[Vector2i] = path
+		var choices: Array = [typed]
+		var reversed: Array[Vector2i] = typed.duplicate()
+		reversed.reverse()
+		if GEN._path_shape_is_valid(reversed) and not _ray_hits_self(reversed, region):
+			choices.append(reversed)
+		options.append(choices)
+		pick.append(0)
+	if not _cyclic_nodes(region, options, pick).is_empty():
+		return paths
+	_balance_heads(region, options, pick, rng)
+	var result: Array = []
+	for index in pick.size():
+		result.append(options[index][pick[index]])
+	return result
+
+
 ## How many arrows the most common head direction has above 35% of the face
 ## (rounded up), so 0 means the face's heads are balanced.
 static func direction_excess(paths: Array) -> int:

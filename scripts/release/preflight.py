@@ -101,6 +101,26 @@ def check_release_preset() -> None:
         fail("Android APK (Debug) version/name does not match Android AAB (Release)")
 
 
+def check_level_packs() -> None:
+    """The campaign and dailies ship as fixed packs; the phone never generates."""
+    import json
+    for rel, expected in (("data/campaign/campaign_levels.json", 100), ("data/daily/daily_levels.json", 366)):
+        try:
+            data = json.loads((ROOT / rel).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            fail(f"{rel} is missing or invalid: {error}")
+            continue
+        count = len(data.get("levels", []))
+        if data.get("format") != 1 or count != expected:
+            fail(f"{rel} should hold {expected} format-1 levels, found {count}")
+        else:
+            notes.append(f"{rel}: {count} levels")
+    text = read(PRESETS)
+    block = preset_block(text, "Android AAB (Release)")
+    if block and 'include_filter="data/*.json"' not in block:
+        fail("the release preset does not include data/*.json, so the level packs would be missing")
+
+
 def check_assets() -> None:
     required = [
         "assets/android/launcher_192.png",
@@ -118,6 +138,7 @@ def main() -> int:
     check_privacy_policy()
     check_playtest_disabled()
     check_release_preset()
+    check_level_packs()
     check_assets()
     for note in notes:
         print(f"ok   {note}")

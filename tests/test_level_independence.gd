@@ -3,6 +3,8 @@ extends RefCounted
 ## levels 1..N-1, and the layouts must stay identical to the old sequential
 ## build (which only re-seeded on a duplicate layout; none occur in 1..36).
 
+const ARROW_PACK := preload("res://scripts/core/arrow_hunt_level_pack.gd")
+
 
 static func run() -> Array[String]:
 	var failures: Array[String] = []
@@ -12,8 +14,8 @@ static func run() -> Array[String]:
 	var level_36 := ArrowHuntGenerator.build_level(35)
 	var elapsed := Time.get_ticks_msec() - started
 	_check(failures, ArrowHuntGenerator._default_levels.size() == 1, "opening level 36 builds only that level (%d ms)" % elapsed)
-	var direct := ArrowHuntGenerator.build_level(35, 7919 + 35 * 104729)
-	_check(failures, ArrowHuntGenerator._layout_signature(level_36) == ArrowHuntGenerator._layout_signature(direct), "level 36 keeps its base-seed layout")
+	var direct := ARROW_PACK.build_level(35, ARROW_PACK.CAMPAIGN_PACK_PATH)
+	_check(failures, ArrowHuntGenerator._layout_signature(level_36) == ArrowHuntGenerator._layout_signature(direct), "level 36 is the campaign pack's level 36")
 	var seen: Dictionary = {}
 	var unique := true
 	for index in SaveManager.ARROW_HUNT_LEVEL_COUNT:
