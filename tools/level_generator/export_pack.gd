@@ -4,6 +4,9 @@ extends SceneTree
 ##
 ##   godot --headless --path . --script res://tools/level_generator/export_pack.gd -- \
 ##       --kind playtest --candidates 208,605,424 --out res://data/playtest/playtest_levels.json
+##   add --balance to re-head arrows so no face has one direction above 35%
+##   (campaign and daily packs; the playtest pack was exported without it).
+##   finalize_packs.py merges chunks, re-scores and orders campaign and daily packs.
 ##
 ## Each candidate is rebuilt from its index exactly as bake_levels.gd built it,
 ## checked against the hard rules and the solver, and written in arrow-ID order.
@@ -13,6 +16,10 @@ const BAKE := preload("res://tools/level_generator/bake_levels.gd")
 const PARTITION := preload("res://tools/level_generator/partition_generator.gd")
 const RULES := preload("res://tools/level_generator/candidate_rules.gd")
 const PACK := preload("res://scripts/core/arrow_hunt_level_pack.gd")
+const METRICS := preload("res://tools/level_generator/difficulty_metrics.gd")
+const CORE := preload("res://scripts/core/arrow_hunt_partition.gd")
+const GEN := preload("res://scripts/core/arrow_hunt_generator.gd")
+const LINE_ARROW_SCRIPT := preload("res://scripts/core/line_arrow.gd")
 const METRICS_CSV := "res://tools/level_generator/analysis/partition_metrics.csv"
 # World score ranges from docs/LEVEL_DIFFICULTY_MODEL.md section 5 (upper bounds).
 const WORLD_UPPER := [22.0, 42.0, 58.0, 72.0, 1000.0]
@@ -32,6 +39,10 @@ func _initialize() -> void:
 		var level: ArrowHuntLevel = PARTITION.build_level(slot, seed_value, BAKE.partition_params(seed_value))
 		if level == null:
 			print("candidate %d: generation failed" % index); failed = true; continue
+		if bool(args.get("balance", false)):
+			level = _balanced(level, seed_value)
+			if level == null:
+				print("candidate %d: balancing failed" % index); failed = true; continue
 		var problems: Array = level.validate()
 		problems.append_array(RULES.rejections(level))
 		var solve := ArrowHuntSolver.solve(level)
@@ -50,6 +61,10 @@ func _initialize() -> void:
 			"arrow_count": level.arrow_count(), "waves": solve.wave_count,
 			"arrows": PACK.arrows_to_data(level),
 		})
+		if bool(args.get("balance", false)):
+			var measured := METRICS.measure(level, 0, seed_value)
+			levels[-1]["blocked_share"] = measured.get("blocked_share", 0.0)
+			levels[-1]["chain_depth"] = measured.get("chain_depth", 0)
 		print("candidate %d -> %s world %d score %.1f arrows %d" % [index, levels[-1].id, world, score, level.arrow_count()])
 	if failed:
 		print("RESULT: export failed; nothing written")
@@ -60,6 +75,44 @@ func _initialize() -> void:
 	file.close()
 	print("RESULT: wrote %d levels to %s" % [levels.size(), out_path])
 	quit(0)
+
+
+## Same level with each face re-headed by ArrowHuntPartition.balance_paths and
+## arrow IDs renumbered so reverse-ID order still clears it.
+func _balanced(level: ArrowHuntLevel, seed_value: int) -> ArrowHuntLevel:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value ^ 0x2545f491
+	var lines: Array = []
+	var used_keys: Dictionary = {}
+	for region in level.face_regions:
+		var paths: Array = []
+		for line in level.line_arrows:
+			if line.region_id == region.region_id:
+				paths.append(line.cells)
+		var temp := _lines(region, CORE.balance_paths(region, paths, rng))
+		# Small faces can balance into a copy of another face of the cube;
+		# keep the original heads then.
+		var key: String = CORE.face_key(temp)
+		if used_keys.has(key):
+			temp = _lines(region, paths)
+			key = CORE.face_key(temp)
+		used_keys[key] = true
+		var ordered := GEN._order_fallback_paths_for_reverse_solution(temp, region, lines.size())
+		if ordered.size() != temp.size():
+			return null
+		lines.append_array(ordered)
+	level.line_arrows = lines
+	level.solution_order = GEN._reverse_ids(lines.size())
+	level.arrows = GEN._build_surface_arrow_views(lines)
+	level.difficulty = GEN.measure(level)
+	return level
+
+
+func _lines(region: ArrowFaceRegion, paths: Array) -> Array:
+	var out: Array = []
+	for path in paths:
+		out.append(LINE_ARROW_SCRIPT.new(0, region.region_id, path))
+	return out
 
 
 func _scores() -> Dictionary:

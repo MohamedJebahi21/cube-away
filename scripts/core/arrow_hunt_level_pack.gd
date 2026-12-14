@@ -14,6 +14,10 @@ const GEN := preload("res://scripts/core/arrow_hunt_generator.gd")
 const LINE_ARROW_SCRIPT := preload("res://scripts/core/line_arrow.gd")
 const FORMAT_VERSION := 1
 const PLAYTEST_PACK_PATH := "res://data/playtest/playtest_levels.json"
+## The shipped campaign: 100 levels, 5 worlds of 20 (docs/LEVEL_DIFFICULTY_MODEL.md).
+const CAMPAIGN_PACK_PATH := "res://data/campaign/campaign_levels.json"
+## 366 daily puzzles; the day number picks one (see ArrowHuntGenerator.build_daily_level).
+const DAILY_PACK_PATH := "res://data/daily/daily_levels.json"
 
 static var _cache: Dictionary = {}
 

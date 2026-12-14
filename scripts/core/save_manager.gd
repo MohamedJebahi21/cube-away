@@ -45,11 +45,13 @@ const DEFAULT_MASTER_VOLUME := 0.8
 const KEY_DAILY_STREAK := "daily_streak"
 const KEY_DAILY_STREAK_DATE := "daily_streak_date"
 const KEY_DAILY_ARROWS_REMOVED := "daily_arrows_removed"
-const ARROW_HUNT_LEVEL_COUNT := 36
+## Campaign size: the shipped pack data/campaign/campaign_levels.json
+## (tests/test_campaign_packs.gd checks they match).
+const ARROW_HUNT_LEVEL_COUNT := 100
 ## v3: the removed second mode is gone; older in-progress runs are discarded.
 ## v4: generated faces now come from the partition generator, so saved runs
 ## from the old layouts are discarded (stars and unlocks are kept).
-const ARROW_HUNT_RUN_VERSION := 4
+const ARROW_HUNT_RUN_VERSION := 5
 const ARROW_HUNT_SKIN_UNLOCKS: Array[int] = [0, 5, 20, 45]
 
 
@@ -119,7 +121,7 @@ static func load_progress() -> Dictionary:
 		"arrow_hunt_tutorial_completed": arrow_tutorial_completed_value if typeof(arrow_tutorial_completed_value) == TYPE_BOOL else false,
 		"wrap_arrow_intro_seen": wrap_intro_value if typeof(wrap_intro_value) == TYPE_BOOL else false,
 		"double_arrow_intro_seen": double_intro_value if typeof(double_intro_value) == TYPE_BOOL else false,
-		"arrow_hunt_unlocked_level": maxi(0, int(arrow_hunt_unlocked_value)) if typeof(arrow_hunt_unlocked_value) == TYPE_INT else 0,
+		"arrow_hunt_unlocked_level": clampi(int(arrow_hunt_unlocked_value), 0, ARROW_HUNT_LEVEL_COUNT - 1) if typeof(arrow_hunt_unlocked_value) == TYPE_INT else 0,
 		"arrow_hunt_stars": arrow_hunt_stars,
 		"arrow_hunt_total_stars": arrow_hunt_total_stars,
 		"arrow_hunt_skin": selected_skin,
@@ -131,7 +133,7 @@ static func load_progress() -> Dictionary:
 
 static func save_arrow_hunt_progress(unlocked_level: int) -> void:
 	var config := _load_config()
-	config.set_value(SECTION_GAME, KEY_ARROW_HUNT_UNLOCKED_LEVEL, maxi(0, unlocked_level))
+	config.set_value(SECTION_GAME, KEY_ARROW_HUNT_UNLOCKED_LEVEL, clampi(unlocked_level, 0, ARROW_HUNT_LEVEL_COUNT - 1))
 	_save_config(config, "Arrow Hunt progress")
 
 

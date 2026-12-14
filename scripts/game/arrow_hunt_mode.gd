@@ -473,7 +473,8 @@ func _complete_level() -> void:
 		_total_stars = SaveManager.record_arrow_hunt_result(_level_index, awarded_stars)
 		new_best = awarded_stars > previous_level_stars
 		gained_stars = maxi(0, _total_stars - previous_total_stars)
-		_unlocked_level = maxi(_unlocked_level, _level_index + 1)
+		# Level 100 is the last; finishing it unlocks nothing further.
+		_unlocked_level = mini(maxi(_unlocked_level, _level_index + 1), SaveManager.ARROW_HUNT_LEVEL_COUNT - 1)
 		SaveManager.save_arrow_hunt_progress(_unlocked_level)
 	_hud.set_level(_level_index, _level.arrows.size(), _grid.remaining_count(), _unlocked_level, _move_count, _is_daily_run, _daily_date_key, _level.shape.display_name, _blocked_tap_count())
 	_hud.set_completion(awarded_stars, _total_stars, _is_daily_run, daily_streak, _move_count, gained_stars, new_best)

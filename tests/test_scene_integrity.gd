@@ -276,7 +276,7 @@ func _check_daily_arrow_hunt_route() -> void:
 	var hud := scene.get_node_or_null("HUD") as CanvasLayer
 	var level_label := hud.get("_level_label") as Label if hud != null else null
 	_check(bool(scene.get("_is_daily_run")), "daily menu launch selects the Arrow Hunt daily runtime path")
-	_check(level != null and level.seed == PlayerRecords.daily_seed(PlayerRecords.current_date_key()), "daily runtime uses today's UTC date seed")
+	_check(level != null and ArrowHuntGenerator._layout_signature(level) == ArrowHuntGenerator._layout_signature(ArrowHuntGenerator.build_daily_level(PlayerRecords.current_date_key())), "daily runtime plays today's UTC daily puzzle")
 	_check(level_label != null and level_label.text.begins_with("DAILY ARROW HUNT"), "daily HUD identifies the UTC daily instead of a campaign level")
 	if hud != null:
 		_check(not bool(hud.get("_next_button").visible), "daily completion cannot advance campaign progression")

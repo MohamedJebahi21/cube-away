@@ -23,6 +23,7 @@ const TestRunSaveBatchingScript = preload("res://tests/test_run_save_batching.gd
 const TestLevelIndependenceScript = preload("res://tests/test_level_independence.gd")
 const TestPartitionGeneratorScript = preload("res://tests/test_partition_generator.gd")
 const TestFaceVarietyScript = preload("res://tests/test_face_variety.gd")
+const TestCampaignPacksScript = preload("res://tests/test_campaign_packs.gd")
 const TestLevelPackScript = preload("res://tests/test_level_pack.gd")
 const TestHintsAndPlaytestScript = preload("res://tests/test_hints_and_playtest.gd")
 
@@ -39,6 +40,7 @@ func _initialize() -> void:
 	failures.append_array(TestLevelIndependenceScript.run())
 	failures.append_array(TestPartitionGeneratorScript.run())
 	failures.append_array(TestFaceVarietyScript.run())
+	failures.append_array(TestCampaignPacksScript.run())
 	failures.append_array(TestLevelPackScript.run())
 	failures.append_array(TestArrowHuntGenerationScript.run())
 	failures.append_array(TestFacetedShapesScript.run())
