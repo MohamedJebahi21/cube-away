@@ -13,13 +13,27 @@ jobs:
       - name: Check out the project
         uses: actions/checkout@v4
 
+      - name: Verify release scripts and signing hygiene
+        run: |
+          python3 -m py_compile scripts/release/*.py
+          python3 scripts/release/configure_signing.py
+
+      - name: Cache Godot ${{ env.GODOT_VERSION }} binary
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: godot
+          key: godot-linux-${{ env.GODOT_VERSION }}
+
       - name: Download Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
         run: |
           curl -fsSL -o godot.zip \
             "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           unzip -q godot.zip
           mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
           chmod +x godot
+          rm -f godot.zip
 
       - name: Import project resources
         run: ./godot --headless --path . --editor --quit-after 200
