@@ -1,5 +1,7 @@
 # Exit Vector — privacy policy draft
 
+> Published version: https://exit-vector-privacy-guide.lovable.app (2026-12-14). Update that page, not this draft.
+
 **Draft for review; not yet published.** The publisher name and a working privacy contact are still required. Confirm this text against the final exported app and every included SDK, publish it at a public HTTPS URL, then set that URL in `application/config/privacy_policy_url` so the in-app Privacy Policy button opens it.
 
 ## Information the current game stores
