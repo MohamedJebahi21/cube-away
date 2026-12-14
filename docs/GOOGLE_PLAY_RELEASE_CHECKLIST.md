@@ -27,9 +27,9 @@ The exported debug APK declares the vibration permission. Recheck the release AA
 
 - [ ] Confirm the app name, package ID, version name/code, content rating, target audience, and ads declaration.
 - [ ] Review the current build and every included third-party SDK/plugin; make Data safety declarations match what the shipped binary actually does.
-- [ ] Publish a public, non-PDF privacy policy and link it in the store listing and in the app. Add the responsible publisher’s name and contact details to the policy.
+- [x] Privacy policy published at https://exit-vector-privacy-guide.lovable.app (publisher Mohamed Jebahi, contact mohamed.jebahi21@gmail.com). Also paste this link into the Play Console store listing.
 - [ ] Set `application/config/playtest_enabled=false` in `project.godot` so the Playtest page is not in the store build (preflight fails while it is on).
-- [ ] Set `application/config/privacy_policy_url` in `project.godot` to that public HTTPS URL; the home-screen policy button remains disabled while the setting is empty or not HTTPS.
+- [x] `application/config/privacy_policy_url` in `project.godot` is set to that URL, so the policy button works.
 - [ ] Complete the Play Console Data safety form, content rating questionnaire, app access details, and any required declarations.
 - [ ] Complete the store listing text, contact details, 512 px store icon, feature graphic, and genuine phone/tablet screenshots. Capture screenshots from the final build; the feature graphic is not a substitute for screenshots.
 - [ ] Create and securely back up an upload keystore outside the repository; use `scripts/release/export_release.py` to provide its path, alias and password without writing them into the tracked export preset. Do not commit keystores or secrets. Enroll in Play App Signing in the Play Console.
