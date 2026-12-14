@@ -1,0 +1,24 @@
+name: Playtest Feedback
+description: Share playtest results copied from Settings -> Playtest
+title: "[Playtest]: "
+labels: ["playtest"]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Device & Android Version
+      placeholder: Galaxy S23 / Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Copied Playtest Results
+      description: Paste the text from Settings -> Playtest -> Copy results
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional Notes
+      description: Anything that felt confusing, too easy, or too hard?

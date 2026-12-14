@@ -12,11 +12,28 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PRESET_NAME = "Android AAB (Release)"
-COPY_DIRECTORIES = ("assets", "scenes", "scripts", "shaders")
+COPY_DIRECTORIES = ("assets", "data", "scenes", "scripts", "shaders", "ui")
 COPY_FILES = ("project.godot", "export_presets.cfg", "icon.svg", "icon.svg.import")
 
 
 def godot_string(value: str) -> str:
+	return json.dumps(value, ensure_ascii=False)
+
+
+def find_godot_binary() -> str | None:
+	candidates = [
+		os.environ.get("GODOT_BIN"),
+		shutil.which("godot"),
+		shutil.which("godot4"),
+		str(ROOT / "tools" / "godot-4.7.2" / "Godot_v4.7.2-stable_win64_console.exe"),
+		str(ROOT / "tools" / "godot-4.7.2" / "Godot_v4.7.2-stable_win64.exe"),
+	]
+	for candidate in candidates:
+		if candidate and Path(candidate).is_file():
+			return candidate
+		if candidate and shutil.which(candidate):
+			return candidate
+	return None
 	return json.dumps(value, ensure_ascii=False)
 
 
@@ -65,12 +82,12 @@ def main() -> int:
 	if not keystore_path.is_file():
 		print("Upload keystore file was not found.", file=sys.stderr)
 		return 2
-	godot = os.environ.get("GODOT_BIN") or shutil.which("godot") or shutil.which("godot4")
+	godot = find_godot_binary()
 	if not godot:
 		print("Godot was not found. Add it to PATH or set GODOT_BIN.", file=sys.stderr)
 		return 2
 
-	output_raw = sys.argv[1] if len(sys.argv) > 1 else "build/cube-away-release.aab"
+	output_raw = sys.argv[1] if len(sys.argv) > 1 else "build/exit-vector-release.aab"
 	output = (ROOT / output_raw).resolve() if not Path(output_raw).is_absolute() else Path(output_raw).resolve()
 	output.parent.mkdir(parents=True, exist_ok=True)
 

@@ -1,6 +1,20 @@
 # Exit Vector
 
+[![Godot checks](https://github.com/MohamedJebahi21/cube-away/actions/workflows/godot-tests.yml/badge.svg)](https://github.com/MohamedJebahi21/cube-away/actions/workflows/godot-tests.yml)
+[![Release Android APK](https://github.com/MohamedJebahi21/cube-away/actions/workflows/release-apk.yml/badge.svg)](https://github.com/MohamedJebahi21/cube-away/actions/workflows/release-apk.yml)
+[![Latest Release](https://img.shields.io/github/v/release/MohamedJebahi21/cube-away?label=Android%20APK)](https://github.com/MohamedJebahi21/cube-away/releases/latest)
+![Godot 4.7.2](https://img.shields.io/badge/Godot-4.7.2-478CBF?logo=godotengine&logoColor=white)
+![Android API 24+](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%2B)-3DDC84?logo=android&logoColor=white)
+
 Exit Vector is a 3D arrow puzzle for Android, built with Godot 4.7.2 and GDScript. Rotate a faceted shape, read each arrow’s exit path, and remove arrows in an order that opens routes through the puzzle.
+
+## Download for Android
+
+1. Open the [**Releases**](https://github.com/MohamedJebahi21/cube-away/releases/latest) page on your Android phone.
+2. Download the **`Exit-Vector-v*.apk`** file from **Assets**.
+3. Open the downloaded `.apk` and allow **Install unknown apps** if prompted.
+
+> **Note:** Sideloaded GitHub APKs are signed with the project debug key (`arm64-v8a` and `x86_64`, Android 7.0+ / API 24+). Google Play builds use the separate signed release AAB pipeline.
 
 ## Modes
 
@@ -62,14 +76,14 @@ The levels live in `data/playtest/playtest_levels.json` and are rebuilt on the p
 Open the project in Godot 4.7.2 or run it from the project root:
 
 ```powershell
-& 'F:\Tools\Godot\Godot_v4.7.2-stable_win64.exe' --path .
+& '.\tools\godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .
 ```
 
 Run the full headless suite and the separate scene/layout checks:
 
 ```powershell
-& 'F:\Tools\Godot\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --script res://tests/run_tests.gd
-& 'F:\Tools\Godot\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --script res://tests/test_scene_integrity.gd
+& '.\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --script res://tests/run_tests.gd
+& '.\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --script res://tests/test_scene_integrity.gd
 ```
 
 The scene check loads project scripts/scenes and checks the home, Classic Blocks, and Arrow Hunt views at 360×640, 720×1280, 1080×2400, 1440×3200, and 1280×720. It opens the level selector and player journal at the three larger portrait sizes. These viewport checks do not replace physical-device testing.
@@ -78,11 +92,13 @@ The scene check loads project scripts/scenes and checks the home, Classic Blocks
 
 Both Android presets use application ID `com.mohamedjebahi.exitvector`, display name `Exit Vector`, minimum API 24, and target API 36. The release preset produces an AAB; the debug preset produces an APK.
 
-To export a debug APK:
+To export a debug APK locally:
 
 ```powershell
-& 'F:\Tools\Godot\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --export-debug 'Android APK (Debug)' 'build/exit-vector-debug.apk'
+& '.\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --export-debug 'Android APK (Debug)' 'build/exit-vector-debug.apk'
 ```
+
+To publish an APK to **GitHub Releases**, push a version tag (for example `git tag v0.2.0 && git push origin v0.2.0`) or run the **Release Android APK** workflow manually in GitHub Actions.
 
 To produce a signed release AAB, install Godot’s Android export template and Android SDK, keep the upload keystore outside the repository, then run:
 

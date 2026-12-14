@@ -89,6 +89,17 @@ def check_release_preset() -> None:
         if match and match.group(1):
             fail(f"{field} is stored in the tracked preset; use scripts/release/export_release.py")
 
+    apk_block = preset_block(text, "Android APK (Debug)")
+    if not apk_block:
+        fail("the Android APK (Debug) preset is missing")
+        return
+    apk_code = re.search(r"^version/code=(\d+)$", apk_block, re.MULTILINE)
+    apk_name = re.search(r'^version/name="([^"]+)"$', apk_block, re.MULTILINE)
+    if version_code and apk_code and version_code.group(1) != apk_code.group(1):
+        fail("Android APK (Debug) version/code does not match Android AAB (Release)")
+    if version_name and apk_name and version_name.group(1) != apk_name.group(1):
+        fail("Android APK (Debug) version/name does not match Android AAB (Release)")
+
 
 def check_assets() -> None:
     required = [
