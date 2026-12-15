@@ -367,10 +367,11 @@ static func _test_line_arrow_rules_and_snake_path(failures: Array[String]) -> vo
 	var renderer := ARROW_HUNT_RENDERER.new() as ArrowHuntRenderer
 	renderer.setup(pick_level, ARROW_HUNT_GRID.new(pick_level))
 	var cube_view := renderer.get_node_or_null("SolidArrowHuntCube") as MeshInstance3D
-	var cube_material: StandardMaterial3D = cube_view.material_override as StandardMaterial3D if cube_view != null else null
-	_check(failures, cube_material != null and cube_material.albedo_color.is_equal_approx(Color.WHITE), "Arrow Hunt cube material is opaque white")
-	_check(failures, cube_material != null and is_equal_approx(cube_material.roughness, 0.90) and cube_material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and is_zero_approx(cube_view.transparency), "Arrow Hunt cube material uses roughness 0.90 with no transparency")
-	_check(failures, cube_material != null and cube_material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and cube_material.vertex_color_use_as_albedo, "Arrow Hunt cube uses stable face colors instead of ambient tint")
+	var cube_material: ShaderMaterial = cube_view.material_override as ShaderMaterial if cube_view != null else null
+	_check(failures, cube_material != null and cube_material.shader != null and cube_material.shader.resource_path.ends_with("cube_face_tone.gdshader"), "Arrow Hunt cube uses the camera-relative three-tone face shader")
+	_check(failures, cube_material != null and cube_material.shader.code.contains("lit_color : source_color = vec4(1.0, 1.0, 1.0, 1.0)"), "Arrow Hunt cube's lit face is opaque white")
+	_check(failures, cube_view != null and is_zero_approx(cube_view.transparency), "Arrow Hunt cube has no transparency")
+	_check(failures, cube_material != null and cube_material.shader.code.contains("unshaded") and cube_material.shader.code.contains("cull_front"), "Arrow Hunt cube is unshaded and culls its inside so far faces never show through")
 	var cube_arrays: Array = cube_view.mesh.surface_get_arrays(0) if cube_view != null else []
 	var cube_normals: PackedVector3Array = cube_arrays[Mesh.ARRAY_NORMAL] if not cube_arrays.is_empty() else PackedVector3Array()
 	var cube_colors: PackedColorArray = cube_arrays[Mesh.ARRAY_COLOR] if not cube_arrays.is_empty() else PackedColorArray()

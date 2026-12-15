@@ -165,7 +165,8 @@ func set_level(level_index: int, total: int, remaining: int, unlocked_level: int
 	if _playtest_total > 0:
 		_level_label.text = "Playtest %d / %d" % [level_index + 1, _playtest_total]
 	else:
-		_level_label.text = "DAILY ARROW HUNT  ·  %s" % date_key if daily else "Level %d · %s" % [level_index + 1, shape_name]
+		# Every Arrow Hunt board is a cube, so the shape name adds nothing here.
+		_level_label.text = "Daily · %s" % date_key if daily else "Level %d" % (level_index + 1)
 	_progress_copy.text = "Arrows"
 	_complete_panel.visible = remaining <= 0
 	if _complete_overlay != null: _complete_overlay.visible = remaining <= 0

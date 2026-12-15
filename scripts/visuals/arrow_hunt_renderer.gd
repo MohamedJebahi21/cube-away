@@ -9,17 +9,18 @@ const LINE_ARROW_MESH_BUILDER := preload("res://scripts/visuals/line_arrow_mesh.
 const ARROW_HUNT_FRAMING := preload("res://scripts/camera/arrow_hunt_framing.gd")
 const BODY_COLOR := Color.WHITE
 const CUBE_SIDE_COLOR := Color("#E9EDF2")
-const LINE_COLOR := Color("#1F1F24")
+const LINE_COLOR := Color("#2B2233")
 const ARROW_COLOR := PALETTE.CORAL
 const REMOVED_TRACE_COLOR := PALETTE.SKY
 const ARROW_PICK_LAYER := 2
 const ARROW_TILE_SIZE_SCALE := 1.12
 const LINE_SURFACE_OFFSET := 0.01
+const CUBE_FACE_SHADER := preload("res://shaders/cube_face_tone.gdshader")
 const CUBE_BEVEL_RADIUS := 0.055
 
 var level: ArrowHuntLevel
 var grid: ArrowHuntGrid
-var _body_material: StandardMaterial3D
+var _body_material: Material
 var _glyph_material: StandardMaterial3D
 var _block_mesh: ArrayMesh
 var _arrow_mesh: ArrayMesh
@@ -499,15 +500,11 @@ func _cube_vertex_color(normal: Vector3) -> Color:
 	return CUBE_SIDE_COLOR.lerp(Color.WHITE, top_weight)
 
 
-func _cube_material() -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = BODY_COLOR
-	material.roughness = 0.90
-	material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-	material.metallic = 0.0
-	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.vertex_color_use_as_albedo = true
+func _cube_material() -> Material:
+	# View-space three-tone shading (see shaders/cube_face_tone.gdshader) keeps
+	# the faces apart from each other and from the background at any angle.
+	var material := ShaderMaterial.new()
+	material.shader = CUBE_FACE_SHADER
 	return material
 
 

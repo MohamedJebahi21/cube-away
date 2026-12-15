@@ -206,6 +206,8 @@ func _create_hero(skin_index: int = 0, height: float = 380.0) -> Control:
 	viewport.size = Vector2i(520, 360)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	viewport.transparent_bg = true
+	# Own world: the Home hero cube and the Daily board must not render into each other.
+	viewport.own_world_3d = true
 	container.add_child(viewport)
 	var world := Node3D.new()
 	world.name = "World"
@@ -287,6 +289,8 @@ func _create_board_preview(level: ArrowHuntLevel, height: float) -> Control:
 	viewport.size = Vector2i(520, 360)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	viewport.transparent_bg = true
+	# Own world: the Home hero cube and the Daily board must not render into each other.
+	viewport.own_world_3d = true
 	container.add_child(viewport)
 	var world := Node3D.new()
 	world.name = "DailyPreviewWorld"
@@ -499,7 +503,7 @@ func _open_daily() -> void:
 	preview_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	preview_card.add_child(_create_board_preview(daily_level, 420.0))
 	content.add_child(preview_card)
-	var shape_card := _colored_info_card(daily_level.shape.display_name, "%d arrows · Today’s fixed puzzle" % daily_level.arrows.size(), P.BUTTER, P.BUTTER_EDGE)
+	var shape_card := _colored_info_card("%d×%d cube" % [daily_level.shape.dimensions().x, daily_level.shape.dimensions().y], "%d arrows · Today’s fixed puzzle" % daily_level.arrows.size(), P.BUTTER, P.BUTTER_EDGE)
 	shape_card.name = "DailyShapeCard"
 	content.add_child(shape_card)
 	var streak := int(_progress.get("daily_streak", 0))
