@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/game/arrow_hunt_mode.gd" id="1_mode"]
 [ext_resource type="Script" path="res://scripts/visuals/arrow_hunt_renderer.gd" id="2_renderer"]
@@ -13,16 +13,37 @@ ground_horizon_color = Color(0.862745, 0.921569, 0.972549, 1)
 [sub_resource type="Sky" id="Sky_arrow_hunt"]
 sky_material = SubResource("SkyMaterial_arrow_hunt")
 
+[sub_resource type="Gradient" id="Gradient_backdrop"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(1, 0.973, 0.925, 1, 0.965, 0.906, 0.82, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture_backdrop"]
+gradient = SubResource("Gradient_backdrop")
+width = 4
+height = 256
+fill_from = Vector2(0, 0)
+fill_to = Vector2(0, 1)
+
+[sub_resource type="Gradient" id="Gradient_ground"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(0.47, 0.36, 0.24, 0.2, 0.47, 0.36, 0.24, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture_ground"]
+gradient = SubResource("Gradient_ground")
+width = 128
+height = 32
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
 [sub_resource type="Environment" id="Environment_arrow_hunt"]
-background_mode = 1
+background_mode = 3
+background_canvas_max_layer = -1
 background_color = Color(0.862745, 0.921569, 0.972549, 1)
 sky = SubResource("Sky_arrow_hunt")
 ambient_light_source = 3
 ambient_light_color = Color(1, 1, 1, 1)
 ambient_light_energy = 0.8
-tonemap_mode = 4
-adjustment_enabled = true
-adjustment_brightness = 1.15
 
 [node name="ArrowHunt" type="Node3D"]
 script = ExtResource("1_mode")
@@ -42,6 +63,28 @@ rotation_degrees = Vector3(-32, 145, 0)
 light_color = Color(1, 1, 1, 1)
 light_energy = 0.35
 shadow_enabled = false
+
+[node name="Backdrop" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="Gradient" type="TextureRect" parent="Backdrop"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = SubResource("GradientTexture_backdrop")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="GroundShadow" type="TextureRect" parent="Backdrop"]
+anchor_left = 0.18
+anchor_top = 0.69
+anchor_right = 0.82
+anchor_bottom = 0.75
+mouse_filter = 2
+texture = SubResource("GradientTexture_ground")
+expand_mode = 1
+stretch_mode = 0
 
 [node name="ArrowHuntRenderer" type="Node3D" parent="."]
 script = ExtResource("2_renderer")
