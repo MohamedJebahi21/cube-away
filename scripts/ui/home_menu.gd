@@ -142,6 +142,7 @@ func _build_header() -> void:
 	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	star_row.add_theme_constant_override("separation", 8)
 	star_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	star_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var star := UI.heading("★", P.SIZE_H2, P.STAR)
 	star.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	star_row.add_child(star)
@@ -164,7 +165,10 @@ func _build_home() -> void:
 	_home_content.add_child(UI.heading("EXIT VECTOR", P.SIZE_DISPLAY, P.CORAL))
 	var title := _home_content.get_child(0) as Label
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var hero := _create_hero(_skin_selected)
+	var hero := _create_hero(_skin_selected, 380.0, true)
+	# The hero takes whatever height the phone has left, so Home fills the
+	# screen instead of leaving an empty lower half.
+	hero.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_home_content.add_child(hero)
 	var active_run := SaveManager.load_arrow_hunt_run()
 	var level_index := int(active_run.get("level_index", _progress.get("arrow_hunt_unlocked_level", 0)))
@@ -185,17 +189,26 @@ func _build_home() -> void:
 	var daily_copy := "Done today ✓" if daily_done else ("Start a daily streak" if streak <= 0 else "%d day streak · New at 00:00 UTC" % streak)
 	cards.add_child(_info_button("Daily puzzle", daily_copy, P.BUTTER, P.BUTTER_EDGE, Callable(self, "_open_daily"), "DailyPuzzleButton"))
 	var unlocked := int(_progress.get("arrow_hunt_unlocked_level", 0)) + 1
-	cards.add_child(_info_button("Level map", "%d of %d shapes unlocked" % [unlocked, SaveManager.ARROW_HUNT_LEVEL_COUNT], P.SKY, P.SKY_EDGE, Callable(self, "_open_level_map"), "ArrowHuntMapButton"))
+	cards.add_child(_info_button("Level map", "Level %d of %d" % [unlocked, SaveManager.ARROW_HUNT_LEVEL_COUNT], P.SKY, P.SKY_EDGE, Callable(self, "_open_level_map"), "ArrowHuntMapButton"))
+	# Secondary destinations share one white tray, like a tab bar.
+	var tray := PanelContainer.new()
+	tray.name = "HomeNavTray"
+	tray.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tray_style := UI.block_style(P.SURFACE_SUNK, P.EDGE_SOFT, P.RADIUS_CARD, P.EDGE_CARD)
+	tray_style.content_margin_top = 14.0
+	tray_style.content_margin_bottom = 14.0
+	tray.add_theme_stylebox_override("panel", tray_style)
+	_home_content.add_child(tray)
 	var nav := HBoxContainer.new()
 	nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nav.add_theme_constant_override("separation", 4 if get_viewport().get_visible_rect().size.x < 560.0 else 18)
-	_home_content.add_child(nav)
+	tray.add_child(nav)
 	nav.add_child(_nav_button("▦", "Classic", Callable(self, "_open_classic")))
 	nav.add_child(_nav_button("▤", "Journal", Callable(self, "_open_journal")))
 	nav.add_child(_nav_button("◉", "Skins", Callable(self, "_open_skins")))
 
 
-func _create_hero(skin_index: int = 0, height: float = 380.0) -> Control:
+func _create_hero(skin_index: int = 0, height: float = 380.0, is_home: bool = false) -> Control:
 	var container := SubViewportContainer.new()
 	container.name = "HeroPreview"
 	container.custom_minimum_size = Vector2(0, clampf(height * _ui_scale(), 220.0, 620.0))
@@ -212,9 +225,13 @@ func _create_hero(skin_index: int = 0, height: float = 380.0) -> Control:
 	var world := Node3D.new()
 	world.name = "World"
 	viewport.add_child(world)
-	_hero_rig = Node3D.new()
-	_hero_rig.name = "ToyCube"
-	world.add_child(_hero_rig)
+	var rig := Node3D.new()
+	rig.name = "ToyCube"
+	world.add_child(rig)
+	# Only the Home hero spins and pauses while a page covers Home; the Skins
+	# preview must keep rendering while its page is open.
+	if is_home:
+		_hero_rig = rig
 	var cube := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(2.3, 2.3, 2.3)
@@ -227,19 +244,32 @@ func _create_hero(skin_index: int = 0, height: float = 380.0) -> Control:
 	elif skin_index == 3:
 		skin_colors = [P.BUTTER_EDGE, P.BUTTER, P.SKY]
 	cube.material_override = _material(skin_colors[0])
-	_hero_rig.add_child(cube)
-	_add_hero_face(_hero_rig, Vector3(0, 1.16, 0), Vector2(2.25, 2.25), skin_colors[2], Vector3(-PI * 0.5, 0, 0), "→")
-	_add_hero_face(_hero_rig, Vector3(0, 0, 1.16), Vector2(2.25, 2.25), skin_colors[1], Vector3.ZERO, "↑")
-	_add_hero_face(_hero_rig, Vector3(1.16, 0, 0), Vector2(2.25, 2.25), skin_colors[0], Vector3(0, PI * 0.5, 0), "↗")
+	rig.add_child(cube)
+	_add_hero_face(rig, Vector3(0, 1.16, 0), Vector2(2.25, 2.25), skin_colors[2], Vector3(-PI * 0.5, 0, 0), "→")
+	_add_hero_face(rig, Vector3(0, 0, 1.16), Vector2(2.25, 2.25), skin_colors[1], Vector3.ZERO, "↑")
+	_add_hero_face(rig, Vector3(1.16, 0, 0), Vector2(2.25, 2.25), skin_colors[0], Vector3(0, PI * 0.5, 0), "↗")
 	var shadow := MeshInstance3D.new()
-	var shadow_mesh := CylinderMesh.new()
-	shadow_mesh.top_radius = 1.55
-	shadow_mesh.bottom_radius = 1.55
-	shadow_mesh.height = 0.035
+	shadow.name = "GroundShadow"
+	var shadow_mesh := QuadMesh.new()
+	shadow_mesh.size = Vector2(3.8, 3.8)
+	shadow_mesh.orientation = PlaneMesh.FACE_Y
 	shadow.mesh = shadow_mesh
-	shadow.position = Vector3(0, -1.65, 0)
-	shadow.material_override = _material(P.EDGE_SOFT)
-	_hero_rig.add_child(shadow)
+	shadow.position = Vector3(0, -1.75, 0)
+	var shadow_gradient := Gradient.new()
+	shadow_gradient.set_color(0, Color(P.INK, 0.22))
+	shadow_gradient.set_color(1, Color(P.INK, 0.0))
+	var shadow_texture := GradientTexture2D.new()
+	shadow_texture.gradient = shadow_gradient
+	shadow_texture.fill = GradientTexture2D.FILL_RADIAL
+	shadow_texture.fill_from = Vector2(0.5, 0.5)
+	shadow_texture.fill_to = Vector2(0.5, 0.0)
+	var shadow_material := StandardMaterial3D.new()
+	shadow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shadow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shadow_material.albedo_texture = shadow_texture
+	shadow.material_override = shadow_material
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(shadow)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-45, -30, 0)
 	light.light_color = Color.WHITE
@@ -247,7 +277,9 @@ func _create_hero(skin_index: int = 0, height: float = 380.0) -> Control:
 	world.add_child(light)
 	var camera := Camera3D.new()
 	camera.position = Vector3(3.2, 2.8, 4.6)
-	camera.fov = 38.0
+	# Fit by width: a taller hero adds breathing room, never a cropped cube.
+	camera.keep_aspect = Camera3D.KEEP_WIDTH
+	camera.fov = 50.0
 	camera.current = true
 	world.add_child(camera)
 	camera.look_at_from_position(camera.position, Vector3.ZERO, Vector3.UP)
@@ -537,18 +569,29 @@ func _open_level_map() -> void:
 	var content := _build_page("Level map")
 	var unlocked := int(_progress.get("arrow_hunt_unlocked_level", 0))
 	var stars: Array = _progress.get("arrow_hunt_stars", [])
-	var banner := _colored_info_card("Arrow Hunt", "%d / %d shapes unlocked" % [unlocked + 1, SaveManager.ARROW_HUNT_LEVEL_COUNT], P.SKY, P.SKY_EDGE)
+	var banner := _colored_info_card("Arrow Hunt", "Level %d of %d unlocked" % [mini(unlocked + 1, SaveManager.ARROW_HUNT_LEVEL_COUNT), SaveManager.ARROW_HUNT_LEVEL_COUNT], P.SKY, P.SKY_EDGE)
 	content.add_child(banner)
 	var grid: GridContainer = null
-	var first_visible := maxi(0, unlocked - 8)
-	for index in range(first_visible, SaveManager.ARROW_HUNT_LEVEL_COUNT):
+	var current_tile: Control = null
+	for index in SaveManager.ARROW_HUNT_LEVEL_COUNT:
 		# The campaign is 5 worlds of 20; each world gets a heading and its own grid.
 		if grid == null or index % LEVELS_PER_WORLD == 0:
-			var world_heading := UI.heading("World %d" % (index / LEVELS_PER_WORLD + 1), P.SIZE_H2, P.INK)
-			world_heading.name = "World%dHeading" % (index / LEVELS_PER_WORLD + 1)
-			content.add_child(world_heading)
+			var world := index / LEVELS_PER_WORLD
+			var world_row := HBoxContainer.new()
+			world_row.name = "World%dRow" % (world + 1)
+			var world_heading := UI.heading("World %d" % (world + 1), P.SIZE_H2, P.INK)
+			world_heading.name = "World%dHeading" % (world + 1)
+			world_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			world_row.add_child(world_heading)
+			var world_stars := 0
+			for star_index in range(world * LEVELS_PER_WORLD, mini((world + 1) * LEVELS_PER_WORLD, stars.size())):
+				world_stars += int(stars[star_index])
+			var world_total := UI.heading("★ %d / %d" % [world_stars, LEVELS_PER_WORLD * 3], P.SIZE_META, P.STAR_EMPTY if world_stars == 0 else P.STAR)
+			world_total.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			world_row.add_child(world_total)
+			content.add_child(world_row)
 			grid = GridContainer.new()
-			grid.columns = 3
+			grid.columns = 4
 			grid.add_theme_constant_override("h_separation", 14)
 			grid.add_theme_constant_override("v_separation", 14)
 			grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -567,26 +610,39 @@ func _open_level_map() -> void:
 		cell.alignment = BoxContainer.ALIGNMENT_CENTER
 		cell.add_theme_constant_override("separation", 0)
 		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var shape_icon := UI.heading("%d×%d cube" % [cube_size, cube_size], P.SIZE_META, P.INK)
-		shape_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		shape_icon.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		shape_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell.add_child(shape_icon)
-		var number := UI.heading(str(index + 1), P.SIZE_H2, Color.WHITE if is_current else P.INK)
+		var number := UI.heading(str(index + 1), P.SIZE_H1, Color.WHITE if is_current else (P.MUTED if is_locked else P.INK))
 		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		number.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(number)
 		var star_count := int(stars[index]) if index < stars.size() else 0
-		var rating := UI.meta("★".repeat(star_count) + "☆".repeat(3 - star_count))
-		rating.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rating.add_theme_font_size_override("font_size", roundi(16.0 * _ui_scale()))
-		rating.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		rating.add_theme_color_override("font_color", P.STAR if not is_current else Color.WHITE)
-		rating.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell.add_child(rating)
+		if not is_locked:
+			var rating := UI.heading("★".repeat(star_count) + "☆".repeat(3 - star_count), roundi(P.SIZE_META * 0.9), Color.WHITE if is_current else (P.STAR if star_count > 0 else P.STAR_EMPTY))
+			rating.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			rating.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cell.add_child(rating)
+		# Cube size is a quiet hint of difficulty, not the tile's headline.
+		var size_label := UI.heading("%d×%d" % [cube_size, cube_size], roundi(P.SIZE_META * 0.8), Color(Color.WHITE, 0.85) if is_current else P.MUTED)
+		size_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		size_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(size_label)
 		tile.add_child(cell)
-		tile.accessibility_name = ("Locked level" if is_locked else "Level %d, %d by %d cube, %d stars" % [index + 1, cube_size, cube_size, star_count])
+		if is_current:
+			current_tile = tile
+		tile.accessibility_name = ("Locked level %d" % (index + 1) if is_locked else "Level %d, %d by %d cube, %d stars" % [index + 1, cube_size, cube_size, star_count])
 		grid.add_child(tile)
+	if current_tile != null:
+		_scroll_page_to.call_deferred(current_tile)
+
+
+## Brings the current level into view; earlier levels stay a swipe away for replays.
+func _scroll_page_to(target: Control) -> void:
+	await get_tree().process_frame
+	if _page == null or not is_instance_valid(target):
+		return
+	var scroll := _page.find_child("PageScroll", true, false) as ScrollContainer
+	if scroll != null:
+		var offset := target.get_global_rect().position.y - scroll.get_global_rect().position.y + scroll.scroll_vertical
+		scroll.scroll_vertical = maxi(0, roundi(offset - scroll.size.y * 0.3))
 
 
 func _start_arrow_level(index: int) -> void:
@@ -716,8 +772,20 @@ func _progress_card(title: String, value: int, total: int, fill: Color) -> Panel
 
 func _open_skins() -> void:
 	var content := _build_page("Skins")
-	content.add_child(UI.heading(SKIN_NAMES[_skin_selected], P.SIZE_H2))
-	content.add_child(_create_hero(_skin_selected, 300.0))
+	var preview_card := PanelContainer.new()
+	preview_card.name = "SkinPreviewCard"
+	preview_card.add_theme_stylebox_override("panel", UI.block_style(P.SURFACE, P.BORDER, P.RADIUS_CARD, P.EDGE_CARD))
+	content.add_child(preview_card)
+	var preview_stack := VBoxContainer.new()
+	preview_stack.add_theme_constant_override("separation", 0)
+	preview_card.add_child(preview_stack)
+	preview_stack.add_child(_create_hero(_skin_selected, 420.0))
+	var equipped := UI.heading("%s · equipped" % SKIN_NAMES[_skin_selected], P.SIZE_H2, P.INK)
+	equipped.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	preview_stack.add_child(equipped)
+	var preview_gap := Control.new()
+	preview_gap.custom_minimum_size = Vector2(0, 18)
+	preview_stack.add_child(preview_gap)
 	var grid := GridContainer.new()
 	grid.name = "SkinGrid"
 	grid.columns = 2
@@ -729,7 +797,7 @@ func _open_skins() -> void:
 	for index in SKIN_NAMES.size():
 		var locked := int(_progress.get("arrow_hunt_total_stars", 0)) < unlocks[index]
 		var action := Callable(self, "_select_skin").bind(index)
-		var card := UI.button("", &"Tile", action, Vector2(0, 150))
+		var card := UI.button("", &"Tile", action, Vector2(0, 176))
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.disabled = locked
 		var face_color := P.SURFACE_SUNK if locked else P.SURFACE
@@ -740,7 +808,11 @@ func _open_skins() -> void:
 		stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		stack.offset_left = 20.0 * _ui_scale()
 		stack.offset_right = -20.0 * _ui_scale()
+		stack.offset_top = 14.0 * _ui_scale()
+		stack.offset_bottom = -18.0 * _ui_scale()
 		stack.alignment = BoxContainer.ALIGNMENT_CENTER
+		stack.add_theme_constant_override("separation", 6)
+		stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var swatches := HBoxContainer.new()
 		swatches.alignment = BoxContainer.ALIGNMENT_CENTER
 		swatches.add_theme_constant_override("separation", 6)
@@ -757,18 +829,20 @@ func _open_skins() -> void:
 			swatch.add_theme_stylebox_override("panel", UI.block_style(swatch_color, _edge_for(swatch_color), P.RADIUS_SMALL, P.EDGE_CARD))
 			swatches.add_child(swatch)
 		stack.add_child(swatches)
-		stack.add_child(UI.heading(SKIN_NAMES[index], P.SIZE_H2, P.INK))
-		var note := "EQUIPPED" if index == _skin_selected else ("★ %d" % unlocks[index] if locked else "SELECT")
+		var name_label := UI.heading(SKIN_NAMES[index], P.SIZE_H2, P.MUTED if locked else P.INK)
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stack.add_child(name_label)
+		var note := "EQUIPPED" if index == _skin_selected else ("Needs ★ %d" % unlocks[index] if locked else "TAP TO EQUIP")
 		var note_label := UI.meta(note)
 		note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		stack.add_child(note_label)
 		card.add_child(stack)
 		card.accessibility_name = "%s palette. %s" % [SKIN_NAMES[index], note]
 		grid.add_child(card)
-	var equip := UI.button("EQUIP SELECTED", &"PrimaryButton", Callable(self, "_select_skin").bind(_skin_selected), Vector2(0, 112))
-	equip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_child(equip)
-	content.add_child(UI.meta("Unlocks use the existing star thresholds. No separate skin currency is used."))
+	# Tapping a card equips it, so there is no separate equip button.
+	var hint := UI.meta("Earn stars in Arrow Hunt to unlock more skins.")
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(hint)
 
 
 func _select_skin(index: int) -> void:
@@ -1073,6 +1147,7 @@ func _on_viewport_changed() -> void:
 	_home_scroll.offset_top = maxf(size.y * 0.105, safe.y + P.TOUCH_TARGET + 8)
 	_home_scroll.offset_bottom = -maxf(0, safe.w)
 	_home_content.add_theme_constant_override("separation", 10 if size.y < 760 else 14)
+	_home_content.custom_minimum_size.y = maxf(0.0, size.y - _home_scroll.offset_top - maxf(0, safe.w) - 28.0)
 	if _page != null:
 		var page_scroll := _page.find_child("PageScroll", true, false) as ScrollContainer
 		if page_scroll != null:

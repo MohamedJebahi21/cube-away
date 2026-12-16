@@ -3,6 +3,10 @@ extends SceneTree
 ##
 ##   godot --path . --script res://tests/capture_layouts.gd
 ##
+## Optional for quick design iteration: CAPTURE_SCREENS=home,skins renders only
+## those screens, and CAPTURE_QUICK=1 renders only 1080x2400 and skips the
+## board crops and projection reports.
+##
 ## Renders all 13 screens at the three reference sizes into
 ## docs/design/implemented/. Run it windowed (not --headless): the headless
 ## renderer cannot read back the image. Saves use isolated test storage.
@@ -36,14 +40,26 @@ func _run() -> void:
 	SaveManager.save_progress(57, 57)
 	SaveManager.save_setting(SaveManager.KEY_ARROW_HUNT_TUTORIAL_COMPLETED, true)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT_DIRECTORY))
-	for screen in SCREENS:
-		for size in SIZES:
+	var only := OS.get_environment("CAPTURE_SCREENS").strip_edges()
+	var quick := OS.get_environment("CAPTURE_QUICK") == "1"
+	var screens: Array[String] = SCREENS
+	if not only.is_empty():
+		screens = []
+		for name in only.split(",", false):
+			if SCREENS.has(name.strip_edges()):
+				screens.append(name.strip_edges())
+	var sizes: Array[Vector2i] = SIZES.duplicate()
+	if quick:
+		sizes = [Vector2i(1080, 2400)]
+	for screen in screens:
+		for size in sizes:
 			await _capture(screen, size)
-	for level_number in LINE_BOARD_CROP_LEVELS:
-		await _capture_line_board_crop(level_number)
-	_check_projected_arrowheads()
-	_report_projected_silhouette()
-	_report_projected_tile_sizes()
+	if not quick:
+		for level_number in LINE_BOARD_CROP_LEVELS:
+			await _capture_line_board_crop(level_number)
+		_check_projected_arrowheads()
+		_report_projected_silhouette()
+		_report_projected_tile_sizes()
 	SAVE_FIXTURE.cleanup()
 	if _capture_failures.is_empty():
 		quit(0)
@@ -161,7 +177,7 @@ func _capture(screen: String, size: Vector2i) -> void:
 				"tutorial":
 					hud.call("show_first_run_tutorial")
 					hud.call("_advance_tutorial")
-	for frame in 4:
+	for frame in 12:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var image := viewport.get_texture().get_image()

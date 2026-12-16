@@ -338,13 +338,20 @@ func _check_home_pages(scene_root: Node, size: Vector2i) -> void:
 				_check(stat_card != null, "daily puzzles played is presented as a stat card, not a button")
 				_check(stat_value != null and stat_caption != null and stat_value.get_theme_font_size("font_size") > stat_caption.get_theme_font_size("font_size"), "daily played count uses a large value and small label")
 			if size == Vector2i(720, 1280) and method_name == "_open_level_map":
-				var expected_shape := "%d×%d cube" % [ArrowHuntGenerator._cube_grid_size(1), ArrowHuntGenerator._cube_grid_size(1)]
+				var expected_shape := "%d×%d" % [ArrowHuntGenerator.campaign_cube_size(0), ArrowHuntGenerator.campaign_cube_size(0)]
 				var shape_name_label: Label
 				for node in _all_nodes(page):
 					var label := node as Label
 					if label != null and label.text == expected_shape:
 						shape_name_label = label
-				_check(shape_name_label != null and shape_name_label.get_theme_color("font_color") == P.INK, "level-map shape names use cocoa ink text")
+				_check(shape_name_label != null, "level-map tiles show the cube size as a quiet label")
+				var current_tile_visible := false
+				var scroll_rect := page.get_node("PageScroll").get_global_rect() as Rect2
+				for node in _all_nodes(page):
+					var tile := node as Button
+					if tile != null and tile.theme_type_variation == &"TileCurrent":
+						current_tile_visible = scroll_rect.encloses(tile.get_global_rect())
+				_check(current_tile_visible, "level map opens scrolled to the current level")
 			if method_name == "_open_settings" and size == Vector2i(720, 1280):
 				var assist_label_found := false
 				var assist_toggle: Button
