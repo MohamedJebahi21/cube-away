@@ -45,6 +45,11 @@ var _page: Control
 var _hero_rig: Node3D
 var _reduced_motion := false
 var _chapter_index := 0
+# Level map world selector: a sticky row of world buttons above the map.
+var _world_selector: Control = null
+var _world_buttons: Array[Button] = []
+var _world_headings: Array[Control] = []
+var _world_active := -1
 var _skin_selected := 0
 
 
@@ -453,6 +458,10 @@ func _rebuild_home() -> void:
 func _build_page(title: String) -> VBoxContainer:
 	if _page != null:
 		_page.queue_free()
+	_world_selector = null
+	_world_buttons.clear()
+	_world_headings.clear()
+	_world_active = -1
 	_page = Control.new()
 	_page.name = "Page_%s" % title.replace(" ", "")
 	_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -590,6 +599,7 @@ func _open_level_map() -> void:
 			world_total.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			world_row.add_child(world_total)
 			content.add_child(world_row)
+			_world_headings.append(world_row)
 			grid = GridContainer.new()
 			grid.columns = 4
 			grid.add_theme_constant_override("h_separation", 14)
@@ -630,8 +640,94 @@ func _open_level_map() -> void:
 			current_tile = tile
 		tile.accessibility_name = ("Locked level %d" % (index + 1) if is_locked else "Level %d, %d by %d cube, %d stars" % [index + 1, cube_size, cube_size, star_count])
 		grid.add_child(tile)
+	_build_world_selector(unlocked)
 	if current_tile != null:
 		_scroll_page_to.call_deferred(current_tile)
+
+
+## A compact, always-visible row of world buttons; tapping one jumps the map
+## to that world's heading, and the highlight follows the scroll position.
+func _build_world_selector(unlocked: int) -> void:
+	var world_count := ceili(float(SaveManager.ARROW_HUNT_LEVEL_COUNT) / LEVELS_PER_WORLD)
+	var track := PanelContainer.new()
+	var track_style := UI.card_style(P.SURFACE_SUNK, P.EDGE_SOFT, P.RADIUS_PILL, false)
+	track_style.content_margin_left = 20
+	track_style.content_margin_right = 6
+	track_style.content_margin_top = 6
+	track_style.content_margin_bottom = 6
+	track.add_theme_stylebox_override("panel", track_style)
+	track.name = "WorldSelector"
+	track.z_index = 5
+	track.anchor_left = 0.04
+	track.anchor_right = 0.96
+	track.anchor_bottom = 0.0
+	var row := HBoxContainer.new()
+	row.name = "WorldButtons"
+	row.add_theme_constant_override("separation", 8)
+	track.add_child(row)
+	var label := UI.heading("World", P.SIZE_META, P.MUTED)
+	label.name = "WorldSelectorLabel"
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(label)
+	for world in world_count:
+		var reached := world * LEVELS_PER_WORLD <= unlocked
+		var button := UI.button(str(world + 1), &"Tile" if reached else &"TileLocked", Callable(self, "_jump_to_world").bind(world), Vector2(0, P.TOUCH_TARGET))
+		button.name = "World%dButton" % (world + 1)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.set_meta("world_reached", reached)
+		button.accessibility_name = "World %d, levels %d to %d%s" % [world + 1, world * LEVELS_PER_WORLD + 1, mini((world + 1) * LEVELS_PER_WORLD, SaveManager.ARROW_HUNT_LEVEL_COUNT), "" if reached else ", locked"]
+		row.add_child(button)
+		_world_buttons.append(button)
+	_page.add_child(track)
+	_world_selector = track
+	var scroll := _page.find_child("PageScroll", true, false) as ScrollContainer
+	if scroll != null:
+		scroll.get_v_scroll_bar().value_changed.connect(func(_value: float) -> void: _update_world_selector())
+	_on_viewport_changed()
+	_set_world_active(mini(unlocked, SaveManager.ARROW_HUNT_LEVEL_COUNT - 1) / LEVELS_PER_WORLD)
+
+
+func _jump_to_world(world: int) -> void:
+	if _page == null or world < 0 or world >= _world_headings.size():
+		return
+	var scroll := _page.find_child("PageScroll", true, false) as ScrollContainer
+	var heading := _world_headings[world]
+	if scroll == null or not is_instance_valid(heading):
+		return
+	var target := maxi(0, roundi(heading.get_global_rect().position.y - scroll.get_global_rect().position.y + scroll.scroll_vertical - 6.0))
+	_set_world_active(world)
+	if _reduced_motion:
+		scroll.scroll_vertical = target
+	else:
+		scroll.create_tween().tween_property(scroll, "scroll_vertical", target, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _update_world_selector() -> void:
+	if _page == null or _world_headings.is_empty():
+		return
+	var scroll := _page.find_child("PageScroll", true, false) as ScrollContainer
+	if scroll == null:
+		return
+	# Rows are direct children of the scroll content, so their local y is
+	# independent of when the container re-lays out after a scroll change.
+	var line := float(scroll.scroll_vertical) + scroll.size.y * 0.3
+	var active := 0
+	for world in _world_headings.size():
+		if _world_headings[world].position.y <= line:
+			active = world
+	_set_world_active(active)
+
+
+func _set_world_active(world: int) -> void:
+	if world == _world_active:
+		return
+	_world_active = world
+	for index in _world_buttons.size():
+		var button := _world_buttons[index]
+		if index == world:
+			button.theme_type_variation = &"TileCurrent"
+		else:
+			button.theme_type_variation = &"Tile" if bool(button.get_meta("world_reached", false)) else &"TileLocked"
 
 
 ## Brings the current level into view; earlier levels stay a swipe away for replays.
@@ -643,6 +739,8 @@ func _scroll_page_to(target: Control) -> void:
 	if scroll != null:
 		var offset := target.get_global_rect().position.y - scroll.get_global_rect().position.y + scroll.scroll_vertical
 		scroll.scroll_vertical = maxi(0, roundi(offset - scroll.size.y * 0.3))
+		await get_tree().process_frame
+		_update_world_selector()
 
 
 func _start_arrow_level(index: int) -> void:
@@ -1156,6 +1254,15 @@ func _on_viewport_changed() -> void:
 			page_scroll.offset_right = -maxf(0, safe.z)
 			page_scroll.offset_top = maxf(size.y * 0.105, safe.y + P.TOUCH_TARGET + 8)
 			page_scroll.offset_bottom = -maxf(0, safe.w)
+			if _world_selector != null:
+				var bar_height := maxf(P.TOUCH_TARGET, 72.0 * _ui_scale()) + 12.0 + float(P.EDGE_CARD)
+				for button in _world_buttons:
+					button.custom_minimum_size.y = bar_height - 12.0 - float(P.EDGE_CARD)
+				_world_selector.offset_left = maxf(0, safe.x)
+				_world_selector.offset_right = -maxf(0, safe.z)
+				_world_selector.offset_top = page_scroll.offset_top
+				_world_selector.offset_bottom = page_scroll.offset_top + bar_height
+				page_scroll.offset_top += bar_height + 14.0
 			UI.apply_scale(_page, _ui_scale())
 
 

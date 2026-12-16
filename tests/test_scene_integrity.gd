@@ -347,11 +347,31 @@ func _check_home_pages(scene_root: Node, size: Vector2i) -> void:
 				_check(shape_name_label != null, "level-map tiles show the cube size as a quiet label")
 				var current_tile_visible := false
 				var scroll_rect := page.get_node("PageScroll").get_global_rect() as Rect2
-				for node in _all_nodes(page):
+				for node in _all_nodes(page.get_node("PageScroll")):
 					var tile := node as Button
 					if tile != null and tile.theme_type_variation == &"TileCurrent":
 						current_tile_visible = scroll_rect.encloses(tile.get_global_rect())
 				_check(current_tile_visible, "level map opens scrolled to the current level")
+				var selector := page.get_node_or_null("WorldSelector") as Control
+				var world_buttons: Array[Button] = []
+				if selector != null:
+					for node in _all_nodes(selector):
+						if node is Button:
+							world_buttons.append(node as Button)
+				_check(world_buttons.size() == 5, "level map shows a selector for all five worlds")
+				_check(selector != null and selector.get_global_rect().end.y <= scroll_rect.position.y, "world selector stays above the scrolling map")
+				var touch_ok := not world_buttons.is_empty()
+				for world_button in world_buttons:
+					touch_ok = touch_ok and world_button.size.y >= P.TOUCH_TARGET and world_button.size.x >= P.TOUCH_TARGET
+				_check(touch_ok, "world selector buttons meet the minimum touch target")
+				if world_buttons.size() == 5:
+					menu.set("_reduced_motion", true)
+					world_buttons[3].pressed.emit()
+					for frame in 3:
+						await process_frame
+					var world_four := page.find_child("World4Row", true, false) as Control
+					_check(world_four != null and scroll_rect.encloses(world_four.get_global_rect()) and absf(world_four.get_global_rect().position.y - scroll_rect.position.y) < 40.0, "tapping World 4 jumps the map to World 4")
+					_check(world_buttons[3].theme_type_variation == &"TileCurrent", "the selected world is highlighted after the jump")
 			if method_name == "_open_settings" and size == Vector2i(720, 1280):
 				var assist_label_found := false
 				var assist_toggle: Button
