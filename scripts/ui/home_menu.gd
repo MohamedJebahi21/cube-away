@@ -91,20 +91,29 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		set_process(true)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if _page != null:
-			_close_page()
-		else:
-			get_tree().quit()
+		_on_back()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_BACK:
-		if _page != null:
-			_close_page()
-			get_viewport().set_input_as_handled()
-		else:
-			get_tree().quit()
-			get_viewport().set_input_as_handled()
+		_on_back()
+		get_viewport().set_input_as_handled()
+
+
+## Android can report one Back press as both a go-back notification and a
+## KEY_BACK event; act on it once. quit_on_go_back is off in project.godot so
+## this handler, not the engine, decides when Back leaves the app.
+var _last_back_msec := -1000
+
+func _on_back() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _last_back_msec < 250:
+		return
+	_last_back_msec = now
+	if _page != null:
+		_close_page()
+	else:
+		get_tree().quit()
 
 
 func _build() -> void:
@@ -1071,10 +1080,15 @@ func _add_assist_toggle_card(parent: Control) -> void:
 	parent.add_child(card)
 
 
-## The Playtest page exists only while application/config/playtest_enabled is
-## true. Release builds turn it off; scripts/release/preflight.py checks.
+## The Playtest page exists only in debug builds (the editor and the debug APK
+## you hand to testers) while application/config/playtest_enabled is true.
+## A release export never shows it: OS.is_debug_build() is false there, and
+## scripts/release/export_release.py also strips the setting and the pack from
+## the staged copy. scripts/release/preflight.py checks all three.
 static func _playtest_enabled() -> bool:
-	return bool(ProjectSettings.get_setting("application/config/playtest_enabled", false)) and LEVEL_PACK.level_count() > 0
+	return OS.is_debug_build() \
+		and bool(ProjectSettings.get_setting("application/config/playtest_enabled", false)) \
+		and LEVEL_PACK.level_count() > 0
 
 
 func _open_playtest() -> void:

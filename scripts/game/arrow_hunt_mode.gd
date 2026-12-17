@@ -178,7 +178,14 @@ func _notification(what: int) -> void:
 				_flush_run_save()
 
 
+## One Back press can arrive as both a notification and KEY_BACK; act once.
+var _last_back_msec := -1000
+
 func _handle_back_request() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _last_back_msec < 250:
+		return
+	_last_back_msec = now
 	if _hud != null and _hud.has_method("handle_back_action") and _hud.handle_back_action():
 		return
 	_return_home()
