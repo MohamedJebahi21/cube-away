@@ -18,9 +18,9 @@ Install the OREBRON Windows binary and project addon, enable the addon, launch t
 
 ## Skill discovery
 
-Use repository-local `.agents/skills` for portable project context. If a managed global directory rejects writes, do not delete or alter existing skills; keep the project-local installation and configure a client’s native project skill path if needed.
+Use repository-local `.agents/skills` for portable project context. If a managed global directory rejects writes, do not delete or alter existing skills; keep the project-local installation and configure a clientâ€™s native project skill path if needed.
 
-## Phase 2 findings � 2026-12-12
+## Phase 2 findings — 2026-12-12
 
 ### Godot profile and export templates
 
@@ -34,7 +34,7 @@ The SDK directory inventory is visible, but direct access to `platform-tools\adb
 
 The official repository has no published GitHub release assets. Its source-build command requires Go, which is not installed. Do not download an unverified binary or claim MCP startup; install a future official Windows release or an approved Go toolchain, then copy the official addon and run the documented `godot-mcp config` command.
 
-## Phase 3 findings � 2026-12-13
+## Phase 3 findings — 2026-12-13
 
 ### Android SDK files exist but cannot execute
 

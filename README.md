@@ -6,106 +6,120 @@
 ![Godot 4.7.2](https://img.shields.io/badge/Godot-4.7.2-478CBF?logo=godotengine&logoColor=white)
 ![Android API 24+](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%2B)-3DDC84?logo=android&logoColor=white)
 
-Exit Vector is a 3D arrow puzzle for Android, built with Godot 4.7.2 and GDScript. Rotate a faceted shape, read each arrow’s exit path, and remove arrows in an order that opens routes through the puzzle.
+<img src="assets/store/feature_graphic_1024x500.png" alt="Exit Vector — Clear the cube, one arrow at a time" width="640">
+
+Exit Vector is a calm 3D arrow puzzle for Android, made with Godot 4.7.2 and GDScript. Turn a white cube covered in bent arrows, tap an arrow whose way out is clear, and watch it slide off. Clear every arrow to finish the level.
+
+- **Package:** `com.mohamedjebahi.exitvector` · **Version:** 0.2.0 (code 2)
+- **Privacy policy:** <https://exit-vector-privacy-guide.lovable.app>
+- **Offline, no ads, no accounts, no analytics.** Progress is saved on the device only.
 
 ## Download for Android
 
 1. Open the [**Releases**](https://github.com/MohamedJebahi21/cube-away/releases/latest) page on your Android phone.
 2. Download the **`Exit-Vector-v*.apk`** file from **Assets**.
-3. Open the downloaded `.apk` and allow **Install unknown apps** if prompted.
+3. Open the downloaded `.apk` and allow **Install unknown apps** if asked.
 
-> **Note:** Sideloaded GitHub APKs are signed with the project debug key (`arm64-v8a` and `x86_64`, Android 7.0+ / API 24+) and include the Playtest page. Google Play builds use the separate signed release AAB pipeline (`arm64-v8a` only, no Playtest).
+GitHub APKs are debug builds (`arm64-v8a` and `x86_64`, Android 7.0+) and include the Playtest page. Google Play builds are signed release AABs (`arm64-v8a` only) without Playtest.
 
-## Modes
+## What's in the game
 
-- **Arrow Hunt** is the main mode: a fixed campaign of 100 levels in 5 worlds of 20 (`data/campaign/campaign_levels.json`), picked offline from about 1,000 solver-checked candidates. A daily puzzle comes from a fixed pack of 366 (`data/daily/daily_levels.json`), chosen by the UTC date. The phone loads stored arrow paths and never generates levels.
-- **Classic Blocks** is a secondary 100-level cube campaign with five chapters, a level selector, and local completion records.
+**Arrow Hunt** (main mode)
+- A fixed campaign of **100 levels in 5 worlds of 20**, from a 4×4 tutorial cube up to 10×10 faces with 120 arrows.
+- A **daily puzzle** from a fixed set of 366, picked by the UTC date, with a streak counter and spoiler-free sharing.
+- Every level was built and checked offline. The phone only loads stored arrow paths; it never generates or searches for a level.
+- Three mistake stars per level: each blocked tap costs one, and the third ends the run. Three free hints per level (Restart refills them). An optional Assist button (Settings → Assist, for that session) removes a free arrow; an assisted clear earns 0 stars.
+- Four arrow skins (Classic, Mint, Coral, Gold) that unlock as you earn stars (5, 20 and 45).
+- Runs resume after the app is paused or closed. Daily runs resume only on the same UTC day.
 
-The modes have separate rule grids and progression. A clear path removes an arrow or cube; the first occupied position along its path blocks it. In-progress Arrow Hunt runs resume after app pause or restart. Daily runs resume only on the same UTC date.
+**Classic Blocks** (secondary mode)
+- 100 cube levels in five chapters, with a level picker and local records.
 
-## Player features
+**Everywhere**
+- One-finger rotate, pinch zoom, tap to select.
+- Sound, haptics, reduced motion, high-contrast colours and larger text.
+- Android Back closes the open page or opens Pause; it does not quit the game mid-level.
+- Local save backups plus Android platform backup.
 
-- One-finger orbit, two-finger pinch zoom, tap selection, three free hints per level (Restart refills them), and a clear-move action.
-- Three-mistake-star Challenge play, unlockable arrow styles, and daily streaks in Arrow Hunt.
-- Sound, haptics, reduced-motion, high-contrast colors, and larger text settings.
-- Local save backups and Android platform backup. No accounts, cloud sync, analytics, or active ads are implemented.
+Keyboard focus and alternate actions are implemented. TalkBack has not been tested on a phone yet, so it is not claimed.
 
-Keyboard focus and alternate clear-move actions are implemented. Android TalkBack support has not been validated on a device and is not claimed here.
-
-## Controls
-
-| Action | Mouse | Touch |
+| Action | Touch | Mouse |
 | --- | --- | --- |
-| Select a clear arrow/cube | Click | Tap |
-| Rotate the shape/board | Drag | One-finger drag |
-| Zoom | Mouse wheel | Two-finger pinch |
-| Find a legal move | HUD clear-move action | HUD clear-move action |
-| Ask for a hint | HUD hint action | HUD hint action |
-| Restart or return home | HUD action | HUD action |
-
-Arrow Hunt and Classic Blocks use separate input handlers and puzzle rules. The game targets a portrait 720 × 1280 design viewport, adapts to landscape, and accounts for mobile safe-area insets.
-
-## Project layout
-
-| Path | Responsibility |
-| --- | --- |
-| `scripts/core/` | Puzzle models, generators, solvers, level definitions, and persistence |
-| `scripts/game/` | Runtime coordinators, boards, Arrow Hunt mode, audio, and effects |
-| `scripts/input/` | Touch thresholds and campaign gesture classification |
-| `scripts/camera/` | Campaign camera and Arrow Hunt trackball rotation |
-| `scripts/ui/` | Home menu, HUDs, and shared UI palette |
-| `scripts/visuals/` | Arrow Hunt surface renderer and arrow-path geometry |
-| `scenes/` | Home, Classic Blocks, Arrow Hunt, and component scenes |
-| `tests/` | Rule, persistence, generation, input, and scene-layout checks |
-| `docs/AI_TOOL_GUIDE.md` | Architecture map and instructions for AI coding tools |
-
-Read [AGENTS.md](AGENTS.md) and [docs/AI_TOOL_GUIDE.md](docs/AI_TOOL_GUIDE.md) before changing code. `PuzzleGrid` owns Classic Blocks legality; `ArrowHuntGrid` owns Arrow Hunt legality. HUDs and renderers present model state and must not implement puzzle rules.
-
-## Local saves
-
-Progress and settings are stored in `user://progress.cfg` under the stable custom user-data directory `exit_vector`. On the first run after the rename, `SaveManager` imports an existing save from the previous default project-name directory if one is present. Saves remain on-device; Android backup is enabled in both export presets.
-
-## Playtest pack
-
-Settings → Playtest opens 10 pre-made levels, from easy to hard, for calibrating the difficulty model before the campaign is made. Testers play them in order, tap how hard each felt (1–5), then tap **Copy results** and send the text. Playtest runs never change campaign stars, unlocks or the saved campaign run. See [docs/PLAYTEST.md](docs/PLAYTEST.md).
-
-The levels live in `data/playtest/playtest_levels.json` and are rebuilt on the phone from stored arrow paths, with no generation. The page only appears in debug builds (the editor and the debug APK). Store builds made with `scripts/release/export_release.py` never contain it; `scripts/release/preflight.py` checks this.
+| Remove a clear arrow or cube | Tap | Click |
+| Rotate | One-finger drag | Drag |
+| Zoom | Two-finger pinch | Mouse wheel |
+| Hint / Restart | HUD buttons | HUD buttons |
+| Pause, levels, settings, home | Pause button or Back | Pause button |
 
 ## Run and test
 
-Open the project in Godot 4.7.2 or run it from the project root:
+Open the folder in Godot 4.7.2, or from the project root (Windows):
 
 ```powershell
 & '.\tools\godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .
 ```
 
-Run the full headless suite and the separate scene/layout checks:
+After pulling new scripts, run one import so Godot refreshes its class list:
 
 ```powershell
-& '.\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --script res://tests/run_tests.gd
-& '.\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --script res://tests/test_scene_integrity.gd
+& '.\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --editor --quit-after 200
 ```
 
-The scene check loads project scripts/scenes and checks the home, Classic Blocks, and Arrow Hunt views at 360×640, 720×1280, 1080×2400, 1440×3200, and 1280×720. It opens the level selector and player journal at the three larger portrait sizes. These viewport checks do not replace physical-device testing.
+The same checks that run on every push (see `.github/workflows/godot-tests.yml`):
 
-## Android export
-
-Both Android presets use application ID `com.mohamedjebahi.exitvector`, display name `Exit Vector`, minimum API 24, and target API 36. The release preset produces an AAB; the debug preset produces an APK.
-
-To export a debug APK locally:
-
-```powershell
-& '.\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --export-debug 'Android APK (Debug)' 'build/exit-vector-debug.apk'
+```sh
+godot --headless --path . --script res://tests/run_tests.gd          # rules, levels, saves, scoring
+godot --headless --path . --script res://tests/smoke_gameplay.gd     # play through real scenes
+godot --headless --path . --script res://tests/test_gestures.gd      # touch and mouse gestures
+godot --headless --path . --script res://tests/test_tap_stress.gd    # rapid-tap safety
+godot --headless --path . --script res://tests/test_scene_integrity.gd  # layouts at 5 screen sizes
+python3 scripts/release/preflight.py                                 # release blockers
 ```
 
-To publish an APK to **GitHub Releases**, push a version tag (for example `git tag v0.2.0 && git push origin v0.2.0`) or run the **Release Android APK** workflow manually in GitHub Actions.
+`tests/capture_layouts.gd` renders every screen at 720×1280, 1080×2400 and 1440×3200 into `docs/design/implemented/`. These are desktop renders; they do not replace testing on a phone ([phone checklist](docs/PHONE_TEST_CHECKLIST.md)).
 
-To produce a signed release AAB, install Godot’s Android export template and Android SDK, keep the upload keystore outside the repository, then run:
+## Build for Android
 
-```powershell
-python scripts/release/export_release.py
-```
+Both presets use the ID `com.mohamedjebahi.exitvector`, minimum API 24 and target API 36.
 
-The script prompts for key details locally and stages them in a temporary project. Never place signing passwords or keystores in the repository, command history, or chat. Run `python scripts/release/preflight.py` and review [docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md](docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md) before release. A successful desktop export is not a substitute for physical-device testing or Play Console review.
+- **Debug APK** (for testers):
+  ```powershell
+  & '.\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --export-debug 'Android APK (Debug)' 'build/exit-vector-debug.apk'
+  ```
+  Pushing a tag such as `v0.2.0` (or running the **Release Android APK** workflow) publishes the APK to GitHub Releases.
+- **Signed release AAB** (for Google Play): keep the upload keystore outside the repository, then run
+  ```sh
+  python scripts/release/export_release.py
+  ```
+  It runs the preflight, asks for the key details locally, removes the Playtest page and builds from a temporary copy, so no secret touches the repository. See the [signing guide](docs/RELEASE_SIGNING_GUIDE.md) and the [Google Play checklist](docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md).
 
-The public privacy-policy URL remains blank until the publisher provides a finalized HTTPS policy. The game has no ads. The repository contains Android export presets only; it has no iOS or desktop export presets.
+Store graphics (icon, feature graphic, six framed screenshots) are in `assets/store/` and `docs/store/screenshots/`, rebuilt with `tools/store_art/make_store_art.py`.
+
+## Making levels (offline)
+
+`tools/level_generator/` builds about 1,000 candidate levels, scores them with the [difficulty model](docs/LEVEL_DIFFICULTY_MODEL.md), rejects look-alikes, and writes the packs in `data/campaign/` and `data/daily/`. `data/playtest/` holds a 10-level calibration pack ([playtest guide](docs/PLAYTEST.md)). Changing a pack changes the shipped levels, so re-run the tests afterwards.
+
+## Project layout
+
+| Path | What it holds |
+| --- | --- |
+| `scenes/` | Splash, home menu, Arrow Hunt, Classic Blocks and component scenes |
+| `scripts/core/` | Puzzle models, solvers, level packs, saves and player records |
+| `scripts/game/` | Mode coordinators, board, audio and effects |
+| `scripts/input/`, `scripts/camera/` | Gestures, touch thresholds, camera and trackball |
+| `scripts/ui/`, `ui/theme/` | Home menu, HUDs and the Soft Toy palette |
+| `scripts/visuals/`, `shaders/` | Arrow Hunt renderer, arrow meshes, face and sky shaders |
+| `scripts/release/` | Preflight, signing check and release exporter |
+| `data/` | Campaign, daily and playtest level packs |
+| `tools/` | Offline level generator and store-art builder |
+| `tests/` | Headless tests, smoke tests and the screenshot harness |
+| `docs/` | Design, rules, release and contributor docs ([index](docs/README.md)) |
+
+Contributors and AI coding tools: read [AGENTS.md](AGENTS.md) and the [architecture guide](docs/AI_TOOL_GUIDE.md) first.
+
+## Before the Google Play launch
+
+- [ ] Create and back up the upload keystore, then build the signed AAB.
+- [ ] Run the [phone test checklist](docs/PHONE_TEST_CHECKLIST.md) on at least one real phone, including TalkBack.
+- [ ] Replace the store screenshots with captures from a phone running the release build.
+- [ ] Fill in the Play Console data-safety and content-rating forms ([checklist](docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md)).

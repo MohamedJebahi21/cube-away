@@ -1,6 +1,6 @@
-# Puzzle Rules Specification
+# Classic Blocks rules
 
-Authoritative description of Exit Vector gameplay and mathematical model. Code must
+Rules of the Classic Blocks mode (Arrow Hunt rules are in [ARROW_HUNT_DESIGN.md](ARROW_HUNT_DESIGN.md)). Code must
 match this document; `tests/` is the executable verification of it.
 
 ## State
@@ -8,7 +8,7 @@ match this document; `tests/` is the executable verification of it.
 - The puzzle lives on an integer lattice. A cell is a `Vector3i`.
 - A cube is `{ id, cell, exit_dir, palette_index, arrow_face }`.
 - A level declares a rule mode. Campaign levels default to `LEGACY_CARDINAL`; their arrows use horizontal exits only: `+X/-X` (right/left) and `+Z/-Z` (forward/backward).
-- The opt-in `MULTI_FACE` demonstration mode allows all six cardinal exits and stores the exposed face that carries each cube's single arrow.
+- The model also has an opt-in `MULTI_FACE` rule mode (all six exits, arrow on an exposed face). It is covered by tests; no shipped level uses it.
 - The level declares inclusive integer bounds `[bounds_min, bounds_max]`.
 - Occupancy is a set of cells: `occupied(c) <=> a cube exists at c`.
 
@@ -24,15 +24,11 @@ along the corresponding world-space exit vector. The face normal and exit vector
 must be perpendicular. MultiFace alone allows vertical exits (+Y up, -Y down).
 Changing the camera never changes an exit direction.
 
-## Modes and demo levels
+## Rule modes
 
-Campaign levels keep the legacy rule mode by default; their definitions, generated
-layouts, solve behavior, and save format remain unchanged. Three hand-authored
-Three MultiFace demonstrations remain in a separate internal catalog for compatibility
-and rule testing. They are not exposed through the current player-facing menu. A
-MultiFace arrow face is exposed in the initial occupancy, and each demo passes level
-validation and the greedy clearability solver. Demo progress is session-only and does
-not alter campaign progression.
+Shipped Classic levels use the legacy rule mode. The `MULTI_FACE` mode remains in
+`LevelDefinition`/`PuzzleGrid` and in `tests/test_multiface_mode.gd` only; the old
+internal 6-SIDE demo levels were removed on 2026-12-17.
 
 ## Blocking
 

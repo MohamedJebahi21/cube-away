@@ -35,9 +35,6 @@ var _daily_level_index := 0
 var _daily_date := ""
 var _performance_debug_enabled := false
 var _performance_metrics_elapsed := 0.0
-var _is_multiface_demo := false
-var _active_demo_index := 0
-var _multiface_tutorial_seen := false
 
 
 func _ready() -> void:
@@ -73,8 +70,6 @@ func _ready() -> void:
 	_hud.performance_debug_toggled.connect(_on_performance_debug_toggled)
 	_hud.hint_pressed.connect(_on_hint_pressed)
 	_hud.daily_share_pressed.connect(_on_daily_share_pressed)
-	_hud.multi_face_demo_selected.connect(_on_multi_face_demo_selected)
-	_hud.multi_face_tutorial_completed.connect(_on_multi_face_tutorial_completed)
 	_hud.arrow_hunt_pressed.connect(_on_arrow_hunt_pressed)
 	_hud.home_menu_pressed.connect(_on_home_menu_pressed)
 
@@ -91,8 +86,6 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			_handle_back_request()
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
-			if _is_multiface_demo:
-				return
 			if _hud != null and _hud.is_complete_visible() and not _is_daily_challenge and LevelCatalog.has_next_level(_current_level_index):
 				SaveManager.save_progress(_current_level_index + 1, _highest_unlocked)
 			else:
@@ -101,9 +94,6 @@ func _notification(what: int) -> void:
 
 func _handle_back_request() -> void:
 	if _hud != null:
-		if _hud.is_multi_face_picker_visible():
-			_hud.close_multi_face_picker()
-			return
 		if _hud.is_level_select_visible():
 			_hud.close_level_select()
 			return
@@ -123,18 +113,12 @@ func _handle_back_request() -> void:
 			_hud.hide_leave_confirm()
 			return
 		if _hud.is_complete_visible():
-			if _is_multiface_demo:
-				if _active_demo_index + 1 < MultiFaceDemoCatalog.get_demo_count():
-					_on_next_level()
-				else:
-					_return_to_campaign()
-				return
 			if LevelCatalog.has_next_level(_current_level_index):
 				_on_next_level()
 			else:
 				_restart_level()
 			return
-		if _is_daily_challenge or _is_multiface_demo:
+		if _is_daily_challenge:
 			_on_home_menu_pressed()
 			return
 		# A mid-level back press used to discard the board with no warning.
@@ -199,11 +183,7 @@ func _start_level() -> void:
 	if _hud != null:
 		_hud.set_hints_left(SCORING_SCRIPT.hints_left(_hints_used))
 	var active_level_index := _daily_level_index if _is_daily_challenge else _current_level_index
-	var level: LevelDefinition
-	if _is_multiface_demo:
-		level = MultiFaceDemoCatalog.get_level(_active_demo_index)
-	else:
-		level = LevelCatalog.get_level(active_level_index)
+	var level: LevelDefinition = LevelCatalog.get_level(active_level_index)
 	if level == null:
 		level = Level01.build()
 		_current_level_index = 0
@@ -218,10 +198,7 @@ func _start_level() -> void:
 	_board.build(level)
 	_camera_rig.frame_bounds(level.bounds_min, level.bounds_max)
 	_apply_level_background()
-	_hud.set_multi_face_mode_active(_is_multiface_demo)
-	if _is_multiface_demo:
-		_hud.set_multi_face_demo_title(_active_demo_index, MultiFaceDemoCatalog.DEMO_NAMES[_active_demo_index])
-	elif _is_daily_challenge:
+	if _is_daily_challenge:
 		_hud.set_daily_challenge_name(_daily_date, level.level_name.trim_prefix("Level %d - " % level.level_number), active_level_index)
 	else:
 		_hud.set_level_name(level.level_name)
@@ -265,21 +242,14 @@ func _apply_level_background() -> void:
 
 func _restart_level() -> void:
 	# If restarting after beating the final campaign level, loop back to Level 1
-	if not _is_multiface_demo and _hud.is_complete_visible() and not LevelCatalog.has_next_level(_current_level_index):
+	if _hud.is_complete_visible() and not LevelCatalog.has_next_level(_current_level_index):
 		_current_level_index = 0
-	if not _is_multiface_demo:
-		SaveManager.save_progress(_current_level_index, _highest_unlocked)
+	SaveManager.save_progress(_current_level_index, _highest_unlocked)
 	_start_level()
 	_camera_rig.reset_view()
 
 
 func _on_next_level() -> void:
-	if _is_multiface_demo:
-		if _active_demo_index + 1 < MultiFaceDemoCatalog.get_demo_count():
-			_active_demo_index += 1
-			_start_level()
-			_camera_rig.reset_view()
-		return
 	if _is_daily_challenge:
 		_exit_daily_challenge()
 		return
@@ -322,10 +292,7 @@ func _show_hint() -> bool:
 	var cell := _board.show_hint()
 	if cell != PuzzleGrid.NO_BLOCKER:
 		if _hud != null:
-			_hud.show_hint_feedback(
-				_board.direction_name_for_cell(cell),
-				_board.arrow_face_name_for_cell(cell) if _is_multiface_demo else ""
-			)
+			_hud.show_hint_feedback(_board.direction_name_for_cell(cell), "")
 		if _audio != null:
 			_audio.play_hint()
 		return true
@@ -340,7 +307,6 @@ func _on_level_select_pressed() -> void:
 
 func _on_level_selected(level_index: int) -> void:
 	_is_daily_challenge = false
-	_is_multiface_demo = false
 	if level_index < 0 or level_index > _highest_unlocked:
 		return
 	_current_level_index = level_index
@@ -410,23 +376,12 @@ func _on_tutorial_completed() -> void:
 	SaveManager.save_setting(SaveManager.KEY_TUTORIAL_COMPLETED, true)
 	# Teach by doing: the first campaign move after the tutorial highlights a
 	# cube that can actually leave instead of leaving the player to guess.
-	if not _is_daily_challenge and not _is_multiface_demo and _current_level_index == 0:
+	if not _is_daily_challenge and _current_level_index == 0:
 		_show_hint()
 
 
 func _on_tutorial_replay_pressed() -> void:
-	_hud.show_tutorial(_is_multiface_demo)
-
-
-func _on_multi_face_tutorial_completed() -> void:
-	_multiface_tutorial_seen = true
-
-
-func _on_multi_face_mode_pressed() -> void:
-	if _is_multiface_demo:
-		_return_to_campaign()
-		return
-	_hud.show_multi_face_picker()
+	_hud.show_tutorial()
 
 
 func _on_arrow_hunt_pressed() -> void:
@@ -434,28 +389,9 @@ func _on_arrow_hunt_pressed() -> void:
 
 
 func _on_home_menu_pressed() -> void:
-	if not _is_daily_challenge and not _is_multiface_demo:
+	if not _is_daily_challenge:
 		SaveManager.save_progress(_current_level_index, _highest_unlocked)
 	get_tree().change_scene_to_file("res://scenes/home_menu.tscn")
-
-
-func _return_to_campaign() -> void:
-	_is_multiface_demo = false
-	_is_daily_challenge = false
-	_start_level()
-	_camera_rig.reset_view()
-
-
-func _on_multi_face_demo_selected(demo_index: int) -> void:
-	if demo_index < 0 or demo_index >= MultiFaceDemoCatalog.get_demo_count():
-		return
-	_is_daily_challenge = false
-	_is_multiface_demo = true
-	_active_demo_index = demo_index
-	_start_level()
-	_camera_rig.reset_view()
-	if not _multiface_tutorial_seen:
-		_hud.show_tutorial(true)
 
 
 func _on_daily_share_pressed() -> void:
@@ -533,7 +469,6 @@ func _on_daily_play_pressed() -> void:
 	_daily_date = PlayerRecords.current_date_key()
 	_daily_level_index = SaveManager.daily_challenge_level(_highest_unlocked)
 	_is_daily_challenge = true
-	_is_multiface_demo = false
 	_start_level()
 	_camera_rig.reset_view()
 
@@ -546,20 +481,6 @@ func _exit_daily_challenge() -> void:
 
 func _on_board_cleared() -> void:
 	_camera_rig.play_completion_nudge()
-	if _is_multiface_demo:
-		if _audio != null:
-			_audio.play_complete()
-		_hud.show_complete(
-			true,
-			_active_demo_index + 1 < MultiFaceDemoCatalog.get_demo_count(),
-			false,
-			false,
-			[],
-			-1,
-			_blocked_cube_taps,
-			true
-		)
-		return
 	var newly_unlocked: Array[String] = []
 	var has_next := false
 	var chapter_complete := false

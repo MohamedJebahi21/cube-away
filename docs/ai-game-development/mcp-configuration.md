@@ -24,11 +24,11 @@ After installing the Windows release binary and copying `addons/godot_mcp/` into
 
 **PARTIALLY COMPLETED:** repository comparison and safe selection are complete. Server download, plugin installation, generated client registration, startup, tool discovery, and connection verification are blocked by the missing Godot executable and unavailable server binary. No existing MCP configuration was modified.
 
-## Phase 2 verification addendum — 2026-12-12
+## Phase 2 verification addendum â€” 2026-12-12
 
 OREBRON's official README was fetched and confirms the required sequence: obtain the OS/CPU binary, copy `addons/godot_mcp/`, enable the plugin, then run `godot-mcp config --project <absolute-path>`. The official GitHub Releases page currently reports no releases, and the README's alternative `go install github.com/orebron/godot-mcp/cmd/godot-mcp@latest` route cannot be used because `go` is not installed. The project addon was not copied from an unverified source, `godot-mcp config` was not run, and no client registration was invented. `mcp server.list` showed no supported local MCP registration/configuration server for adding this binary. Status remains **BLOCKED** for installation, startup, tool discovery, and connection verification.
 
-## Phase 3 outcome — 2026-12-13
+## Phase 3 outcome â€” 2026-12-13
 
 The official OREBRON source was built successfully with official Go 1.27.4 because its `go.mod` requires Go 1.27.3 and the Releases page has no binary assets. The binary is `tools/godot-mcp.exe`; the official addon is installed at `addons/godot_mcp/`; and `project.godot` enables the plugin.
 

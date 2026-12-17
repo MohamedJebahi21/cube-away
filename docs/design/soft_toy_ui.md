@@ -84,13 +84,13 @@ available from Pause so they stay off the persistent play surface.
 ## Feature boundary
 
 Every displayed setting or action must be backed by current source. The
-redesign does not add undo, limited hint inventory, separate music/effects
+redesign does not add undo, a hint shop, separate music/effects
 mixers, drag inversion, cloud backup, or new gameplay systems. See the release
 guide and source for the actual persistence and device limitations.
 
 The current settings page exposes the master volume, sound, haptics, high
 contrast Classic palette, larger text, reduced motion, and saved default mode.
-It hides the privacy link while the configured URL is blank, and reads the
+It shows the privacy link only for an HTTPS URL (now the published policy), and reads the
 version from the Android export preset. It omits rotation sensitivity, invert
 drag, a larger tap target preference, Arrow Hunt color-shape glyph modes,
 separate music/effects sliders, move-limit display preference, and manual
@@ -123,8 +123,8 @@ review. Captures are from Godot 4.7.2 on desktop Vulkan, not Android devices.
   input, and scoring. Soft Toy geometry and colors are presentation changes.
 - Arrow Hunt generation follows the requested count curve as a target. Its
   canonical 720×1280 projection sizes tiles to at least 96 px; levels with less
-  surface capacity use fewer arrows, and every generated board remains
-  solvable by construction.
+  surface capacity use fewer arrows, and every shipped level is
+  solver-checked.
 
 ### Missing features
 
@@ -133,13 +133,11 @@ review. Captures are from Godot 4.7.2 on desktop Vulkan, not Android devices.
   palettes with existing star thresholds. There is no separate skin currency.
 - Classic level stars, cloud backup/restore, separate music and effects
   sliders, rotation sensitivity, drag inversion, and the mock's full settings
-  inventory are not implemented. The privacy URL remains blank until the
-  publisher supplies a public policy.
+  inventory are not implemented. Hints are limited to three per level.
 - Challenge starts with three mistake stars. Each blocked arrow tap removes one,
   and the third blocked tap ends the run. Completion reward stars equal the
   mistake stars left: 3 with no blocked taps, 2 after one, and 1 after two.
-  Assist clears award 0. There is no move budget. Zen mode was removed
-  (2026-12-10); after failure the card offers Retry and Home only.
+  Assist clears award 0. There is no move budget. After failure the card offers Retry and Home only.
   The HUD preview is synthetic.
 - TalkBack and Android touch behavior still need physical-device validation.
 - The Accessibility setting “Assist: remove an arrow” is off by default and applies

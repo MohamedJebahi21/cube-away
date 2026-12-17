@@ -25,7 +25,6 @@ signal tutorial_replay_pressed
 signal daily_share_pressed
 signal arrow_hunt_pressed
 signal home_menu_pressed
-signal multi_face_tutorial_completed
 signal volume_pressed
 signal leave_confirmed
 signal leave_cancelled
@@ -96,8 +95,6 @@ var _high_contrast_palette_enabled := false
 var _large_text_enabled := false
 var _tutorial_step := 0
 var _tutorial_steps: Array[Dictionary] = []
-var _tutorial_is_multi_face := false
-var _multi_face_mode_active := false
 var _base_font_sizes: Dictionary = {}
 var _moves_used := 0
 const TUTORIAL_STEPS: Array[Dictionary] = [
@@ -106,19 +103,12 @@ const TUTORIAL_STEPS: Array[Dictionary] = [
 	{"title": "Clear blockers first", "body": "A blocked cube flashes and returns to its cell. Remove the cube in its way, then try again."},
 	{"title": "Move the view", "body": "Drag anywhere on the board to orbit in every direction. Pinch to zoom. Use Hint when you want a nudge."},
 ]
-const MULTI_FACE_TUTORIAL_STEPS: Array[Dictionary] = [
-	{"title": "Inspect every face", "body": "Drag to orbit freely around and beneath the pack. Tap a visible cube to select the nearest cube under your finger."},
-	{"title": "Read the face arrow", "body": "Each cube has one arrow on an exposed outer face. Its tip shows the cube’s fixed world exit direction."},
-	{"title": "The view never changes the rules", "body": "Arrows stay attached to their cubes while you orbit. A cube leaves only when the full ray in its arrow direction is clear."},
-	{"title": "Vertical exits are real exits", "body": "Some arrows point up or down. A blocked cube flashes and returns; clear the first cube in its path, then try again."},
-]
 
 
 func _ready() -> void:
 	_build_top_bar()
 	_build_complete_panel()
 	_build_level_select_overlay()
-	_build_multi_face_picker()
 	_build_journal_overlay()
 	_build_accessibility_overlay()
 	_build_tutorial_overlay()
@@ -148,7 +138,7 @@ func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
 	var overlay_height := maxf(0.0, viewport_size.y - overlay_margin.y)
 	# Modal overlays are full-rect; inset them so centered panels never sit under
 	# a notch, camera cutout or system gesture bar.
-	for overlay in [_complete_root, _level_select_root, _multi_face_picker_root, _journal_root, _accessibility_root, _tutorial_root, _leave_confirm_root, _pause_root]:
+	for overlay in [_complete_root, _level_select_root, _journal_root, _accessibility_root, _tutorial_root, _leave_confirm_root, _pause_root]:
 		if overlay == null:
 			continue
 		overlay.offset_left = safe_insets.x
@@ -242,11 +232,6 @@ func _apply_responsive_layout_for_size(viewport_size: Vector2) -> void:
 			_journal_panel.custom_minimum_size = Vector2(_fit_overlay_dimension(720.0, overlay_width, 32.0), _fit_overlay_dimension(540.0, overlay_height, 32.0))
 	if _complete_panel != null:
 		_complete_panel.custom_minimum_size.x = _fit_overlay_dimension(560.0, overlay_width, 32.0)
-	if _multi_face_picker_panel != null:
-		_multi_face_picker_panel.custom_minimum_size = Vector2(
-			_fit_overlay_dimension(520.0 if use_portrait else 420.0, overlay_width, 32.0),
-			_fit_overlay_dimension(430.0 if use_portrait else 370.0, overlay_height, 32.0)
-		)
 	if _tutorial_root != null:
 		var tutorial_panel := _tutorial_root.find_child("TutorialPanel", true, false) as Control
 		if tutorial_panel != null:
@@ -358,20 +343,7 @@ func set_daily_challenge_name(date_key: String, level_name: String, level_index:
 	_active_level_index = clampi(level_index, 0, LevelCatalog.get_level_count() - 1)
 
 
-func set_multi_face_mode_active(active: bool) -> void:
-	_multi_face_mode_active = active
-	if _instruction_label != null:
-		_instruction_label.text = _default_instruction_message()
-
-
-func set_multi_face_demo_title(index: int, title: String) -> void:
-	if _level_label != null:
-		_level_label.text = "Multi-Face · %d / %d · %s" % [index + 1, MultiFaceDemoCatalog.get_demo_count(), title]
-
-
 func _default_instruction_message() -> String:
-	if _multi_face_mode_active:
-		return "Drag to inspect each face · Tap to launch"
 	return "Drag to rotate · Tap to launch"
 
 
@@ -512,7 +484,7 @@ func is_complete_visible() -> bool:
 ## Modal roots own the whole viewport; outside modals, only the top-bar controls
 ## block board gestures, leaving the instruction area and open board available.
 func blocks_gameplay_input_at(screen_position: Vector2) -> bool:
-	for overlay in [_complete_root, _level_select_root, _multi_face_picker_root, _journal_root, _accessibility_root, _tutorial_root, _leave_confirm_root, _pause_root]:
+	for overlay in [_complete_root, _level_select_root, _journal_root, _accessibility_root, _tutorial_root, _leave_confirm_root, _pause_root]:
 		if overlay != null and overlay.visible:
 			return true
 	for region in _gameplay_input_regions:
@@ -554,8 +526,7 @@ func show_complete(
 	daily_challenge: bool = false,
 	new_achievements: Array[String] = [],
 	mastery_stars: int = -1,
-	blocked_tap_count: int = 0,
-	multi_face_demo: bool = false
+	blocked_tap_count: int = 0
 ) -> void:
 	if _complete_root == null:
 		return
@@ -570,13 +541,7 @@ func show_complete(
 		_complete_mastery_label.text = "%s  ·  %d blocked %s" % [star_text, maxi(0, blocked_tap_count), tap_word]
 
 	_complete_daily = daily_challenge
-	if multi_face_demo:
-		_complete_title.text = "Demo Complete"
-		_complete_body.text = "All cubes cleared. Continue to the next multi-face view."
-		_next_level_button.text = "Next Demo"
-		_next_level_button.visible = has_next
-		_replay_button.text = "Replay Demo"
-	elif daily_challenge:
+	if daily_challenge:
 		_complete_title.text = "Daily Puzzle Complete"
 		_complete_body.text = "A calm little win for today."
 		_next_level_button.text = "Back to Campaign"
@@ -1373,10 +1338,9 @@ func _build_tutorial_overlay() -> void:
 	buttons.add_child(_tutorial_next_button)
 
 
-func show_tutorial(multi_face_mode: bool = false) -> void:
-	_tutorial_is_multi_face = multi_face_mode
-	_tutorial_steps = MULTI_FACE_TUTORIAL_STEPS if multi_face_mode else TUTORIAL_STEPS
-	_tutorial_title_label.text = "MULTI-FACE MODE" if multi_face_mode else "WELCOME TO EXIT VECTOR"
+func show_tutorial() -> void:
+	_tutorial_steps = TUTORIAL_STEPS
+	_tutorial_title_label.text = "WELCOME TO EXIT VECTOR"
 	_tutorial_step = 0
 	_render_tutorial_step()
 	_tutorial_root.visible = true
@@ -1403,11 +1367,7 @@ func complete_tutorial() -> void:
 	if _tutorial_root == null or not _tutorial_root.visible:
 		return
 	_tutorial_root.visible = false
-	if _tutorial_is_multi_face:
-		multi_face_tutorial_completed.emit()
-	else:
-		tutorial_completed.emit()
-	_tutorial_is_multi_face = false
+	tutorial_completed.emit()
 	if _accessibility_button != null:
 		_accessibility_button.grab_focus()
 

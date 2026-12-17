@@ -24,7 +24,7 @@ The installer’s security assessment reported no generated-code or socket alert
 
 The official Python initializer was attempted but was blocked because no Python installation is available. The five files were created manually with valid Agent Skills frontmatter and were checked by source inspection; the official validator still requires Python and remains unrun.
 
-## Phase 2 validation addendum � 2026-12-12
+## Phase 2 validation addendum — 2026-12-12
 
 The repository contains 25 project-local skills: the 20 upstream skills listed above plus the five custom skills. A source audit found `name` and `description` frontmatter in all 25 `SKILL.md` files. The official Python validator remains **NOT COMPLETED** because no installed Python interpreter is available; frontmatter validation was performed by source inspection only.
 

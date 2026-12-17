@@ -9,7 +9,6 @@ static func run() -> Array[String]:
 	_test_face_validation(failures)
 	_test_legacy_vertical_rejection(failures)
 	_test_vertical_animation_distance(failures)
-	_test_demo_levels(failures)
 	_test_face_arrow_basis(failures)
 	_test_legacy_campaign_fingerprint(failures)
 	return failures
@@ -73,25 +72,6 @@ static func _test_vertical_animation_distance(failures: Array[String]) -> void:
 	var up := Board.exit_travel_distance_for_bounds(Vector3i(1, 1, 1), Vector3i.UP, Vector3i.ZERO, Vector3i(2, 2, 2))
 	var down := Board.exit_travel_distance_for_bounds(Vector3i(1, 1, 1), Vector3i.DOWN, Vector3i.ZERO, Vector3i(2, 2, 2))
 	_check(failures, is_equal_approx(up, down) and up > 2.0, "vertical exits animate beyond both board faces")
-
-
-static func _test_demo_levels(failures: Array[String]) -> void:
-	var all_faces := {}
-	var all_exits := {}
-	_check(failures, MultiFaceDemoCatalog.get_demo_count() == 3, "three separate multi-face demo levels are available")
-	for demo_index in MultiFaceDemoCatalog.get_demo_count():
-		var level := MultiFaceDemoCatalog.get_level(demo_index)
-		_check(failures, level.rule_mode == LevelDefinition.RuleMode.MULTI_FACE, "demo %d opts into multi-face rules" % (demo_index + 1))
-		_check(failures, level.validate().is_empty(), "demo %d has only exposed, in-plane arrows" % (demo_index + 1))
-		var faces := {}
-		for cube in level.cubes:
-			faces[cube.arrow_face] = true
-			all_faces[cube.arrow_face] = true
-			all_exits[cube.exit_dir] = true
-		_check(failures, faces.size() >= 3, "demo %d requires inspecting several arrow faces" % (demo_index + 1))
-		_check(failures, _greedy_clear(PuzzleGrid.new(level)) == level.cubes.size(), "demo %d is solver-clearable" % (demo_index + 1))
-	_check(failures, all_faces.size() == 6, "the demos use all six arrow-face normals")
-	_check(failures, all_exits.size() == 6, "the demos exercise all six world exit directions")
 
 
 static func _test_face_arrow_basis(failures: Array[String]) -> void:

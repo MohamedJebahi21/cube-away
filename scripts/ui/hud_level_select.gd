@@ -1,17 +1,12 @@
 extends "res://scripts/ui/hud_style.gd"
-## Classic level picker and 6-SIDE demo picker overlays of the HUD.
+## Classic level picker overlay of the HUD.
 ## hud.gd extends this and builds the overlays in _ready().
 
 signal level_selected(level_index: int)
-signal multi_face_demo_selected(demo_index: int)
-signal multi_face_picker_closed
 
 var _level_select_button: Button = null
 var _active_level_index := 0
 var _level_select_root: Control = null
-var _multi_face_picker_root: Control = null
-var _multi_face_picker_panel: PanelContainer = null
-var _multi_face_demo_buttons: Array[Button] = []
 var _chapter_header: Label = null
 var _chapter_progress_label: Label = null
 var _chapter_tabs: Array[Button] = []
@@ -35,23 +30,6 @@ func is_level_select_visible() -> bool:
 
 func close_level_select() -> void:
 	_close_level_select()
-
-
-func is_multi_face_picker_visible() -> bool:
-	return _multi_face_picker_root != null and _multi_face_picker_root.visible
-
-
-func show_multi_face_picker() -> void:
-	if _multi_face_picker_root != null:
-		_multi_face_picker_root.visible = true
-		if not _multi_face_demo_buttons.is_empty():
-			_multi_face_demo_buttons[0].grab_focus()
-
-
-func close_multi_face_picker() -> void:
-	if _multi_face_picker_root != null and _multi_face_picker_root.visible:
-		_multi_face_picker_root.visible = false
-		multi_face_picker_closed.emit()
 
 
 func _build_level_select_overlay() -> void:
@@ -145,76 +123,6 @@ func _build_level_select_overlay() -> void:
 	_chapter_progress_label.add_theme_color_override("font_color", MUTED_TEXT)
 	_chapter_progress_label.add_theme_font_size_override("font_size", 13)
 	content.add_child(_chapter_progress_label)
-
-
-func _build_multi_face_picker() -> void:
-	_multi_face_picker_root = Control.new()
-	_multi_face_picker_root.name = "MultiFacePickerOverlay"
-	_multi_face_picker_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_multi_face_picker_root.mouse_filter = Control.MOUSE_FILTER_STOP
-	_multi_face_picker_root.visible = false
-	add_child(_multi_face_picker_root)
-
-	var dim := ColorRect.new()
-	dim.color = P.OVERLAY
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_multi_face_picker_root.add_child(dim)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_multi_face_picker_root.add_child(center)
-
-	var panel := PanelContainer.new()
-	panel.name = "MultiFacePickerPanel"
-	panel.custom_minimum_size = Vector2(420.0, 370.0)
-	panel.add_theme_stylebox_override("panel", _panel_style(OVERLAY_PANEL_COLOR, 18))
-	center.add_child(panel)
-	_multi_face_picker_panel = panel
-
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 12)
-	panel.add_child(content)
-	var title := Label.new()
-	title.text = "CHOOSE A 6-SIDE DEMO"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", TEXT_COLOR)
-	title.add_theme_font_size_override("font_size", 22)
-	content.add_child(title)
-	var description := Label.new()
-	description.text = "Explore the pack from every side. Campaign progress stays separate."
-	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	description.add_theme_color_override("font_color", MUTED_TEXT)
-	description.add_theme_font_size_override("font_size", 13)
-	content.add_child(description)
-
-	for demo_index in MultiFaceDemoCatalog.get_demo_count():
-		var demo_button := Button.new()
-		demo_button.name = "MultiFaceDemo%dButton" % (demo_index + 1)
-		demo_button.text = "%02d  %s" % [demo_index + 1, MultiFaceDemoCatalog.DEMO_NAMES[demo_index]]
-		demo_button.custom_minimum_size = Vector2(0.0, 48.0)
-		demo_button.focus_mode = Control.FOCUS_ALL
-		_style_button(demo_button, SOFT_BUTTON, TEXT_COLOR)
-		demo_button.pressed.connect(_select_multi_face_demo.bind(demo_index))
-		content.add_child(demo_button)
-		_multi_face_demo_buttons.append(demo_button)
-
-	var close := Button.new()
-	close.name = "CloseMultiFacePicker"
-	close.text = "CLOSE"
-	close.custom_minimum_size = Vector2(0.0, 42.0)
-	close.focus_mode = Control.FOCUS_ALL
-	_style_button(close, SOFT_BUTTON, MUTED_TEXT)
-	close.pressed.connect(close_multi_face_picker)
-	content.add_child(close)
-
-
-func _select_multi_face_demo(demo_index: int) -> void:
-	if _multi_face_picker_root != null:
-		_multi_face_picker_root.visible = false
-	multi_face_demo_selected.emit(demo_index)
 
 
 func show_level_select(highest_unlocked: int, current_level: int) -> void:

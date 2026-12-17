@@ -1,4 +1,6 @@
-# 100-Level Campaign Catalog
+# Classic Blocks level catalog
+
+This lists the Classic Blocks mode. Arrow Hunt levels are in `data/campaign/` ([Arrow Hunt design](ARROW_HUNT_DESIGN.md#content)).
 
 Generated from `LevelCatalog.get_level()` by Godot 4.7.2. `Free` counts cubes removable at the start; `Waves` counts simultaneous-clear passes under the puzzle rules. Difficulty is derived from dependency depth, initial-choice scarcity, path-constraint density, direction variety, and branching blockers. `Order bits` is a lower bound from permutations inside simultaneous-clear waves, not an exact count of every valid solution order. These are structural estimates, not a substitute for player playtests.
 

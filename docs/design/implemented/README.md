@@ -57,12 +57,12 @@ look was compared by review against the publisher's own reference recording;
 that recording is kept out of this public repository because it shows another
 game. The generated study image was removed and is not used as a reference.
 
-| Level | Supplied cube-and-line reference (pending) | 720 × 720 line-arrow board crop |
-|---:|---|---|
-| 1 | Awaiting supplied reference | <a href="line-arrow-level-01-720-square.png"><img src="line-arrow-level-01-720-square.png" width="180" alt="Level 1 line-arrow board crop"></a> |
-| 12 | Awaiting supplied reference | <a href="line-arrow-level-12-720-square.png"><img src="line-arrow-level-12-720-square.png" width="180" alt="Level 12 line-arrow board crop"></a> |
-| 27 | Awaiting supplied reference | <a href="line-arrow-level-27-720-square.png"><img src="line-arrow-level-27-720-square.png" width="180" alt="Level 27 line-arrow board crop"></a> |
-| 36 | Awaiting supplied reference | <a href="line-arrow-level-36-720-square.png"><img src="line-arrow-level-36-720-square.png" width="180" alt="Level 36 line-arrow board crop"></a> |
+| Level | 720 × 720 line-arrow board crop |
+|---:|---|
+| 1 | <a href="line-arrow-level-01-720-square.png"><img src="line-arrow-level-01-720-square.png" width="180" alt="Level 1 line-arrow board crop"></a> |
+| 12 | <a href="line-arrow-level-12-720-square.png"><img src="line-arrow-level-12-720-square.png" width="180" alt="Level 12 line-arrow board crop"></a> |
+| 27 | <a href="line-arrow-level-27-720-square.png"><img src="line-arrow-level-27-720-square.png" width="180" alt="Level 27 line-arrow board crop"></a> |
+| 36 | <a href="line-arrow-level-36-720-square.png"><img src="line-arrow-level-36-720-square.png" width="180" alt="Level 36 line-arrow board crop"></a> |
 
 | Screen | 720 × 1280 | 1080 × 2400 | 1440 × 3200 |
 |---|---|---|---|
