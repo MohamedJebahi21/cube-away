@@ -21,14 +21,16 @@ Use this page to choose the current source of truth. Older audit and reconstruct
 
 ## Release, privacy, and testing
 
-- [Google Play store listing draft](STORE_LISTING.md) — current title and subtitle metadata.
+- [Google Play store listing draft](STORE_LISTING.md) — title, description draft, and the store graphics list.
+- [Store screenshots](store/screenshots/) — six framed 1080 × 1920 phone screenshots; rebuild with `tools/store_art/make_store_art.py`.
+- [Phone test checklist](PHONE_TEST_CHECKLIST.md) — touch, Back, saving, settings, speed, screen shapes and TalkBack on a real phone.
 - [Google Play release checklist](GOOGLE_PLAY_RELEASE_CHECKLIST.md)
 - [Release preflight](../scripts/release/preflight.py) — repository-side blockers before an upload.
 - [Android signing guide](RELEASE_SIGNING_GUIDE.md)
-- [Privacy policy draft](PRIVACY_POLICY_DRAFT.md) — not publication-ready until publisher/contact details and final data practices are confirmed.
+- Privacy policy: published at https://exit-vector-privacy-guide.lovable.app (the [draft](PRIVACY_POLICY_DRAFT.md) is kept for history).
 - [Android game audit](audits/ANDROID_GAME_AUDIT.md) — original findings plus a dated remediation follow-up.
 - [Audit index](audits/README.md) — dates and scope of the audit snapshots.
-- [Playtest plan](../PHASE_3_PLAYTEST_PLAN.md)
+- [Playtest guide](PLAYTEST.md) and [plan](../PHASE_3_PLAYTEST_PLAN.md)
 
 ## Historical records
 

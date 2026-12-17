@@ -53,10 +53,9 @@ preview; the failure capture shows the card opened after the third blocked tap.
 The same harness also captures 720 × 720 board crops for line-arrow levels 1,
 12, 27, and 36 after rendering the three full-screen sizes. These isolate the
 board between the HUD and bottom actions for path and grid inspection. The
-supplied `docs/design/reference/cubeaway-frames.png` reference is still pending.
-The generated study image has been removed and is not used as a visual reference.
-The crop column remains ready for side-by-side comparison when the real reference
-is added.
+look was compared by review against the publisher's own reference recording;
+that recording is kept out of this public repository because it shows another
+game. The generated study image was removed and is not used as a reference.
 
 | Level | Supplied cube-and-line reference (pending) | 720 × 720 line-arrow board crop |
 |---:|---|---|

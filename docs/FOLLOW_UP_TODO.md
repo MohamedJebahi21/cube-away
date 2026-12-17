@@ -4,10 +4,10 @@ Source: the post-audit follow-up list (2026-12-06). Status is updated as work la
 
 | # | Item | Status |
 |---|------|--------|
-| 1 | Release path: preflight, signing, policy URL, internal test | **Partial** — preflight script added; keystore and public policy URL are still supplied by the publisher |
+| 1 | Release path: preflight, signing, policy URL, internal test | **Partial** — preflight passes, policy URL live, Playtest stripped from release exports, Android Back fixed; upload keystore, signed AAB and internal test remain with the publisher (see `docs/PHONE_TEST_CHECKLIST.md`) |
 | 2 | Automated guardrails: scene integrity, layout invariants, layout captures, CI | **Done** |
 | 3 | Performance: cut per-level and per-removal work | **Done** — hybrid-cue board scans and side labels have been removed. The optional debug performance overlay remains off by default. Device measurement still open |
-| 4 | Progression integrity: zen star award, mastery meaning | **Done** — zen now awards 1 star |
+| 4 | Progression integrity: zen star award, mastery meaning | **Done** — Zen was later removed entirely (2026-12-10); stars come only from mistake stars |
 | 5 | Confirm leaving a level instead of silently discarding it | **Done** |
 | 6 | First-session clarity: guided first move after the tutorial | **Done** |
 | 7 | Save expectations: Android auto-backup, schema-version migration | **Done** |
