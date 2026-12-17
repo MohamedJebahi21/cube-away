@@ -4,8 +4,8 @@
 
 `export_presets.cfg` contains:
 
-- `Android APK (Debug)` — `build/exit-vector-debug.apk`, arm64-v8a and x86_64, unsigned debug preset.
-- `Android AAB (Release)` — `build/exit-vector-release.aab`, Gradle build, arm64-v8a, min SDK 24, target SDK 36, version 0.2.0/code 2, signing fields intentionally blank.
+- `Android APK (Debug)` â€” `build/exit-vector-debug.apk`, arm64-v8a and x86_64, unsigned debug preset.
+- `Android AAB (Release)` â€” `build/exit-vector-release.aab`, Gradle build, arm64-v8a, min SDK 24, target SDK 36, version 0.2.0/code 2, signing fields intentionally blank.
 - Package ID: `com.mohamedjebahi.exitvector`.
 
 ## Detected machine state
@@ -28,7 +28,7 @@ adb logcat
 
 Use the exact preset name shown in the installed Godot export dialog if it differs. For release distribution, use `python scripts/release/export_release.py` with an external keystore and local secret staging; never put passwords in presets, command arguments, source, or chat. Then export the signed AAB and verify the file with the release preflight/checklist.
 
-## Phase 2 verification addendum � 2026-12-12
+## Phase 2 verification addendum — 2026-12-12
 
 Godot 4.7.2 is installed locally at `F:\My Own Games\cube away\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe` and reports `4.7.2.stable.official.ed1daf0bf`. The official archive SHA-256 is `731980F9608D61333E5BAF54A2EF17210ACC7A538446C0CB9969F002ACA1E953`. JDK 21.0.12 is at `C:\Program Files\Java\jdk-21.0.12`. The SDK root is `C:\Users\DELL\AppData\Local\Android\Sdk`; directory inventory showed platform-tools, build-tools 34.0.0/35.0.0/36.0.0/37.0.0, platforms android-34/android-35/android-35-2/android-36/android-36.1, cmdline-tools/latest, and licenses.
 
@@ -54,7 +54,7 @@ Godot_v4.7.2-stable_win64_console.exe --headless --path 'F:\My Own Games\cube aw
 
 Using the disposable profile, it exited 1 with `Unable to find the 'apksigner' tool` and missing `platform-tools' adb`/`build-tools' apksigner` configuration errors. No APK was created. Direct access to those SDK binaries was denied/not found from the current execution context, so ADB/device installation and runtime logs are **BLOCKED**. Release signing was not attempted.
 
-## Phase 3 outcome � 2026-12-13
+## Phase 3 outcome — 2026-12-13
 
 The exact SDK files exist: `platform-tools\adb.exe` (8,273,560 bytes), `build-tools\36.0.0\apksigner.bat` (3,233 bytes), and `cmdline-tools\latest\bin\sdkmanager.bat` (2,781 bytes). Directory enumeration succeeds, but direct access/execution returns `Access is denied` for all three. No recursive permissions were changed and no component was reinstalled.
 

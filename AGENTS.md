@@ -1,65 +1,61 @@
 # Exit Vector repository guide
 
-This is a Godot 4.7.2 GDScript Android puzzle game. The audience is a broad Google Play market; changes should preserve readable touch gameplay and work toward a polished, accessible mobile release.
+Exit Vector is a Godot 4.7.2 GDScript puzzle game for Android, aimed at a broad Google Play audience. Changes should keep touch play readable and move the game toward a polished, accessible release.
 
 ## Start here
 
-1. Read [docs/AI_TOOL_GUIDE.md](docs/AI_TOOL_GUIDE.md) for architecture, source-of-truth order, workflows, and tool-specific notes.
-2. Read the relevant focused spec before changing rules or level data: [puzzle rules](docs/PUZZLE_RULES.md), [Arrow Hunt design](docs/ARROW_HUNT_DESIGN.md), or [game documentation](docs/game-documentation/MASTER_GAME_DOCUMENTATION.md).
-3. Inspect the current implementation and call sites before editing. Some reports describe historical snapshots; their dates and evidence limits matter.
+1. Read [docs/AI_TOOL_GUIDE.md](docs/AI_TOOL_GUIDE.md) for the architecture, data flow, commands and known limits.
+2. Before changing rules or level data, read the matching spec: [Arrow Hunt design](docs/ARROW_HUNT_DESIGN.md), [difficulty model](docs/LEVEL_DIFFICULTY_MODEL.md) or [Classic Blocks rules](docs/PUZZLE_RULES.md).
+3. Inspect the current implementation and its call sites before editing. Source code wins over any document.
 
 ## Architecture rules
 
-- `PuzzleGrid` is authoritative for campaign/6-SIDE occupancy and move legality. `ArrowHuntGrid` is authoritative for Arrow Hunt legality. Scenes, colliders, HUDs, and renderers present or select data; they must not duplicate puzzle rules.
-- Keep model/data code under `scripts/core/`, runtime coordination under `scripts/game/`, input under `scripts/input/`, camera behavior under `scripts/camera/`, and presentation under `scripts/ui/` or `scripts/visuals/`.
-- Campaign, daily, and 6-SIDE play use `GameManager` + `Board`; Arrow Hunt uses the separate `ArrowHuntMode` + `ArrowHuntGrid` + `ArrowHuntRenderer` path.
-- Use `SaveManager` and `PlayerRecords` for local persistence. Do not claim cloud sync, analytics, accounts, or active ads; none are implemented.
-- New shared GDScript helpers should be referenced with explicit `preload("res://...")` constants where practical. Do not assume a newly created `class_name` is already present in Godot's global class cache. The shared palette intentionally has no `class_name` and is explicitly preloaded.
-- Update source-linked documentation in the same change when behavior, settings, save fields, input, or export steps change. Preserve dated test/device evidence as historical; do not re-label it as verification of newer source.
+- `ArrowHuntGrid` decides Arrow Hunt legality; `PuzzleGrid` decides Classic Blocks legality. Scenes, colliders, HUDs and renderers show or select state; they never re-implement rules.
+- Arrow Hunt runs through `ArrowHuntMode` + `ArrowHuntGrid` + `ArrowHuntRenderer`; Classic Blocks runs through `GameManager` + `Board` + `PuzzleGrid`. Keep their level indices and saves separate.
+- Shipped Arrow Hunt levels come from the fixed packs in `data/campaign/` (100) and `data/daily/` (366). The game must never generate levels on the phone. Pack changes go through `tools/level_generator/` and the difficulty model.
+- Keep models and data in `scripts/core/`, coordinators in `scripts/game/`, input in `scripts/input/`, camera in `scripts/camera/`, and presentation in `scripts/ui/` or `scripts/visuals/`.
+- Persist only through `SaveManager` and `PlayerRecords`. There are no accounts, cloud sync, analytics or ads; do not claim them.
+- Reference new shared helpers with `preload("res://...")` constants. Do not rely on a new `class_name` already being in Godot's class cache. The palette (`ui/theme/palette.gd`) deliberately has no `class_name`.
+- Update the matching docs in the same change when behaviour, settings, save fields, input or export steps change.
 
 ## Android and release safety
 
-- Android export settings are in `export_presets.cfg`; min SDK is 24 and target SDK is 36 in the current preset. Confirm current Play requirements before submission.
-- `application/config/privacy_policy_url` is intentionally blank until the publisher provides a finalized public HTTPS policy. Keep the in-app policy control behavior aligned with that setting.
-- Keep upload keystores and passwords outside version control. Use `python scripts/release/export_release.py` to stage secrets in a temporary project; never put passwords in chat, source, command-line arguments, or tracked presets.
-- Ads are not integrated (the old `AdManager` placeholder was removed). Adding ads needs a real provider, consent flow, and store disclosures.
-- Do not claim Android screen-reader support from focus navigation or accessibility labels alone. Validate TalkBack on a device and the selected production Godot version.
+- Export settings live in `export_presets.cfg` (min SDK 24, target SDK 36). Check current Play requirements before submitting.
+- `application/config/privacy_policy_url` points to the published policy at https://exit-vector-privacy-guide.lovable.app. Keep the in-app link, the policy and the Play data-safety form consistent if data practices change.
+- The Playtest page is debug-only. `scripts/release/export_release.py` strips it from release builds and `scripts/release/preflight.py` checks this; keep both safeguards.
+- `config/quit_on_go_back=false` hands Android Back to the game. Every screen must handle Back itself.
+- Keep upload keystores and passwords out of version control, chat, command-line arguments and tracked presets. Use the release exporter, which stages them in a temporary copy.
+- Do not claim TalkBack support from focus navigation or accessibility labels alone; it needs a device test.
 
-## Validation commands
+## Validation
 
-Run the focused checks for changed systems, then the full suite when the task calls for verification:
+Run the focused checks for what you changed, then the CI set when verifying:
 
 ```sh
 godot --headless --path . --script res://tests/run_tests.gd
+godot --headless --path . --script res://tests/smoke_gameplay.gd
+godot --headless --path . --script res://tests/test_gestures.gd
+godot --headless --path . --script res://tests/test_tap_stress.gd
+godot --headless --path . --script res://tests/test_scene_integrity.gd
+python3 scripts/release/preflight.py
 ```
 
-For a visual/runtime change, launch the project with the installed Godot 4.7.2 editor/runtime and check both `scenes/main.tscn` and `scenes/arrow_hunt.tscn` as applicable. Use the Android debug export and physical-device matrix for mobile-specific claims. Report commands and outcomes accurately; a static source review is not a runtime test.
+For visual changes, also run `tests/capture_layouts.gd` and look at the images. Mobile claims need the debug APK on a real phone ([phone checklist](docs/PHONE_TEST_CHECKLIST.md)). Report exact commands and results; a source review is not a runtime test.
+
+## Working style
+
+Before implementing: understand the request, inspect the affected scenes and scripts, reuse existing systems, plan briefly and list regression risks. While implementing: follow the existing architecture, use typed GDScript and signals, avoid new dependencies and giant scripts, and leave unrelated code alone. Afterwards: run the relevant tests, launch affected scenes when possible, read the logs and report what actually happened.
+
+Design for touch and varied aspect ratios, respect safe areas, handle pause/resume, and aim for a steady 60 FPS. Keep typography, colour and feedback consistent with the Soft Toy look ([design notes](docs/design/soft_toy_ui.md)).
+
+Inspect `git status` before editing, keep unrelated changes, never reset or clean destructively, and never commit secrets.
+
+## Reporting
+
+Each implementation report lists what changed, files touched, commands run with their results, build status, known issues and remaining work. Never describe an unrun install, build or test as successful.
 
 ## Documentation entry points
 
 - [Documentation index](docs/README.md)
-- [AI tool and architecture guide](docs/AI_TOOL_GUIDE.md)
-- [Current game brief](docs/game-documentation/MASTER_GAME_DOCUMENTATION.md)
-- [Implementation status](docs/game-documentation/IMPLEMENTATION_STATUS.md)
+- [Architecture guide](docs/AI_TOOL_GUIDE.md)
 - [Google Play release checklist](docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md)
-
-
-## AI environment identity
-
-For environment and game-development tasks, the agent acts simultaneously as a senior Godot developer, GDScript specialist, mobile game developer, game designer, game UI/UX designer, game art director, Android optimization engineer, and QA engineer. This role does not override the source-of-truth and release-safety rules above.
-
-## Extended development workflow
-
-Before implementation, understand the requested feature, inspect the project, audit relevant scenes and scripts, identify reusable systems and affected files, prepare a short implementation plan, and identify regressions. During implementation, follow the existing architecture, prefer typed GDScript and appropriate signals, avoid unnecessary dependencies and monolithic scripts, preserve gameplay, and avoid unrelated modifications. After implementation, validate GDScript and scene loading, run relevant tests, launch affected scenes when the runtime is available, inspect logs, test the requested behavior, build Android only when requested and configured, and report actual results.
-
-## Mobile-first and visual quality
-
-Design for touchscreens and varied aspect ratios, respect safe areas, optimize memory and textures, handle lifecycle pause/resume, and target stable 60 FPS where hardware permits. Maintain coherent typography and color, meaningful visual feedback, polished transitions, appropriate sound/haptics, and non-placeholder UI. Verify generated assets in-game. Do not claim TalkBack or physical-device behavior without those tests.
-
-## Security and Git discipline
-
-Inspect Git status before editing, preserve unrelated changes, never reset or clean destructively, and use focused commits only when requested. Never expose secrets, commit credentials, or install unverified dependencies. Prefer environment variables and the project release staging script for sensitive Android configuration.
-
-## Final implementation report
-
-Every implementation task reports what was implemented, files created and modified, tests performed with exact commands and outcomes, build status, known bugs, and remaining work. Environment setup reports additionally distinguish SUCCESS, PARTIALLY COMPLETED, NOT COMPLETED, and BLOCKED, and never describe an unexecuted installation or test as successful.

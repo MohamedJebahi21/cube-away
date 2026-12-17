@@ -12,6 +12,6 @@ These five project-local skills extend the generic upstream collection for Exit 
 
 The official Python initializer was attempted but could not run because the machine has no installed Python interpreter. The files were therefore authored manually with the same required `name`/`description` frontmatter shape and concise procedural bodies. Run the official `quick_validate.py` after Python is installed.
 
-## Phase 2 validation addendum — 2026-12-12
+## Phase 2 validation addendum â€” 2026-12-12
 
 All five custom `SKILL.md` files were present and had valid `name`/`description` frontmatter by source inspection. The Android specialist was read for export/device-safety requirements and the router was read for the requested routing matrix. The official Python `quick_validate.py` remains **NOT COMPLETED** because Python is unavailable.

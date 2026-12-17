@@ -47,7 +47,6 @@ func _run() -> void:
 	_choose_move_fixtures(board)
 	_test_level_selector(hud)
 	await _test_hud_input_ownership(main, hud, board)
-	await _test_multi_face_mode_flow(main, hud, board)
 	_test_removal_audio_pitch(main)
 	await _test_player_journal(main, hud, board)
 
@@ -287,11 +286,6 @@ func _test_hud_input_ownership(main: Node3D, hud: HUD, board: Board) -> void:
 		(hud.get("_level_select_panel") as Control).custom_minimum_size.x < 360,
 		"portrait modal fits within a narrow phone viewport"
 	)
-	var multi_face_picker_panel := hud.find_child("MultiFacePickerPanel", true, false) as Control
-	_check(
-		multi_face_picker_panel != null and multi_face_picker_panel.custom_minimum_size.x <= 328.0,
-		"multi-face picker adapts to a narrow phone viewport"
-	)
 	hud.call("_apply_responsive_layout_for_size", Vector2(1280, 720))
 	_check(
 		hud_root != null
@@ -344,57 +338,6 @@ func _test_tutorial(hud: HUD) -> void:
 	_check(tutorial != null and not tutorial.visible, "tutorial closes after the player finishes")
 	_check(bool(SaveManager.load_progress().get("tutorial_completed", false)), "tutorial completion persists for next launch")
 
-
-func _test_multi_face_mode_flow(main: Node3D, hud: HUD, board: Board) -> void:
-	var manager := main
-	var original_progress := SaveManager.load_progress()
-	hud.close_level_select()
-	var mode_button := hud.find_child("MultiFaceModeButton", true, false) as Button
-	_check(mode_button == null, "6-SIDE demo picker stays out of the player-facing HUD")
-	hud.show_multi_face_picker()
-	await process_frame
-	_check(hud.is_multi_face_picker_visible(), "internal 6-SIDE demo route opens a dedicated picker")
-	_check(hud.blocks_gameplay_input_at(Vector2(640.0, 360.0)), "multi-face picker owns board input")
-	var first_demo_button := hud.find_child("MultiFaceDemo1Button", true, false) as Button
-	if first_demo_button != null:
-		first_demo_button.emit_signal("pressed")
-	await process_frame
-	await physics_frame
-	_check(board.is_multi_face_mode(), "demo entry loads a separate multi-face level")
-	_check(board.total_count() == MultiFaceDemoCatalog.get_level(0).cubes.size(), "demo board uses its hand-authored level data")
-	_check(hud.is_tutorial_visible(), "first entry opens the multi-face tutorial")
-	_check(hud._tutorial_step_label.text.contains("face"), "multi-face tutorial explains outer-face arrows")
-	hud.complete_tutorial()
-	var demo_definition := MultiFaceDemoCatalog.get_level(0)
-	var arrow_matches := true
-	for cube in demo_definition.cubes:
-		var view := board.view_at(cube.cell)
-		var badge := view.get_node("Visual/ExitBadge") as Node3D if view != null else null
-		if badge == null or not badge.global_basis.z.normalized().is_equal_approx(Vector3(cube.exit_vector())) or not badge.global_basis.y.normalized().is_equal_approx(Vector3(Directions.vector(cube.arrow_face))):
-			arrow_matches = false
-	_check(arrow_matches, "each demo arrow sits on its authored face and points in world space")
-	_check(main.get_node_or_null("LivingRoomBackdrop") == null, "the campaign renders no living-room shell")
-
-	await _clear_current_board(board)
-	_check(board.remaining_count() == 0 and hud.is_complete_visible(), "solving the demo shows its completion panel without campaign progress")
-	for expected_demo_index in [1, 2]:
-		var next_demo := hud.find_child("NextLevelButton", true, false) as Button
-		if next_demo != null and next_demo.visible:
-			next_demo.emit_signal("pressed")
-			await process_frame
-		_check(int(manager.get("_active_demo_index")) == expected_demo_index and board.is_multi_face_mode(), "completion advances to demo %d" % (expected_demo_index + 1))
-		await _clear_current_board(board)
-	_check(board.remaining_count() == 0 and hud.is_complete_visible(), "all three hand-authored demos remain fully clearable")
-	manager.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	await process_frame
-	_check(not board.is_multi_face_mode(), "back from the final demo returns to the campaign")
-	_check(main.get_node_or_null("LivingRoomBackdrop") == null, "returning from a multi-face demo adds no room geometry")
-	var restored_progress := SaveManager.load_progress()
-	_check(
-		int(restored_progress.get("current_level", -1)) == int(original_progress.get("current_level", -2))
-			and int(restored_progress.get("highest_unlocked", -1)) == int(original_progress.get("highest_unlocked", -2)),
-		"multi-face demos do not advance or replace campaign save progress"
-	)
 
 
 func _clear_current_board(board: Board) -> void:
