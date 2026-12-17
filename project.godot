@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 config/privacy_policy_url="https://exit-vector-privacy-guide.lovable.app"
 config/playtest_enabled=true
+config/quit_on_go_back=false
 
 [display]
 

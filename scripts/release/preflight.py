@@ -48,14 +48,30 @@ def check_privacy_policy() -> None:
 
 
 def check_playtest_disabled() -> None:
+    """Playtest stays on for debug builds and must never reach a store build.
+
+    The setting may stay true in the tracked project so testers' debug APKs
+    keep the page. Release builds are covered twice: the page is gated on
+    OS.is_debug_build(), and the release exporter strips the setting and the
+    playtest pack from its staged copy.
+    """
+    menu = read(ROOT / "scripts" / "ui" / "home_menu.gd")
+    gate = re.search(r"static func _playtest_enabled\(\) -> bool:\s*return OS\.is_debug_build\(\)", menu)
+    if not gate:
+        fail("the Playtest page is not gated on OS.is_debug_build() in scripts/ui/home_menu.gd")
+    exporter = read(ROOT / "scripts" / "release" / "export_release.py")
+    if "strip_playtest(staged_project)" not in exporter:
+        fail("scripts/release/export_release.py no longer strips Playtest from the release copy")
+    if gate and "strip_playtest(staged_project)" in exporter:
+        notes.append("playtest page: debug builds only, stripped from release exports")
+
+
+def check_back_button() -> None:
     text = read(PROJECT)
-    if re.search(r"^config/playtest_enabled=true$", text, re.MULTILINE):
-        fail(
-            "application/config/playtest_enabled is true; set it to false so the "
-            "Playtest page is not in the store build"
-        )
+    if not re.search(r"^config/quit_on_go_back=false$", text, re.MULTILINE):
+        fail("application/config/quit_on_go_back is not false; Android Back would quit the app from every screen")
         return
-    notes.append("playtest page disabled")
+    notes.append("Android Back handled by the game (quit_on_go_back=false)")
 
 
 def preset_block(text: str, name: str) -> str:
@@ -137,6 +153,7 @@ def check_assets() -> None:
 def main() -> int:
     check_privacy_policy()
     check_playtest_disabled()
+    check_back_button()
     check_release_preset()
     check_level_packs()
     check_assets()

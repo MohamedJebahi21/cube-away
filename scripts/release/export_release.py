@@ -34,7 +34,6 @@ def find_godot_binary() -> str | None:
 		if candidate and shutil.which(candidate):
 			return candidate
 	return None
-	return json.dumps(value, ensure_ascii=False)
 
 
 def stage_signed_preset(preset_path: Path, keystore_path: Path, alias: str, password: str) -> None:
@@ -53,6 +52,20 @@ def stage_signed_preset(preset_path: Path, keystore_path: Path, alias: str, pass
 	preset_path.write_text(content, encoding="utf-8")
 
 
+def strip_playtest(project_dir: Path) -> None:
+	"""Store builds never carry the Playtest page or its level pack."""
+	settings = project_dir / "project.godot"
+	text = settings.read_text(encoding="utf-8")
+	text = text.replace("config/playtest_enabled=true", "config/playtest_enabled=false")
+	settings.write_text(text, encoding="utf-8")
+	shutil.rmtree(project_dir / "data" / "playtest", ignore_errors=True)
+
+
+def run_preflight() -> bool:
+	result = subprocess.run([sys.executable, str(ROOT / "scripts" / "release" / "preflight.py")], check=False)
+	return result.returncode == 0
+
+
 def copy_project(destination: Path) -> None:
 	for filename in COPY_FILES:
 		source = ROOT / filename
@@ -65,6 +78,9 @@ def copy_project(destination: Path) -> None:
 
 
 def main() -> int:
+	if not run_preflight():
+		print("Fix the release blockers above before exporting.", file=sys.stderr)
+		return 1
 	keystore_raw = os.environ.get("ANDROID_RELEASE_KEYSTORE", "").strip()
 	alias = os.environ.get("ANDROID_RELEASE_USER", "").strip()
 	password = os.environ.get("ANDROID_RELEASE_PASSWORD", "")
@@ -95,6 +111,7 @@ def main() -> int:
 		staged_project = Path(temp_name) / "project"
 		staged_project.mkdir()
 		copy_project(staged_project)
+		strip_playtest(staged_project)
 		stage_signed_preset(staged_project / "export_presets.cfg", keystore_path, alias, password)
 		command = [godot, "--headless", "--path", str(staged_project), "--export-release", PRESET_NAME, str(output)]
 		result = subprocess.run(command, check=False)

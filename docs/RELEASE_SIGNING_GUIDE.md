@@ -56,7 +56,7 @@ Run interactively; the password prompt is hidden:
 python scripts/release/export_release.py
 ```
 
-The script asks for the upload keystore path, key alias, and password. It requires Godot on `PATH` (or `GODOT_BIN`), the Android export template, Android SDK, and a keystore kept outside version control. An optional output path can be supplied as the first argument.
+The script first runs `scripts/release/preflight.py` and stops if any blocker is found. It then asks for the upload keystore path, key alias, and password, and removes the Playtest page and its level pack from the staged copy, so the store build never contains them. It requires Godot on `PATH` (or `GODOT_BIN`), the Android export template, Android SDK, and a keystore kept outside version control. An optional output path can be supplied as the first argument.
 
 For CI, set `ANDROID_RELEASE_KEYSTORE`, `ANDROID_RELEASE_USER`, and `ANDROID_RELEASE_PASSWORD` in the CI secret store, then run the same script. Never echo those variables in logs. `scripts/release/configure_signing.py` only checks that the tracked preset contains no credentials.
 

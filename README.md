@@ -14,11 +14,11 @@ Exit Vector is a 3D arrow puzzle for Android, built with Godot 4.7.2 and GDScrip
 2. Download the **`Exit-Vector-v*.apk`** file from **Assets**.
 3. Open the downloaded `.apk` and allow **Install unknown apps** if prompted.
 
-> **Note:** Sideloaded GitHub APKs are signed with the project debug key (`arm64-v8a` and `x86_64`, Android 7.0+ / API 24+). Google Play builds use the separate signed release AAB pipeline.
+> **Note:** Sideloaded GitHub APKs are signed with the project debug key (`arm64-v8a` and `x86_64`, Android 7.0+ / API 24+) and include the Playtest page. Google Play builds use the separate signed release AAB pipeline (`arm64-v8a` only, no Playtest).
 
 ## Modes
 
-- **Arrow Hunt** is the main mode. Its deterministic, endlessly generated campaign introduces standard arrows, edge-wrapping arrows, and double-ended arrows over time. A separate daily puzzle is generated from the current UTC date.
+- **Arrow Hunt** is the main mode: a fixed campaign of 100 levels in 5 worlds of 20 (`data/campaign/campaign_levels.json`), picked offline from about 1,000 solver-checked candidates. A daily puzzle comes from a fixed pack of 366 (`data/daily/daily_levels.json`), chosen by the UTC date. The phone loads stored arrow paths and never generates levels.
 - **Classic Blocks** is a secondary 100-level cube campaign with five chapters, a level selector, and local completion records.
 
 The modes have separate rule grids and progression. A clear path removes an arrow or cube; the first occupied position along its path blocks it. In-progress Arrow Hunt runs resume after app pause or restart. Daily runs resume only on the same UTC date.
@@ -69,7 +69,7 @@ Progress and settings are stored in `user://progress.cfg` under the stable custo
 
 Settings → Playtest opens 10 pre-made levels, from easy to hard, for calibrating the difficulty model before the campaign is made. Testers play them in order, tap how hard each felt (1–5), then tap **Copy results** and send the text. Playtest runs never change campaign stars, unlocks or the saved campaign run. See [docs/PLAYTEST.md](docs/PLAYTEST.md).
 
-The levels live in `data/playtest/playtest_levels.json` and are rebuilt on the phone from stored arrow paths, with no generation. Turn the page off before a store release with `config/playtest_enabled=false` in `project.godot`; `scripts/release/preflight.py` fails while it is on.
+The levels live in `data/playtest/playtest_levels.json` and are rebuilt on the phone from stored arrow paths, with no generation. The page only appears in debug builds (the editor and the debug APK). Store builds made with `scripts/release/export_release.py` never contain it; `scripts/release/preflight.py` checks this.
 
 ## Run and test
 
