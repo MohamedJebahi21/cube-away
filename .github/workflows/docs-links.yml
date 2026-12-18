@@ -1,0 +1,19 @@
+name: Docs links
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  markdown-links:
+    name: Markdown links and file paths
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the project
+        uses: actions/checkout@v4
+
+      - name: Check Markdown links, anchors and referenced paths
+        run: python3 scripts/ci/check_markdown_links.py
