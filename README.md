@@ -76,6 +76,8 @@ godot --headless --path . --script res://tests/test_scene_integrity.gd  # layout
 python3 scripts/release/preflight.py                                 # release blockers
 ```
 
+Pull requests also run `python3 scripts/ci/check_markdown_links.py` (`.github/workflows/docs-links.yml`), which fails on broken Markdown links, missing heading anchors and repository paths in docs that no longer exist.
+
 `tests/capture_layouts.gd` renders every screen at 720×1280, 1080×2400 and 1440×3200 into `docs/design/implemented/`. These are desktop renders; they do not replace testing on a phone ([phone checklist](docs/PHONE_TEST_CHECKLIST.md)).
 
 ## Build for Android

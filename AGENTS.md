@@ -38,6 +38,7 @@ godot --headless --path . --script res://tests/test_gestures.gd
 godot --headless --path . --script res://tests/test_tap_stress.gd
 godot --headless --path . --script res://tests/test_scene_integrity.gd
 python3 scripts/release/preflight.py
+python3 scripts/ci/check_markdown_links.py   # after editing docs or moving files
 ```
 
 For visual changes, also run `tests/capture_layouts.gd` and look at the images. Mobile claims need the debug APK on a real phone ([phone checklist](docs/PHONE_TEST_CHECKLIST.md)). Report exact commands and results; a source review is not a runtime test.

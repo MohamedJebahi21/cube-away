@@ -135,9 +135,10 @@ godot --headless --path . --script res://tests/test_gestures.gd
 godot --headless --path . --script res://tests/test_tap_stress.gd
 godot --headless --path . --script res://tests/test_scene_integrity.gd
 python3 scripts/release/preflight.py
+python3 scripts/ci/check_markdown_links.py   # Markdown links, anchors, referenced paths
 ```
 
-CI (`.github/workflows/godot-tests.yml`) runs all of these on every push. Extra tools: `tests/capture_layouts.gd` (screenshots of every screen at three sizes), `tests/benchmark_arrow_hunt.gd` and `tests/performance_profile.gd` (timings), `tests/run_focused.gd` (one test file), `tests/test_indicator_prototype.gd` and `tests/test_blocked_drift.gd` (standalone Classic checks).
+CI (`.github/workflows/godot-tests.yml`) runs the Godot checks and preflight on every push; `.github/workflows/docs-links.yml` runs the Markdown check on every pull request. Extra tools: `tests/capture_layouts.gd` (screenshots of every screen at three sizes), `tests/benchmark_arrow_hunt.gd` and `tests/performance_profile.gd` (timings), `tests/run_focused.gd` (one test file), `tests/test_indicator_prototype.gd` and `tests/test_blocked_drift.gd` (standalone Classic checks).
 
 **Last verified:** 2026-12-17, Godot 4.7.2 on Linux desktop: every CI check and the preflight passed. Desktop runs do not prove phone performance, touch feel or TalkBack; use the [phone checklist](PHONE_TEST_CHECKLIST.md).
 

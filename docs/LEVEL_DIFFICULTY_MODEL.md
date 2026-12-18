@@ -117,7 +117,7 @@ These ranges are **not usable yet**, for the reasons below.
   `depth_bias` 0–1, drawn from the candidate's seed. Cube size per slot is the
   campaign's existing size curve.
 - `bake_levels.gd -- --generator partition`; analysis with
-  `analyze_candidates.py`; metrics in `analysis/partition_metrics.csv`.
+  `analyze_candidates.py`; metrics in `tools/level_generator/analysis/partition_metrics.csv`.
 - Test: `tests/test_partition_generator.gd` (rules + solver on sizes 4–10,
   determinism, seed variety).
 
@@ -211,14 +211,14 @@ builds).
 
 **How it was made (reproducible)**
 1. `bake_levels.gd -- --generator partition` rebuilt the 1,000 scored
-   candidates. They matched `analysis/partition_metrics.csv` exactly.
+   candidates. They matched `tools/level_generator/analysis/partition_metrics.csv` exactly.
 2. `curate_campaign.py` picks levels with the section 5 rules. It drops
    candidates with two identical faces, makes levels 1–5 4×4 tutorials, spreads
    20 levels evenly over each world's score range (preferring the smaller cube
    at similar scores, for bigger taps), and allows no shared face anywhere.
    Dailies are 366 unused 6×6–10×10 candidates with scores 15–65, spread over
    that band and shuffled so neighbouring days never repeat a cube size.
-   Output: `analysis/curation.json`.
+   Output: `tools/level_generator/analysis/curation.json`.
 3. `export_pack.gd -- --balance` rebuilds each pick and re-heads arrows so no
    face has more than 35% of its arrows pointing one way. A third of the raw
    candidate faces broke that rule, up to 77% one way. It then checks the hard

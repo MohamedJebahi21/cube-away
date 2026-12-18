@@ -18,7 +18,7 @@ call sites. The source English remains the fallback when a key is missing.
 
    This writes `build/ui_strings.csv` with `keys,en,fr,es,de,pt_BR`. The `build/`
    folder is Git-ignored, so review the file before committing a copy as
-   `assets/i18n/ui.csv`.
+   `assets/i18n/ui.csv`. <!-- path-check: ignore -->
 
 2. Translate the added columns. Keep the `keys` and `en` columns unchanged.
 3. Import the CSV in Godot (it imports as a `Translation`), then add each locale
