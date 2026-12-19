@@ -7,8 +7,8 @@ body:
     id: version
     attributes:
       label: App / Release Version
-      description: Which release tag or commit are you testing (e.g., v0.2.0)?
-      placeholder: v0.2.0
+      description: Which release tag or commit are you testing (e.g., v0.3.0)?
+      placeholder: v0.3.0
     validations:
       required: true
   - type: input
@@ -16,7 +16,7 @@ body:
     attributes:
       label: Device & Android Version
       description: Phone model and Android OS version (or desktop OS)
-      placeholder: Pixel 7 / Android 15
+      placeholder: Samsung Galaxy A54 / Android 14 (One UI 6)
     validations:
       required: true
   - type: dropdown

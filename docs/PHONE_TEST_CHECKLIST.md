@@ -78,7 +78,7 @@ Test with both 3-button navigation and gesture navigation (Settings â†’ System â
 
 - [ ] Installs from the Play internal testing link under the final package `com.mohamedjebahi.exitvector`.
 - [ ] No Playtest section in Settings.
-- [ ] Version shown in Play matches `export_presets.cfg` (currently 0.2.0, code 2).
+- [ ] Version shown in Play matches `export_presets.cfg` (currently 0.3.0, code 3).
 - [ ] Only the Vibrate permission is listed in the Play Console's App bundle explorer.
 - [ ] Installing over a debug build is not possible (different signature); uninstall the debug build first. That is expected.
 

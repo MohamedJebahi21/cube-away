@@ -92,3 +92,21 @@ Before uploading to Google Play Console:
    - Enrol in **Google Play App Signing** (recommended: let Google manage the app signing key, use your keystore as upload key).
    - Set up an **Internal Testing** track first to verify installation on physical Android devices.
    - Verify minimum Android version support (Android 7.0 / API 24) and target API 36 for new mobile apps at the time this guide was updated; check Play's current requirement before submission.
+
+---
+
+## Stable signing for GitHub test APKs
+
+The **Release Android APK** workflow signs test APKs with a debug key. Without a saved key it makes a new one on every run. Android then refuses to install a new release over the old one (*App not installed* / *package conflicts*), and testers must uninstall, which loses their progress.
+
+To keep one test key for every release, save it once as a repository secret. This key is only for GitHub test builds. Never use it for Google Play; that uses the upload key above.
+
+1. Create the key (PowerShell, from any folder outside the repository):
+   ```powershell
+   keytool -genkeypair -v -keystore tester.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Exit Vector Test,O=MohamedJebahi,C=TN"
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\tester.keystore")) | Set-Clipboard
+   ```
+2. On GitHub open **Settings → Secrets and variables → Actions → New repository secret**. Name it `TESTER_KEYSTORE_BASE64` and paste the clipboard as the value.
+3. Keep `tester.keystore` in a safe place outside the repository.
+
+The next release uses this key, and later releases install over it. Phones that already have a build signed with a different key need one last uninstall.
