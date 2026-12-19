@@ -30,7 +30,7 @@ jobs:
       GODOT_VERSION: "4.7.2"
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Verify no signing secrets are committed
         run: python3 scripts/release/configure_signing.py
