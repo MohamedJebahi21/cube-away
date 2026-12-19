@@ -5,7 +5,7 @@
 `export_presets.cfg` contains:
 
 - `Android APK (Debug)` â€” `build/exit-vector-debug.apk`, arm64-v8a and x86_64, unsigned debug preset.
-- `Android AAB (Release)` â€” `build/exit-vector-release.aab`, Gradle build, arm64-v8a, min SDK 24, target SDK 36, version 0.2.0/code 2, signing fields intentionally blank.
+- `Android AAB (Release)` â€” `build/exit-vector-release.aab`, Gradle build, arm64-v8a, min SDK 24, target SDK 36, version 0.3.0/code 3, signing fields intentionally blank.
 - Package ID: `com.mohamedjebahi.exitvector`.
 
 ## Detected machine state

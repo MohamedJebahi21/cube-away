@@ -19,6 +19,7 @@ Start with the [project README](../README.md). For code changes, read [AGENTS.md
 
 | Document | What it covers |
 | --- | --- |
+| [../CHANGELOG.md](../CHANGELOG.md) | What changed in each version; used as GitHub release notes |
 | [GOOGLE_PLAY_RELEASE_CHECKLIST.md](GOOGLE_PLAY_RELEASE_CHECKLIST.md) | Everything needed before submitting to Google Play |
 | [RELEASE_SIGNING_GUIDE.md](RELEASE_SIGNING_GUIDE.md) | Creating the upload key and building the signed AAB |
 | [PHONE_TEST_CHECKLIST.md](PHONE_TEST_CHECKLIST.md) | What to check on a real Android phone |

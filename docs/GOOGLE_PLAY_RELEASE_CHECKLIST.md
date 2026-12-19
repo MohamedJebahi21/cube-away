@@ -11,7 +11,7 @@ Repository preflight (`python scripts/release/preflight.py`) passes as of 2026-1
 | Store title | Exit Vector |
 | Store subtitle | Exit Vector: Arrow Puzzle 3D |
 | Android application ID | `com.mohamedjebahi.exitvector` (choose carefully; Play IDs cannot be changed after publication) |
-| Version | `0.2.0` / version code `2` in both export presets. Raise version code by at least 1 for every upload; consider `1.0.0` for the first public release |
+| Version | `0.3.0` / version code `3` in both export presets. Raise version code by at least 1 for every upload; consider `1.0.0` for the first public release |
 | Android support | Minimum API 24, target API 36; release AAB ships arm64-v8a only (covers current Play phones; 32-bit-only and x86 devices are not supported) |
 | Play category | Game |
 | Debug package | Godot 4.7.2 exported `build/exit-vector-debug.apk` on 2026-12-06. `aapt2` confirmed ID `com.mohamedjebahi.exitvector`, label `Exit Vector`, min API 24, target API 36, and the declared vibration permission. This does not replace release AAB or device testing. |

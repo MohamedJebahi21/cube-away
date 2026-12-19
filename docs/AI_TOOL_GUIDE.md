@@ -2,7 +2,7 @@
 
 **Checked against source:** 2026-12-17 (`main`)
 **Engine:** Godot 4.7.2, GDScript, Mobile renderer, portrait-first 720 × 1280 design viewport with adaptive layout.
-**App:** Exit Vector, Android ID `com.mohamedjebahi.exitvector`, version 0.2.0 (code 2).
+**App:** Exit Vector, Android ID `com.mohamedjebahi.exitvector`, version 0.3.0 (code 3).
 
 Read the root [AGENTS.md](../AGENTS.md) first. This guide maps the game, says where behaviour belongs and lists the checks. When a document and the source disagree, the source wins; fix the document.
 

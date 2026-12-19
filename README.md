@@ -10,17 +10,24 @@
 
 Exit Vector is a calm 3D arrow puzzle for Android, made with Godot 4.7.2 and GDScript. Turn a white cube covered in bent arrows, tap an arrow whose way out is clear, and watch it slide off. Clear every arrow to finish the level.
 
-- **Package:** `com.mohamedjebahi.exitvector` · **Version:** 0.2.0 (code 2)
+- **Package:** `com.mohamedjebahi.exitvector` · **Version:** 0.3.0 (code 3) · [Changelog](CHANGELOG.md)
 - **Privacy policy:** <https://exit-vector-privacy-guide.lovable.app>
 - **Offline, no ads, no accounts, no analytics.** Progress is saved on the device only.
 
 ## Download for Android
 
-1. Open the [**Releases**](https://github.com/MohamedJebahi21/cube-away/releases/latest) page on your Android phone.
-2. Download the **`Exit-Vector-v*.apk`** file from **Assets**.
-3. Open the downloaded `.apk` and allow **Install unknown apps** if asked.
+**[Download the latest APK](https://github.com/MohamedJebahi21/cube-away/releases/latest)** (Android 7.0 or newer).
 
-GitHub APKs are debug builds (`arm64-v8a` and `x86_64`, Android 7.0+) and include the Playtest page. Google Play builds are signed release AABs (`arm64-v8a` only) without Playtest.
+1. On your phone, open the link above and tap **`Exit-Vector-v….apk`** under **Assets**.
+2. Open the downloaded file from the notification or **My Files → Downloads**.
+3. When Android asks, allow your browser or **My Files** to **install unknown apps**, then tap **Install**.
+4. If Play Protect warns that the app is unknown, tap **More details → Install anyway**. GitHub builds are not from the Play Store, so this is expected.
+
+**Samsung Galaxy (One UI 6 or newer):** if the install is blocked, turn off **Auto Blocker** first (**Settings → Security and privacy → Auto Blocker**), install, then turn it back on.
+
+**Updating:** install the new APK over the old one. If the phone says *App not installed* or *package conflicts*, the two builds were signed with different test keys. Uninstall the old version first (this resets progress) and install again. See [stable test signing](docs/RELEASE_SIGNING_GUIDE.md#stable-signing-for-github-test-apks) to stop this happening.
+
+GitHub APKs are test (debug) builds for `arm64-v8a` and `x86_64` phones and include the Playtest page. Google Play builds are signed release AABs (`arm64-v8a` only) without Playtest. Every release has a `.sha256` checksum next to the APK.
 
 ## What's in the game
 
@@ -88,7 +95,7 @@ Both presets use the ID `com.mohamedjebahi.exitvector`, minimum API 24 and targe
   ```powershell
   & '.\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --export-debug 'Android APK (Debug)' 'build/exit-vector-debug.apk'
   ```
-  Pushing a tag such as `v0.2.0` (or running the **Release Android APK** workflow) publishes the APK to GitHub Releases.
+  To publish a GitHub release: raise `version/name` and `version/code` in both presets, add a section to [CHANGELOG.md](CHANGELOG.md), then push a matching tag (`git tag v0.3.0 && git push origin v0.3.0`) or run the **Release Android APK** workflow. The workflow runs the tests, builds the APK, and attaches it with the changelog notes.
 - **Signed release AAB** (for Google Play): keep the upload keystore outside the repository, then run
   ```sh
   python scripts/release/export_release.py
