@@ -85,6 +85,8 @@ python3 scripts/release/preflight.py                                 # release b
 
 Pull requests also run `python3 scripts/ci/check_markdown_links.py` (`.github/workflows/docs-links.yml`), which fails on broken Markdown links, missing heading anchors and repository paths in docs that no longer exist.
 
+**Making changes:** `main` only accepts pull requests whose checks pass. Create a branch (`git checkout -b fix-something`), commit, `git push -u origin fix-something`, open the pull request and merge it once the checks are green; the branch is deleted for you. A monthly *Action updates* workflow opens an issue when a GitHub Action used here has a newer version.
+
 `tests/capture_layouts.gd` renders every screen at 720×1280, 1080×2400 and 1440×3200 into `docs/design/implemented/`. These are desktop renders; they do not replace testing on a phone ([phone checklist](docs/PHONE_TEST_CHECKLIST.md)).
 
 ## Build for Android

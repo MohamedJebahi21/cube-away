@@ -51,6 +51,10 @@ Design for touch and varied aspect ratios, respect safe areas, handle pause/resu
 
 Inspect `git status` before editing, keep unrelated changes, never reset or clean destructively, and never commit secrets.
 
+## Git and pull requests
+
+`main` is protected: nobody pushes to it directly. Work on a branch, open a pull request, and merge it (squash) only after the `test` and `Markdown links and file paths` checks pass; GitHub deletes the branch after merging. Mohamed Jebahi is the repository's only author and contributor: commit as `Mohamed Jebahi <mohamed.jebahi21@gmail.com>` and never add `Co-authored-by:`, `Signed-off-by:` or "Generated with …" lines to commit messages.
+
 ## Reporting
 
 Each implementation report lists what changed, files touched, commands run with their results, build status, known issues and remaining work. Never describe an unrun install, build or test as successful.
