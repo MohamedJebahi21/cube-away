@@ -1,6 +1,6 @@
 # Arrow Hunt design
 
-**Checked against source:** 2026-12-17. Arrow Hunt is Exit Vector's main mode. Code wins if this page disagrees; the earlier long design record is in Git history (before commit `db71e86`).
+**Checked against source:** 2026-12-17. Arrow Hunt is Exit Vector's main mode. Code wins if this page disagrees; the earlier long design record is in Git history (before commit `8e68e52`).
 
 ## The puzzle
 
