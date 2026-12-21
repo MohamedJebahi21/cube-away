@@ -134,3 +134,7 @@ Contributors and AI coding tools: read [AGENTS.md](AGENTS.md) and the [architect
 - [ ] Run the [phone test checklist](docs/PHONE_TEST_CHECKLIST.md) on at least one real phone, including TalkBack.
 - [ ] Replace the store screenshots with captures from a phone running the release build.
 - [ ] Fill in the Play Console data-safety and content-rating forms ([checklist](docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md)).
+
+## License
+
+Copyright (c) 2026 Mohamed Jebahi. All rights reserved. The code is public to read, but you may not copy, modify or republish the game or its content without written permission. You may install the builds from [Releases](https://github.com/MohamedJebahi21/cube-away/releases) for personal use. See [LICENSE](LICENSE), including the third-party parts that keep their own licenses.

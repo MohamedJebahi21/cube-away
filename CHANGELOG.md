@@ -4,6 +4,9 @@ All notable changes to Exit Vector. Versions match `version/name` in `export_pre
 
 ## [Unreleased]
 
+### Added
+- An *All rights reserved* `LICENSE`, with the third-party parts that keep their own licenses.
+
 ### Changed
 - `main` is protected: changes arrive through pull requests with passing checks, and merged branches are deleted automatically.
 - A monthly *Action updates* workflow replaces Dependabot and opens an issue when a GitHub Action has a newer version.
