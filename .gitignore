@@ -38,3 +38,13 @@ tools/go1.27.4.windows-amd64.zip
 tools/go1.27.4/
 tools/orebron-godot-mcp-src/
 tools/godot-mcp.exe
+
+# Personal AI-tool folders and files (AGENTS.md is the one shared instruction file)
+.agents/
+.codex/
+.cursor/
+.claude/
+GEMINI.md
+CLAUDE.md
+.impeccable.md
+skills-lock.json
