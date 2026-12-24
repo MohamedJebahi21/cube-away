@@ -1,8 +1,8 @@
 # Exit Vector
 
-[![Godot checks](https://github.com/MohamedJebahi21/cube-away/actions/workflows/godot-tests.yml/badge.svg)](https://github.com/MohamedJebahi21/cube-away/actions/workflows/godot-tests.yml)
-[![Release Android APK](https://github.com/MohamedJebahi21/cube-away/actions/workflows/release-apk.yml/badge.svg)](https://github.com/MohamedJebahi21/cube-away/actions/workflows/release-apk.yml)
-[![Latest Release](https://img.shields.io/github/v/release/MohamedJebahi21/cube-away?label=Android%20APK)](https://github.com/MohamedJebahi21/cube-away/releases/latest)
+[![Godot checks](https://github.com/MohamedJebahi21/exit-vector/actions/workflows/godot-tests.yml/badge.svg)](https://github.com/MohamedJebahi21/exit-vector/actions/workflows/godot-tests.yml)
+[![Release Android APK](https://github.com/MohamedJebahi21/exit-vector/actions/workflows/release-apk.yml/badge.svg)](https://github.com/MohamedJebahi21/exit-vector/actions/workflows/release-apk.yml)
+[![Latest Release](https://img.shields.io/github/v/release/MohamedJebahi21/exit-vector?label=Android%20APK)](https://github.com/MohamedJebahi21/exit-vector/releases/latest)
 ![Godot 4.7.2](https://img.shields.io/badge/Godot-4.7.2-478CBF?logo=godotengine&logoColor=white)
 ![Android API 24+](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%2B)-3DDC84?logo=android&logoColor=white)
 
@@ -16,7 +16,7 @@ Exit Vector is a calm 3D arrow puzzle for Android, made with Godot 4.7.2 and GDS
 
 ## Download for Android
 
-**[Download the latest APK](https://github.com/MohamedJebahi21/cube-away/releases/latest)** (Android 7.0 or newer).
+**[Download the latest APK](https://github.com/MohamedJebahi21/exit-vector/releases/latest)** (Android 7.0 or newer).
 
 1. On your phone, open the link above and tap **`Exit-Vector-v….apk`** under **Assets**.
 2. Open the downloaded file from the notification or **My Files → Downloads**.
@@ -137,4 +137,4 @@ Contributors and AI coding tools: read [AGENTS.md](AGENTS.md) and the [architect
 
 ## License
 
-Copyright (c) 2026 Mohamed Jebahi. All rights reserved. The code is public to read, but you may not copy, modify or republish the game or its content without written permission. You may install the builds from [Releases](https://github.com/MohamedJebahi21/cube-away/releases) for personal use. See [LICENSE](LICENSE), including the third-party parts that keep their own licenses.
+Copyright (c) 2026 Mohamed Jebahi. All rights reserved. The code is public to read, but you may not copy, modify or republish the game or its content without written permission. You may install the builds from [Releases](https://github.com/MohamedJebahi21/exit-vector/releases) for personal use. See [LICENSE](LICENSE), including the third-party parts that keep their own licenses.

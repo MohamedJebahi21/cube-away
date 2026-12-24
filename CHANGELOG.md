@@ -43,5 +43,5 @@ The first test build with the finished campaign. Install it on a phone and try a
 - Soft Toy redesign of all screens and the Arrow Hunt line-arrow board.
 - First Android APK release workflow.
 
-[0.3.0]: https://github.com/MohamedJebahi21/cube-away/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/MohamedJebahi21/cube-away/releases/tag/v0.2.0
+[0.3.0]: https://github.com/MohamedJebahi21/exit-vector/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/MohamedJebahi21/exit-vector/releases/tag/v0.2.0

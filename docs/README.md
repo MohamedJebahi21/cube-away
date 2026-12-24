@@ -31,6 +31,5 @@ Start with the [project README](../README.md). For code changes, read [AGENTS.md
 | Document | What it covers |
 | --- | --- |
 | [AI_TOOL_GUIDE.md](AI_TOOL_GUIDE.md) | Architecture, data flow, saves, level tools and test commands |
-| [ai-game-development/](ai-game-development/godot-workflows.md) | Setup notes for the Godot MCP bridge, agent skills and Android toolchain |
 
 Older audits, phase reports and planning lists were removed on 2026-12-17; they are in Git history if needed.

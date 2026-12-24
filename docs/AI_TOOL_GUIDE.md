@@ -10,12 +10,9 @@ Read the root [AGENTS.md](../AGENTS.md) first. This guide maps the game, says wh
 
 | Tool | Where it reads project rules |
 | --- | --- |
-| Codex | Root `AGENTS.md` |
-| Cursor | `.cursor/rules/cube-away.mdc`, which points to `AGENTS.md` |
-| Google Antigravity / Gemini | `GEMINI.md`, a short pointer to `AGENTS.md` |
-| Other agents | Give them `AGENTS.md` and this guide |
+| Every coding agent (Codex, Cursor, Claude, Gemini, …) | Root `AGENTS.md` |
 
-Keep game rules in `AGENTS.md` and this guide only. `.agents/skills/` holds optional agent skills and `addons/godot_mcp/` the Godot MCP bridge; setup notes are in [ai-game-development/](ai-game-development/).
+Keep game rules in `AGENTS.md` and this guide only. `addons/godot_mcp/` is an editor-only bridge for AI tools and is not part of the game. Personal tool folders (`.agents/`, `.codex/`, `.cursor/`, `GEMINI.md`, `CLAUDE.md`) are git-ignored: keep them locally if you use them, but don't commit them.
 
 ## Project shape
 
